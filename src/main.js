@@ -4,7 +4,9 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 const $ = id => document.getElementById(id);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const COARSE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+if (COARSE) document.body.classList.add('touch');
+renderer.setPixelRatio(Math.min(devicePixelRatio, COARSE ? 1.5 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -30,7 +32,7 @@ sky.renderOrder = -10; scene.add(sky);
 scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x6b7a55, 0.85));
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.6);
 const SUN_DIR = new THREE.Vector3(0.5, 0.6, 0.3).normalize();
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = true; sun.shadow.mapSize.set(COARSE ? 1024 : 2048, COARSE ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 1, far: 1200 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
@@ -183,19 +185,42 @@ function applyCam() {
   camera.rotation.order = 'YXZ'; camera.rotation.set(player.pitch, player.yaw, 0);
 }
 addEventListener('keydown', e => { keys[e.code] = true; if (!started) return;
-  if (e.code === 'KeyF') { player.fly = !player.fly; if (player.fly) player.y = Math.max(player.y, 60); }
+  if (e.code === 'KeyF') toggleFly();
   if (e.code === 'KeyH') { hideUI = !hideUI; $('hud').classList.toggle('hidden', hideUI); }
   const m = /^Digit([1-9])$/.exec(e.code); if (m && HOME[m[1] - 1]) tp(HOME[m[1] - 1]);
 });
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('wheel', e => { flySpeed = Math.min(2000, Math.max(10, flySpeed * (e.deltaY < 0 ? 1.15 : 0.87))); });
 function tp(p) { player.x = p.x; player.z = p.z; player.yaw = p.yaw ?? player.yaw; if (!player.fly) player.y = 1.7; }
-canvas.addEventListener('click', () => { if (started && !intro && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
-addEventListener('mousemove', e => { if (document.pointerLockElement === canvas || dragging) { player.yaw -= e.movementX * 0.0022; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.0022)); } });
-let dragging = false; canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') dragging = true; last = [e.clientX, e.clientY]; });
-let last = [0, 0]; addEventListener('pointerup', () => dragging = false);
-addEventListener('pointermove', e => { if (dragging && e.pointerType !== 'mouse') { player.yaw -= (e.clientX - last[0]) * 0.005; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - (e.clientY - last[1]) * 0.005)); last = [e.clientX, e.clientY]; } });
-
+canvas.addEventListener('click', () => { if (!COARSE && started && !intro && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
+addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { player.yaw -= e.movementX * 0.0022; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.0022)); } });
+const joy = { x: 0, y: 0, id: null }; let look = { id: null, x: 0, y: 0 }; let runBtn = false, upBtn = false, downBtn = false;
+const joyEl = $('joy'), knob = $('knob');
+function setJoy(e) { const r = joyEl.getBoundingClientRect(); let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } joy.x = dx; joy.y = -dy; knob.style.transform = `translate(${dx * 40}px,${dy * 40}px)`; }
+joyEl.addEventListener('pointerdown', e => { joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (_) {} setJoy(e); e.preventDefault(); });
+joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) setJoy(e); });
+const endJoy = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; } };
+joyEl.addEventListener('pointerup', endJoy); joyEl.addEventListener('pointercancel', endJoy);
+canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || !started || intro) return; look = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
+canvas.addEventListener('pointermove', e => { if (e.pointerId !== look.id) return; player.yaw -= (e.clientX - look.x) * 0.0055; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - (e.clientY - look.y) * 0.0055)); look.x = e.clientX; look.y = e.clientY; });
+const endLook = e => { if (e.pointerId === look.id) look.id = null; };
+canvas.addEventListener('pointerup', endLook); canvas.addEventListener('pointercancel', endLook);
+function hold(el, on, off) { el.addEventListener('pointerdown', e => { on(); e.preventDefault(); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, off); }
+hold($('bUp'), () => upBtn = true, () => upBtn = false); hold($('bDown'), () => downBtn = true, () => downBtn = false);
+$('bRun').addEventListener('click', () => { runBtn = !runBtn; $('bRun').classList.toggle('on', runBtn); });
+function toggleFly() { player.fly = !player.fly; if (player.fly) player.y = Math.max(player.y, 60); $('bFly').classList.toggle('on', player.fly); $('bFly').textContent = player.fly ? 'Caminar' : 'Volar'; }
+$('bFly').addEventListener('click', toggleFly);
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.remove('hidden'); setTimeout(() => e.classList.add('hidden'), 3500); }
+function toggleFS() {
+  const d = document, el = d.documentElement;
+  if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+  const f = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (f) { Promise.resolve(f.call(el)).then(() => { try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch (_) {} }).catch(() => toast('No se pudo pasar a pantalla completa')); }
+  else toast('En iPhone: tocá Compartir → «Agregar a pantalla de inicio» para verlo a pantalla completa');
+}
+$('fs').addEventListener('click', toggleFS);
+addEventListener('fullscreenchange', () => { $('fs').textContent = document.fullscreenElement ? '✕' : '⛶'; });
+addEventListener('keydown', e => { if (e.code === 'KeyG') toggleFS(); });
 // ---- minimapa ----
 const mini = $('mini'), mg = mini.getContext('2d'); let lastMini = [1e9, 1e9, 0], streetName = '—';
 const MCOL = { motorway: '#f6c26b', trunk: '#f6c26b', primary: '#f2d98a', secondary: '#e9e2c4', tertiary: '#dcd8cb', residential: '#c9c9c9', unclassified: '#b4b4b4', service: '#8e98a3', track: '#7a7f68', footway: '#7e8a94', pedestrian: '#bdb7a8', river: '#4b8fd0', runway: '#fff', taxiway: '#aaa' };
@@ -228,12 +253,13 @@ function loop() {
   if (intro) { // órbita cinematográfica sobre la Capital
     const a = t0 * 0.07; player.x = 965 + Math.sin(a) * 500; player.z = 320 + Math.cos(a) * 500; player.y = 190; player.yaw = a + Math.PI; player.pitch = -0.38;
   } else {
-    const fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-    const run = keys.ShiftLeft || keys.ShiftRight; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (run ? 10 : 4.5);
+    let fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+    fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st));
+    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (run ? 10 : 4.5);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const L = Math.hypot(dx, dz) || 1;
     if (fw || st) { if (player.fly) { const cp = Math.cos(player.pitch); const fx = -sy * cp * fw, fz = -cy * cp * fw, fy = Math.sin(player.pitch) * fw; player.x += (fx + cy * st) * sp * dt; player.z += (fz - sy * st) * sp * dt; player.y += fy * sp * dt; } else { player.x += dx / L * sp * dt; player.z += dz / L * sp * dt; } }
-    if (player.fly) { if (keys.Space) player.y += sp * 0.6 * dt; if (keys.KeyC) player.y -= sp * 0.6 * dt; player.y = Math.max(2, Math.min(8000, player.y)); }
-    else { if (keys.Space && player.y <= 1.71) player.vy = 5; player.vy -= 14 * dt; player.y += player.vy * dt; if (player.y < 1.7) { player.y = 1.7; player.vy = 0; } }
+    if (player.fly) { if (keys.Space || upBtn) player.y += sp * 0.6 * dt; if (keys.KeyC || downBtn) player.y -= sp * 0.6 * dt; player.y = Math.max(2, Math.min(8000, player.y)); }
+    else { if ((keys.Space || upBtn) && player.y <= 1.71) player.vy = 5; player.vy -= 14 * dt; player.y += player.vy * dt; if (player.y < 1.7) { player.y = 1.7; player.vy = 0; } }
   }
   applyCam();
   sun.position.set(player.x + SUN_DIR.x * 500, SUN_DIR.y * 500, player.z + SUN_DIR.z * 500); sun.target.position.set(player.x, 0, player.z);
@@ -249,7 +275,7 @@ loadManifest().then(async () => {
   wantTiles(965, 320, 2); while (queue.length || pending.size) { await pump(); await new Promise(r => setTimeout(r, 0)); }
   $('load').textContent = `${tiles.size} teselas cargadas`; $('go').disabled = false;
 });
-$('go').onclick = () => { intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; canvas.requestPointerLock?.(); };
+$('go').onclick = () => { intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!COARSE) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
 $('hud').classList.remove('hidden');
 window.__friveka = { player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
 loop();

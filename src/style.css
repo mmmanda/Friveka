@@ -1,4 +1,4 @@
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#9fd0ee;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
+*{box-sizing:border-box}html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden;background:#9fd0ee;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #hud{position:fixed;inset:0;pointer-events:none}
 #pos{position:absolute;left:16px;top:14px;background:rgba(10,30,60,.55);padding:8px 14px;border-radius:12px;backdrop-filter:blur(4px)}
@@ -13,3 +13,14 @@
 .keys{font-size:13px;line-height:1.7;opacity:.9;max-width:92vw}#load{font-size:12px;opacity:.8;margin:4px}
 .mark{position:fixed;right:16px;bottom:12px;font-size:12px;opacity:.7;margin:0}
 .hidden{display:none!important}
+
+#fs{position:absolute;left:16px;top:84px;pointer-events:auto;width:44px;height:44px;border-radius:12px;border:0;background:rgba(10,30,60,.6);color:#fff;font-size:22px;cursor:pointer;backdrop-filter:blur(4px)}
+#touch{position:fixed;inset:0;pointer-events:none;z-index:5}
+#joy{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:max(30px,env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.5);pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#btns{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));display:grid;grid-template-columns:auto auto;gap:10px;pointer-events:auto}
+#btns button{min-width:64px;height:54px;padding:0 14px;border-radius:16px;border:2px solid rgba(255,255,255,.6);background:rgba(10,30,60,.6);color:#fff;font-size:15px;font-weight:600;touch-action:none}
+#btns button.on{background:#ffd23f;color:#13284a}
+#toast{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:rgba(10,30,60,.85);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:86vw;text-align:center}
+body.touch #pos{top:max(10px,env(safe-area-inset-top))}body.touch #mini{width:150px;height:150px;top:max(10px,env(safe-area-inset-top))}
+body.touch #mode{display:none}body.touch .keys{display:none}body.touch #fs{left:16px;top:calc(max(10px,env(safe-area-inset-top)) + 72px)}

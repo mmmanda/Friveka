@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Friveka — Provincia en 3D · Friveq Mapping</title>
 <link rel="stylesheet" href="./src/style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
@@ -13,7 +13,16 @@
   <div id="pos"><b id="street">—</b><span id="coords"></span></div>
   <canvas id="mini" width="220" height="220"></canvas>
   <div id="mode"></div>
+  <button id="fs" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
 </div>
+<div id="touch" class="hidden">
+  <div id="joy"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="bRun">Correr</button><button id="bFly">Volar</button>
+    <button id="bUp">▲</button><button id="bDown">▼</button>
+  </div>
+</div>
+<div id="toast" class="hidden"></div>
 <div id="intro">
   <h1>FRIVEKA</h1>
   <p class="sub">La provincia, en 3D</p>
