@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Friveka — Provincia en 3D · Friveq Mapping</title>
+<link rel="stylesheet" href="./src/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="pos"><b id="street">—</b><span id="coords"></span></div>
+  <canvas id="mini" width="220" height="220"></canvas>
+  <div id="mode"></div>
+</div>
+<div id="intro">
+  <h1>FRIVEKA</h1>
+  <p class="sub">La provincia, en 3D</p>
+  <button id="go">Explorar</button>
+  <p class="keys"><b>WASD</b> moverse · <b>Mouse</b> mirar (clic para capturar) · <b>Shift</b> correr<br>
+  <b>F</b> volar / caminar · <b>Espacio</b> subir · <b>C</b> bajar · <b>Rueda</b> velocidad de vuelo<br>
+  <b>1–5</b> ir a un lugar · <b>H</b> ocultar interfaz</p>
+  <p id="load">Cargando mapa…</p>
+  <p class="mark">Friveq Mapping</p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
