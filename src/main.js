@@ -68,6 +68,8 @@ for (const k in FLAT) { flatMats[k] = new THREE.MeshLambertMaterial({ color: FLA
 const ROAD_COL = { motorway: 0x4a4d55, trunk: 0x4a4d55, primary: 0x50535b, secondary: 0x565961, tertiary: 0x5c5f67, residential: 0x62656d, unclassified: 0x6a6d74, living_street: 0x6e7178, service: 0x74777e, pedestrian: 0xb9b2a4, footway: 0xcfc6b2, path: 0xb0a58c, track: 0xa89a7a, runway: 0x3d3f45, taxiway: 0x55585f, river: 0x3b82c4 };
 const roadMats = {};
 for (const k in ROAD_COL) roadMats[k] = new THREE.MeshLambertMaterial({ color: ROAD_COL[k], side: THREE.DoubleSide, depthWrite: false });
+const SIDEWALK = new Set(['residential','tertiary','secondary','primary','living_street','pedestrian','unclassified']);
+const walkMat = new THREE.MeshLambertMaterial({ color: 0xbdb9ae, side: THREE.DoubleSide, depthWrite: false });
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xf0e7b8, side: THREE.DoubleSide, depthWrite: false, fog: true });
 const BCOL = { yes: [0xe7dcc8, 0xd9c7a8, 0xcfd6dc, 0xe6c9b0], house: [0xe9d9c1, 0xdcc6a3], retail: [0xd7b88f, 0xc6d0d8, 0xe0c9a0], hospital: [0xf2f4f6], warehouse: [0xaab4be, 0xbcc2c6], hangar: [0xa7b0b8], train_station: [0xc9896b, 0xd7a07f], school: [0xe9c27a] };
 
@@ -110,13 +112,15 @@ function buildTile(data) {
   let order = 1;
   for (const k in byKind) { const m = new THREE.Mesh(mkGeo(byKind[k]), flatMats[k]); m.receiveShadow = true; m.renderOrder = order++; grp.add(m); }
   // calles
-  const byRoad = {}, lines = [];
+  const byRoad = {}, lines = [], walks = [];
   for (const [cls, w, , flat] of data.r) {
+    if (SIDEWALK.has(cls)) walks.push(ribbon(flat, w + 4.5, 0.07));
     (byRoad[cls] ||= []).push(ribbon(flat, w, 0.1));
     if (w >= 8 && cls !== 'runway') lines.push(ribbon(flat, 0.35, 0.13)); else if (cls === 'runway') lines.push(ribbon(flat, 1.2, 0.13));
   }
   const roadOrder = { river: 9, track: 10, path: 10, footway: 10, service: 11, unclassified: 12, living_street: 12, residential: 13, tertiary: 14, secondary: 15, primary: 16, trunk: 17, motorway: 18, pedestrian: 12, runway: 18, taxiway: 17 };
   for (const k in byRoad) { const m = new THREE.Mesh(mkGeo(byRoad[k]), roadMats[k] || roadMats.residential); m.receiveShadow = true; m.renderOrder = roadOrder[k] || 12; grp.add(m); }
+  if (walks.length) { const m = new THREE.Mesh(mkGeo(walks), walkMat); m.receiveShadow = true; m.renderOrder = 9.5; grp.add(m); }
   if (lines.length) { const m = new THREE.Mesh(mkGeo(lines), lineMat); m.renderOrder = 19; grp.add(m); }
   // edificios
   const geos = [];
@@ -158,6 +162,37 @@ function buildTile(data) {
   return grp;
 }
 
+
+// ---- árboles y faroles (referencia de escala humana) ----
+const treeGeo = (() => {
+  const trunk = new THREE.CylinderGeometry(0.12, 0.18, 2.6, 6).translate(0, 1.3, 0);
+  const crown = new THREE.IcosahedronGeometry(2.1, 1).scale(1, 1.15, 1).translate(0, 4.1, 0);
+  const paint = (g, c) => { const k = new THREE.Color(c), a = []; for (let i = 0; i < g.attributes.position.count; i++) a.push(k.r, k.g, k.b); g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+  return mergeGeometries([paint(trunk.toNonIndexed(), 0x6b4a2f), paint(crown.toNonIndexed(), 0x3f8a46)]);
+})();
+const lampGeo = (() => {
+  const pole = new THREE.CylinderGeometry(0.05, 0.08, 6.2, 6).translate(0, 3.1, 0); const arm = new THREE.BoxGeometry(1.2, 0.08, 0.1).translate(0.55, 6.1, 0); const head = new THREE.BoxGeometry(0.5, 0.14, 0.28).translate(1.1, 6.05, 0);
+  const paint = (g, c) => { g = g.toNonIndexed(); const k = new THREE.Color(c), a = []; for (let i = 0; i < g.attributes.position.count; i++) a.push(k.r, k.g, k.b); g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+  return mergeGeometries([paint(pole, 0x4c5158), paint(arm, 0x4c5158), paint(head, 0xfff1b8)]);
+})();
+const propMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const PROP_CLS = new Set(['residential', 'tertiary', 'secondary', 'primary', 'living_street', 'pedestrian']);
+function buildProps(data, ox, oz) {
+  const trees = [], lamps = [];
+  for (const [cls, w, , flat] of data.r) {
+    if (!PROP_CLS.has(cls)) continue; const off = w / 2 + 2.6; let acc = 0, side = 1, n = 0;
+    for (let i = 0; i < flat.length - 2; i += 2) {
+      const x0 = flat[i], z0 = flat[i + 1], dx = flat[i + 2] - x0, dz = flat[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 1) continue; const nx = -dz / L, nz = dx / L;
+      let s = (28 - (acc % 28)) % 28; if (acc === 0) s = 8;
+      for (; s < L; s += 28) { const px = x0 + dx * s / L, pz = z0 + dz * s / L; (n++ % 2 === 0 ? lamps : trees).push([px + nx * off * side, pz + nz * off * side, Math.atan2(nx * side, nz * side)]); side = -side; }
+      acc += L;
+    }
+  }
+  const out = new THREE.Group(); const dummy = new THREE.Object3D();
+  const mk = (geo, list, scl) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, propMat, list.length); list.forEach((p, k) => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, scl ? p[0] * 7.1 : p[2], 0); const s = scl ? 0.75 + 0.6 * ((Math.abs(p[0] * 13.7 + p[1] * 3.1) % 10) / 10) : 1; dummy.scale.set(s, s, s); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); }); im.castShadow = true; im.frustumCulled = false; out.add(im); };
+  mk(treeGeo, trees, true); mk(lampGeo, lamps, false); return out;
+}
+
 // ---- carga de teselas ----
 const tiles = new Map(); let manifest = null; const queue = []; const pending = new Set();
 async function loadManifest() { manifest = await (await fetch('./data/world/manifest.json')).json(); }
@@ -166,7 +201,8 @@ function wantTiles(px, pz, R) {
   for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
     const k = i + '_' + j; if (!manifest.tiles[k] || tiles.has(k) || pending.has(k)) continue; pending.add(k); queue.push([i, j, k]);
   }
-  for (const [k, t] of tiles) { if (Math.abs(t.i - ci) > R + 1 || Math.abs(t.j - cj) > R + 1) { scene.remove(t.grp); t.grp.traverse(o => o.geometry && o.geometry.dispose()); tiles.delete(k); } }
+  for (const t of tiles.values()) { const near = Math.abs(t.i - ci) <= 1 && Math.abs(t.j - cj) <= 1; if (near && !t.props) { t.props = buildProps(t.data, t.i * T, t.j * T); scene.add(t.props); } else if (!near && t.props) { scene.remove(t.props); t.props.traverse(o => o.dispose?.()); t.props = null; } }
+  for (const [k, t] of tiles) { if (Math.abs(t.i - ci) > R + 1 || Math.abs(t.j - cj) > R + 1) { if (t.props) { scene.remove(t.props); } scene.remove(t.grp); t.grp.traverse(o => o.geometry && o.geometry.dispose()); tiles.delete(k); } }
 }
 async function pump() {
   if (!queue.length) return; const [i, j, k] = queue.shift();
@@ -180,9 +216,14 @@ let flySpeed = 90; const keys = {}; let started = false; let intro = true; let h
 const PLACES = [];
 const HOME = [{ n: 'Capital (centro)', x: 965, z: 320, yaw: 0.6 }];
 
-function applyCam() {
-  camera.position.set(player.x, player.y, player.z);
-  camera.rotation.order = 'YXZ'; camera.rotation.set(player.pitch, player.yaw, 0);
+let bobT = 0, fovNow = 70;
+function applyCam(dt = 0.016) {
+  const walking = !player.fly && !intro && player.moving && player.y < 2;
+  bobT += dt * (walking ? (player.running ? 12 : 7.5) : 0);
+  const amp = walking ? (player.running ? 0.11 : 0.04) : 0;
+  camera.position.set(player.x, player.y + Math.abs(Math.sin(bobT)) * amp, player.z);
+  camera.rotation.order = 'YXZ'; camera.rotation.set(player.pitch, player.yaw, Math.sin(bobT) * amp * (player.running ? 0.05 : 0.02));
+  const tf = player.running ? 84 : 70; fovNow += (tf - fovNow) * Math.min(1, dt * 6); if (Math.abs(camera.fov - fovNow) > 0.05) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
 }
 addEventListener('keydown', e => { keys[e.code] = true; if (!started) return;
   if (e.code === 'KeyF') toggleFly();
@@ -208,15 +249,14 @@ canvas.addEventListener('pointerup', endLook); canvas.addEventListener('pointerc
 function hold(el, on, off) { el.addEventListener('pointerdown', e => { on(); e.preventDefault(); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, off); }
 hold($('bUp'), () => upBtn = true, () => upBtn = false); hold($('bDown'), () => downBtn = true, () => downBtn = false);
 $('bRun').addEventListener('click', () => { runBtn = !runBtn; $('bRun').classList.toggle('on', runBtn); });
-function toggleFly() { player.fly = !player.fly; if (player.fly) player.y = Math.max(player.y, 60); $('bFly').classList.toggle('on', player.fly); $('bFly').textContent = player.fly ? 'Caminar' : 'Volar'; }
-$('bFly').addEventListener('click', toggleFly);
-function toast(t) { const e = $('toast'); e.textContent = t; e.classList.remove('hidden'); setTimeout(() => e.classList.add('hidden'), 3500); }
+function toggleFly() { player.fly = !player.fly; if (player.fly) player.y = Math.max(player.y, 60); }
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.remove('hidden'); setTimeout(() => e.classList.add('hidden'), 6000); }
 function toggleFS() {
   const d = document, el = d.documentElement;
   if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
   const f = el.requestFullscreen || el.webkitRequestFullscreen;
   if (f) { Promise.resolve(f.call(el)).then(() => { try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch (_) {} }).catch(() => toast('No se pudo pasar a pantalla completa')); }
-  else toast('En iPhone: tocá Compartir → «Agregar a pantalla de inicio» para verlo a pantalla completa');
+  else toast('Este navegador no permite pantalla completa en páginas web. Tocá Compartir → «Agregar a pantalla de inicio» y abrilo desde ahí.');
 }
 $('fs').addEventListener('click', toggleFS);
 addEventListener('fullscreenchange', () => { $('fs').textContent = document.fullscreenElement ? '✕' : '⛶'; });
@@ -255,13 +295,14 @@ function loop() {
   } else {
     let fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
     fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st));
-    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (run ? 10 : 4.5);
+    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); const sp = player.fly ? flySpeed * (run ? 4 : 1) : (crouch ? 2.2 : run ? 14 : 5.5);
+    player.running = !player.fly && run && (fw || st) && !crouch; player.moving = !!(fw || st);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const L = Math.hypot(dx, dz) || 1;
     if (fw || st) { if (player.fly) { const cp = Math.cos(player.pitch); const fx = -sy * cp * fw, fz = -cy * cp * fw, fy = Math.sin(player.pitch) * fw; player.x += (fx + cy * st) * sp * dt; player.z += (fz - sy * st) * sp * dt; player.y += fy * sp * dt; } else { player.x += dx / L * sp * dt; player.z += dz / L * sp * dt; } }
     if (player.fly) { if (keys.Space || upBtn) player.y += sp * 0.6 * dt; if (keys.KeyC || downBtn) player.y -= sp * 0.6 * dt; player.y = Math.max(2, Math.min(8000, player.y)); }
-    else { if ((keys.Space || upBtn) && player.y <= 1.71) player.vy = 5; player.vy -= 14 * dt; player.y += player.vy * dt; if (player.y < 1.7) { player.y = 1.7; player.vy = 0; } }
+    else { const eye = crouch ? 1.0 : 1.7; if ((keys.Space || upBtn) && !crouch && player.y <= eye + 0.05) player.vy = 5.2; player.vy -= 14 * dt; player.y += player.vy * dt; if (player.y < eye) { if (player.vy < 0 && player.y > eye - 0.5) { player.y += (eye - player.y) * Math.min(1, dt * 12); player.vy = 0; } else { player.y = eye; player.vy = 0; } } }
   }
-  applyCam();
+  applyCam(dt);
   sun.position.set(player.x + SUN_DIR.x * 500, SUN_DIR.y * 500, player.z + SUN_DIR.z * 500); sun.target.position.set(player.x, 0, player.z);
   sky.position.set(player.x, 0, player.z); ground.position.set(player.x, 0, player.z);
   if (manifest && frame % 20 === 0) wantTiles(player.x, player.z, player.fly && player.y > 300 ? 3 : 2);
