@@ -24,3 +24,5 @@
 #toast{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:rgba(10,30,60,.85);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:86vw;text-align:center}
 body.touch #pos{top:max(10px,env(safe-area-inset-top))}body.touch #mini{width:150px;height:150px;top:max(10px,env(safe-area-inset-top))}
 body.touch #mode{display:none}body.touch .keys{display:none}body.touch #fs{left:16px;top:calc(max(10px,env(safe-area-inset-top)) + 72px)}
+
+.link{margin-top:10px;background:none;border:0;color:#fff;text-decoration:underline;font-size:13px;opacity:.85;padding:6px;touch-action:manipulation}

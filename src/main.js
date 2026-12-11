@@ -5,7 +5,11 @@ const $ = id => document.getElementById(id);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 const COARSE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-if (COARSE) document.body.classList.add('touch');
+let touchMode = COARSE || navigator.maxTouchPoints > 0;
+function setTouchMode(on) { touchMode = on; document.body.classList.toggle('touch', on); if (started && !intro) $('touch').classList.toggle('hidden', !on); const b = $('modeBtn'); if (b) b.textContent = 'Controles: ' + (on ? 'táctiles' : 'teclado y mouse') + ' (cambiar)'; }
+let started = false;
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { if (!touchMode) setTouchMode(true); } }, true);
+addEventListener('touchstart', () => { if (!touchMode) setTouchMode(true); }, { passive: true, capture: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, COARSE ? 1.5 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -212,7 +216,7 @@ async function pump() {
 
 // ---- jugador ----
 const player = { x: 300, y: 1.7, z: 200, yaw: 0.6, pitch: 0, fly: false, flyH: 120, vy: 0 };
-let flySpeed = 90; const keys = {}; let started = false; let intro = true; let hideUI = false;
+let flySpeed = 90; const keys = {}; let intro = true; let hideUI = false;
 const PLACES = [];
 const HOME = [{ n: 'Capital (centro)', x: 965, z: 320, yaw: 0.6 }];
 
@@ -233,7 +237,7 @@ addEventListener('keydown', e => { keys[e.code] = true; if (!started) return;
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('wheel', e => { flySpeed = Math.min(2000, Math.max(10, flySpeed * (e.deltaY < 0 ? 1.15 : 0.87))); });
 function tp(p) { player.x = p.x; player.z = p.z; player.yaw = p.yaw ?? player.yaw; if (!player.fly) player.y = 1.7; }
-canvas.addEventListener('click', () => { if (!COARSE && started && !intro && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
+canvas.addEventListener('click', () => { if (!touchMode && started && !intro && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
 addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { player.yaw -= e.movementX * 0.0022; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.0022)); } });
 const joy = { x: 0, y: 0, id: null }; let look = { id: null, x: 0, y: 0 }; let runBtn = false, upBtn = false, downBtn = false;
 const joyEl = $('joy'), knob = $('knob');
@@ -316,7 +320,9 @@ loadManifest().then(async () => {
   wantTiles(965, 320, 2); while (queue.length || pending.size) { await pump(); await new Promise(r => setTimeout(r, 0)); }
   $('load').textContent = `${tiles.size} teselas cargadas`; $('go').disabled = false;
 });
-$('go').onclick = () => { intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!COARSE) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
+$('go').onclick = () => { intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!touchMode) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
+$('modeBtn').onclick = () => setTouchMode(!touchMode);
+setTouchMode(touchMode);
 $('hud').classList.remove('hidden');
 window.__friveka = { player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
 loop();
