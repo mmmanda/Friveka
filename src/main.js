@@ -1,25 +1,26 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { Q, QI, LEVELS, setQuality } from './quality.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' });
 const COARSE = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 let touchMode = COARSE || navigator.maxTouchPoints > 0;
 function setTouchMode(on) { touchMode = on; document.body.classList.toggle('touch', on); if (started && !intro) $('touch').classList.toggle('hidden', !on); const b = $('modeBtn'); if (b) b.textContent = 'Controles: ' + (on ? 'táctiles' : 'teclado y mouse') + ' (cambiar)'; }
 let started = false;
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') { if (!touchMode) setTouchMode(true); } }, true);
 addEventListener('touchstart', () => { if (!touchMode) setTouchMode(true); }, { passive: true, capture: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, COARSE ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.82;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = Q.shadow > 0;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const SKY_TOP = new THREE.Color('#4f93d8'), SKY_HOR = new THREE.Color('#bfdcf3');
-scene.fog = new THREE.FogExp2(SKY_HOR, 0.00038);
+scene.fog = new THREE.FogExp2(SKY_HOR, 0.00038 * Q.fogK);
 const camera = new THREE.PerspectiveCamera(70, 1, 0.3, 40000);
 scene.add(camera);
 
@@ -36,7 +37,7 @@ function wantTiles(px, pz, R) {
   for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
     const k = i + '_' + j; if (!manifest.tiles[k] || tiles.has(k) || pending.has(k)) continue; pending.add(k); queue.push([i, j, k]);
   }
-  for (const t of tiles.values()) { const near = Math.abs(t.i - ci) <= 1 && Math.abs(t.j - cj) <= 1; if (near && !t.props) { t.props = buildProps(t.data, t.i * T, t.j * T, COARSE ? 0.6 : 1); scene.add(t.props); } else if (!near && t.props) { scene.remove(t.props); t.props.traverse(o => o.dispose?.()); t.props = null; } }
+  for (const t of tiles.values()) { const near = Math.abs(t.i - ci) <= 1 && Math.abs(t.j - cj) <= 1; if (near && !t.props) { t.props = buildProps(t.data, t.i * T, t.j * T, Q.props); scene.add(t.props); } else if (!near && t.props) { scene.remove(t.props); t.props.traverse(o => o.dispose?.()); t.props = null; } }
   for (const [k, t] of tiles) { if (Math.abs(t.i - ci) > R + 1 || Math.abs(t.j - cj) > R + 1) { if (t.props) { scene.remove(t.props); } scene.remove(t.grp); t.grp.traverse(o => o.geometry && o.geometry.dispose()); tiles.delete(k); } }
 }
 async function pump() {
@@ -170,7 +171,7 @@ function loop() {
   sun.position.set(player.x + SUN_DIR.x * 500, SUN_DIR.y * 500, player.z + SUN_DIR.z * 500); sun.target.position.set(player.x, 0, player.z);
   sky.position.set(player.x, 0, player.z); { const p = 80000 / 6500; ground.position.set(Math.round(player.x / p) * p, 0, Math.round(player.z / p) * p); skyMat.uniforms.time.value = t0; }
   { const near = []; for (const t of tiles.values()) if (t.props) { near.push(t.props); t.props.userData.update?.(dt, player.x, player.z); } if (frame % 15 === 0) updateSignals(near, t0); }
-  if (manifest && frame % 20 === 0) wantTiles(player.x, player.z, player.fly && player.y > 300 ? 3 : 2);
+  if (manifest && frame % 20 === 0) wantTiles(player.x, player.z, player.fly && player.y > 300 ? Q.R + 1 : Q.R);
   if (frame % 2 === 0) pump();
   if (!intro && !hideUI && frame % 6 === 0) { drawCompass(); $('mode').textContent = player.fly ? `Volando · ${flySpeed | 0} m/s` : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 30 === 0) updatePlace(); }
   if (!hideUI && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05)) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
@@ -182,6 +183,7 @@ loadManifest().then(async () => {
   $('load').textContent = `${tiles.size} sectores cargados`; $('goTxt').textContent = 'Explorar'; $('go').disabled = false; updatePlace();
 });
 $('go').onclick = () => { document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!touchMode) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
+{ const qb = $('qual'); qb.innerHTML = LEVELS.map((l, i) => `<button data-q="${i}" class="${i === QI ? 'on' : ''}">${l.name}</button>`).join(''); qb.onclick = e => { const b = e.target.closest('button'); if (b && +b.dataset.q !== QI) setQuality(+b.dataset.q); }; }
 $('modeBtn').onclick = () => setTouchMode(!touchMode);
 setTouchMode(touchMode);
 $('hud').classList.remove('hidden');

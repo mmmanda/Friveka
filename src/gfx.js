@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as TEX from './tex.js';
+import { Q } from './quality.js';
 
 const SKY_FRAG = `
 uniform vec3 sunDir; uniform float time; varying vec3 vDir;
@@ -33,11 +34,11 @@ export function initGfx(scene, renderer, COARSE) {
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(envScene, 0.02).texture; scene.environmentIntensity = 0.55; pm.dispose();
   scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x7b8a5c, 0.55));
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.7);
-  sun.castShadow = true; sun.shadow.mapSize.set(COARSE ? 1024 : 2048, COARSE ? 1024 : 2048);
+  sun.castShadow = Q.shadow > 0; sun.shadow.mapSize.set(Q.shadow || 16, Q.shadow || 16);
   Object.assign(sun.shadow.camera, { left: -230, right: 230, top: 230, bottom: -230, near: 1, far: 1200 });
-  sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.5; sun.shadow.radius = 3;
+  sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.5; sun.shadow.radius = Q.shadow >= 4096 ? 4 : 3;
   scene.add(sun, sun.target);
-  const gt = TEX.grass(); gt.repeat.set(6500, 6500); gt.anisotropy = 8;
+  const gt = TEX.grass(); gt.repeat.set(6500, 6500); gt.anisotropy = Q.aniso;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(80000, 80000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: gt, roughness: 1, metalness: 0 }));
   ground.receiveShadow = true; ground.material.depthWrite = false; ground.renderOrder = 0; scene.add(ground);
   return { sky, sun, ground, SUN_DIR, skyMat };

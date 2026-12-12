@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { inPoly } from './city.js';
+import { Q } from './quality.js';
 
 const paint = (g, c) => { g = g.index ? g.toNonIndexed() : g; const k = new THREE.Color(c), a = []; for (let i = 0; i < g.attributes.position.count; i++) a.push(k.r, k.g, k.b); g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
 const merge = l => mergeGeometries(l.map(g => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; }));
@@ -46,7 +47,7 @@ function newPage() {
   const arrow = (i, dir) => { const x = (i % 4) * SW, y = Math.floor(i / 4) * SHt; g.fillStyle = '#0f4c97'; g.fillRect(x, y, 64, 64); g.fillStyle = '#fff'; g.beginPath(); const cx = x + 32, cy = y + 32; if (dir > 0) { g.moveTo(cx + 22, cy); g.lineTo(cx, cy - 20); g.lineTo(cx, cy - 8); g.lineTo(cx - 22, cy - 8); g.lineTo(cx - 22, cy + 8); g.lineTo(cx, cy + 8); g.lineTo(cx, cy + 20); } else { g.moveTo(cx - 22, cy); g.lineTo(cx, cy - 20); g.lineTo(cx, cy - 8); g.lineTo(cx + 22, cy - 8); g.lineTo(cx + 22, cy + 8); g.lineTo(cx, cy + 8); g.lineTo(cx, cy + 20); } g.fill(); };
   arrow(0, 1); arrow(1, -1);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const p = { c, g, tex, next: 2, mat: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.25, side: THREE.DoubleSide }), dirty: false }; pages.push(p); return p;
+  const p = { c, g, tex, next: 2, mat: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.25, side: THREE.FrontSide }), dirty: false }; pages.push(p); return p;
 }
 function slotFor(name) {
   let s = nameSlot.get(name); if (s) return s; let p = pages[pages.length - 1] || newPage(); if (p.next >= PER) p = newPage();
@@ -58,20 +59,18 @@ function slotFor(name) {
 }
 const uvRect = (i, w, h) => { const x = (i % 4) * SW, y = Math.floor(i / 4) * SHt; return [x / PG, 1 - (y + h) / PG, (x + w) / PG, 1 - y / PG]; };
 const K = 1.5;
-function plate(acc, p, c, u, y, name, ow) { // c:[x,z], u: dirección de la calle
+function plate(acc, p, c, u, y, name, ow, tow) { // cartel de una sola cara, paralelo a la calle (dirección u), mirando hacia ella; tow:[x,z] punto del eje al que mira
   const s = slotFor(name); const A = acc.get(s.p) || acc.set(s.p, { P: [], N: [], U: [], I: [], n: 0 }).get(s.p);
-  const nx = -u[1], nz = u[0];
-  const q = (face, x0, x1, rect, hh) => { // x0,x1: posición a lo largo de u (respecto a c); face: +1 frente, -1 dorso
-    const o = 0.012 * face, [ua, va, ub, vb] = rect; const k = face > 0; const L = k ? x0 : x1, R = k ? x1 : x0;
-    const pt = (xx, yy) => [c[0] + u[0] * xx + nx * o, yy, c[1] + u[1] * xx + nz * o];
-    A.P.push(...pt(L, y - hh), ...pt(R, y - hh), ...pt(R, y + hh), ...pt(L, y + hh)); for (let i = 0; i < 4; i++) A.N.push(nx * face, 0, nz * face);
-    A.U.push(ua, va, ub, va, ub, vb, ua, vb); const v = A.n; if (face > 0) A.I.push(v, v + 1, v + 2, v, v + 2, v + 3); else A.I.push(v, v + 2, v + 1, v, v + 3, v + 2); A.n += 4; };
+  let nx = -u[1], nz = u[0]; if ((tow[0] - c[0]) * nx + (tow[1] - c[1]) * nz < 0) { nx = -nx; nz = -nz; }
+  const rx = nz, rz = -nx; // derecha del lector (mira contra la normal)
+  const sd = ow * (u[0] * rx + u[1] * rz); // >0: el sentido de la calle va hacia la derecha del lector
+  const o = 0.11; const q = (x0, x1, rect, hh) => { const [ua, va, ub, vb] = rect;
+    const pt = (xx, yy) => [c[0] + rx * xx + nx * o, yy, c[1] + rz * xx + nz * o];
+    A.P.push(...pt(x0, y - hh), ...pt(x1, y - hh), ...pt(x1, y + hh), ...pt(x0, y + hh)); for (let i = 0; i < 4; i++) A.N.push(nx, 0, nz);
+    A.U.push(ua, va, ub, va, ub, vb, ua, vb); const v = A.n; A.I.push(v, v + 1, v + 2, v, v + 2, v + 3); A.n += 4; };
   const name4 = uvRect(s.i, SW, SHt), arR = uvRect(0, 64, 64), arL = uvRect(1, 64, 64);
-  for (const face of [1, -1]) {
-    q(face, -0.65 * K, 0.65 * K, name4, 0.2 * K);
-    const mode = face > 0 ? ow : -ow; // dorso: la flecha invierte lado
-    if (ow === 0) { q(face, 0.65 * K, 0.85 * K, arR, 0.2 * K); q(face, -0.85 * K, -0.65 * K, arL, 0.2 * K); } else if (mode > 0) q(face, 0.65 * K, 0.85 * K, arR, 0.2 * K); else q(face, -0.85 * K, -0.65 * K, arL, 0.2 * K);
-  }
+  q(-0.65 * K, 0.65 * K, name4, 0.2 * K);
+  if (ow === 0) { q(0.65 * K, 0.85 * K, arR, 0.2 * K); q(-0.85 * K, -0.65 * K, arL, 0.2 * K); } else if (sd > 0) q(0.65 * K, 0.85 * K, arR, 0.2 * K); else q(-0.85 * K, -0.65 * K, arL, 0.2 * K);
 }
 
 // ---------- semáforos ----------
@@ -106,7 +105,7 @@ export function buildProps(data, ox, oz, quality = 1) {
     if (PROP_CLS.has(cls)) for (let i = 0; i < flat.length - 2; i += 2) {
       const x0 = flat[i], z0 = flat[i + 1], dx = flat[i + 2] - x0, dz = flat[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 1) continue; const nx = -dz / L, nz = dx / L, ang = Math.atan2(dx, dz);
       let s = (26 - (acc % 26)) % 26; if (acc === 0) s = 8;
-      for (; s < L; s += 26) { const px = x0 + dx * s / L, pz = z0 + dz * s / L; const qx = px + nx * off * sd, qz = pz + nz * off * sd; if (free(qx, qz, 2.6, 1.5)) (n % 3 === 0 ? lamps : trees).push([qx, qz, Math.atan2(nx * sd, nz * sd)]); n++; sd = -sd; }
+      for (; s < L; s += 26) { const px = x0 + dx * s / L, pz = z0 + dz * s / L; const qx = px + nx * off * sd, qz = pz + nz * off * sd; if (free(qx, qz, 2.6, 1.5)) { const isL = n % 3 === 0; if (isL) { if (Q.lamps) lamps.push([qx, qz, Math.atan2(nx * sd, nz * sd)]); } else if (quality > 0.5 || n % 2 === 0) trees.push([qx, qz, Math.atan2(nx * sd, nz * sd)]); } n++; sd = -sd; }
       if (w >= 6) for (let c = (20 - (accC % 20)) % 20; c < L; c += 20) { const h = hash01(x0 + dx * c / L, z0 + dz * c / L); if (h > 0.28 * quality) continue; const side = h > 0.14 * quality ? 1 : -1; const px = x0 + dx * c / L + nx * (w / 2 - 1.1) * side, pz = z0 + dz * c / L + nz * (w / 2 - 1.1) * side; parked.push({ x: px, z: pz, h: ang + Math.PI / 2, col: CAR_COLS[Math.floor(h * 997) % CAR_COLS.length], k: Math.floor(h * 331) % 3, mv: false }); }
       acc += L; accC += L;
     }
@@ -123,7 +122,7 @@ export function buildProps(data, ox, oz, quality = 1) {
     const [s1, s2] = st; const d1 = [s1[1], s1[2]], d2 = [s2[1], s2[2]], w1 = s1[4], w2 = s2[4]; const sin = Math.abs(d1[0] * d2[1] - d1[1] * d2[0]); if (sin < 0.3) continue;
     const major = w1 + w2 >= 16 && Math.min(w1, w2) >= 7; const phase = hash01(x, z) * 28;
     // sendas peatonales
-    if (major || Math.min(w1, w2) >= 8) for (const [s, d, wOther, w, sdr] of [[s1, d1, w2, w1, d2], [s2, d2, w1, w2, d1]]) for (const a of [1, -1]) {
+    if (Math.min(w1, w2) >= 6) for (const [s, d, wOther, w, sdr] of [[s1, d1, w2, w1, d2], [s2, d2, w1, w2, d1]]) for (const a of [1, -1]) {
       const t = (wOther / 2) / sin + 3.2; const cx = x + a * d[0] * t, cz = z + a * d[1] * t; const nrm = [-d[1], d[0]]; const m = Math.floor((w - 1.4) / 1.2 / 2);
       if (!onRoad(cx, cz)) continue;
       for (let k = -m; k <= m; k++) { const px = cx + nrm[0] * k * 1.2, pz = cz + nrm[1] * k * 1.2; const hl = 1.6, hw = 0.3; const q = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([l, ww]) => [px + d[0] * l + nrm[0] * ww, 0.14, pz + d[1] * l + nrm[1] * ww]); for (const p of q) crossQuads.P.push(...p); const v = crossQuads.n; crossQuads.I.push(v, v + 1, v + 2, v, v + 2, v + 3); crossQuads.n += 4; }
@@ -131,7 +130,7 @@ export function buildProps(data, ox, oz, quality = 1) {
     // poste de carteles en una esquina libre
     const corners = []; for (const a of [1, -1]) for (const b of [1, -1]) corners.push([a, b, x + a * d1[0] * ((w2 / 2 + 1.7) / sin) + b * d2[0] * ((w1 / 2 + 1.3) / sin), z + a * d1[1] * ((w2 / 2 + 1.7) / sin) + b * d2[1] * ((w1 / 2 + 1.3) / sin)]);
     const r0 = Math.floor(hash01(z, x) * 4); for (let q = 0; q < 4; q++) { const [a, b, cx, cz] = corners[(r0 + q) % 4]; if (!free(cx, cz, 0.9, 0.7)) continue; poles2.push([cx, cz, 3.7]);
-      plate(plates, null, [cx, cz], d1, 3.35, s1[0], s1[3]); plate(plates, null, [cx, cz], d2, 2.7, s2[0], s2[3]); break; }
+      plate(plates, null, [cx, cz], d1, 3.35, s1[0], s1[3], [x, z]); plate(plates, null, [cx, cz], d2, 2.7, s2[0], s2[3], [x, z]); break; }
     // semáforos en las esquinas libres
     if (major) for (const [a, b, cx, cz] of corners) { if (!free(cx, cz, 0.9, 0.7)) continue; sigPoles.push([cx, cz, 4.3]);
       for (const [grp, f] of [[0, [a * d1[0], a * d1[1]]], [1, [b * d2[0], b * d2[1]]]]) { heads.push({ x: cx + f[0] * 0.24, z: cz + f[1] * 0.24, ry: Math.atan2(f[0], f[1]), off: phase, group: grp }); } }

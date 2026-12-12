@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import * as TEX from './tex.js';
+import { Q } from './quality.js';
 
 export const T = 4000;
 const std = (o = {}) => new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, ...o });
@@ -13,12 +14,15 @@ const roadMats = {};
 for (const k in ROAD_COL) roadMats[k] = k === 'river' ? std({ color: 0x2f78b5, roughness: .08, metalness: .15, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false }) : std({ color: ROAD_COL[k], map: ['pedestrian', 'footway'].includes(k) ? side : asph, side: THREE.DoubleSide, depthWrite: false, roughness: .95 });
 const sideMat = std({ map: side, side: THREE.DoubleSide }), curbMat = std({ color: 0xb4b0a6, side: THREE.DoubleSide });
 const lineW = new THREE.MeshStandardMaterial({ color: 0xf3f1e6, roughness: .8, side: THREE.DoubleSide, depthWrite: false }), lineY = new THREE.MeshStandardMaterial({ color: 0xf0c533, roughness: .8, side: THREE.DoubleSide, depthWrite: false });
+if (Q.bump) { for (const k in roadMats) { const m = roadMats[k]; if (m.map) { m.bumpMap = m.map; m.bumpScale = 1.6; m.roughness = .78; m.envMapIntensity = 1.25; } } sideMat.bumpMap = side; sideMat.bumpScale = 1.2; }
 const SIDEWALK = new Set(['residential', 'tertiary', 'secondary', 'primary', 'living_street', 'unclassified']);
 const PROP_CLS = new Set(['residential', 'tertiary', 'secondary', 'primary', 'living_street', 'pedestrian']);
 const wallMats = TEX.facade.map(f => std({ map: f(), vertexColors: true, roughness: .85 }));
 const shopMats = TEX.shop.map(f => std({ map: f(), vertexColors: true, roughness: .7 }));
 const roofMat = std({ map: roofT, vertexColors: true, roughness: .95 }), trimMat = std({ vertexColors: true, roughness: .8 });
+function wallMats0() { for (const m of [...wallMats, ...shopMats]) { m.bumpMap = m.map; m.bumpScale = 1.4; } shopMats.forEach(m => { m.roughness = .35; m.envMapIntensity = 1.4; }); roofMat.bumpMap = roofMat.map; roofMat.bumpScale = 1; }
 const aoMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+if (Q.bump) wallMats0();
 const BCOL = { yes: [0xf1e6d2, 0xe3d3b4, 0xd9dfe4, 0xefd2ba, 0xf5efe2], house: [0xf3e2c8, 0xe6cfae, 0xd6b99a], retail: [0xe6c9a0, 0xd3dce3, 0xf0d9b0, 0xe4e0d6], hospital: [0xfafbfc], warehouse: [0xd0d6dc], hangar: [0xc9d0d6], train_station: [0xd99a7a, 0xe3b08f], school: [0xf0cc86] };
 
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; }
@@ -67,14 +71,14 @@ function dashes(pts, len, gap, w, y) {
 // rejilla de ejes de calle del tesela (para cortar veredas en las esquinas)
 function roadGrid(roads) {
   const G = 40, grid = new Map();
-  for (const [cls, w, , flat] of roads) { if (cls === 'river' || cls === 'footway' || cls === 'path' || cls === 'track') continue;
-    for (let i = 0; i < flat.length - 2; i += 2) { const ax = flat[i], az = flat[i + 1], bx = flat[i + 2], bz = flat[i + 3], L = Math.hypot(bx - ax, bz - az) || 1; const s = { ax, az, bx, bz, hw: w / 2, tx: (bx - ax) / L, tz: (bz - az) / L };
+  let rid = 0; for (const [cls, w, , flat] of roads) { rid++; if (cls === 'river' || cls === 'footway' || cls === 'path' || cls === 'track') continue;
+    for (let i = 0; i < flat.length - 2; i += 2) { const ax = flat[i], az = flat[i + 1], bx = flat[i + 2], bz = flat[i + 3], L = Math.hypot(bx - ax, bz - az) || 1; const s = { id: rid, ax, az, bx, bz, hw: w / 2, tx: (bx - ax) / L, tz: (bz - az) / L };
       const r = w / 2 + 4; for (let gx = Math.floor((Math.min(ax, bx) - r) / G); gx <= Math.floor((Math.max(ax, bx) + r) / G); gx++) for (let gy = Math.floor((Math.min(az, bz) - r) / G); gy <= Math.floor((Math.max(az, bz) + r) / G); gy++) { const k = gx + ',' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(s); } } }
   return { G, grid };
 }
-function blockedAt(rg, x, z, tx, tz) {
+function blockedAt(rg, x, z, tx, tz, id) { // x,z: punto de la vereda; bloquea si cae dentro de la calzada de OTRA calle
   const list = rg.grid.get(Math.floor(x / rg.G) + ',' + Math.floor(z / rg.G)); if (!list) return false;
-  for (const s of list) { if (Math.abs(tx * s.tx + tz * s.tz) > 0.8) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u0 = L ? ((x - s.ax) * dx + (z - s.az) * dz) / L : 0; if (u0 <= 0.002 || u0 >= 0.998) continue; const u = u0; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw + 3.2) return true; }
+  for (const s of list) { if (s.id === id || Math.abs(tx * s.tx + tz * s.tz) > 0.8) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u = L ? ((x - s.ax) * dx + (z - s.az) * dz) / L : 0; if (u < 0 || u > 1) continue; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw + 0.35) return true; }
   return false;
 }
 function onRoadRG(rg, x, z) {
@@ -82,9 +86,9 @@ function onRoadRG(rg, x, z) {
   for (const s of list) { const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u = L ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L)) : 0; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw - 0.3) return true; }
   return false;
 }
-function cutPieces(flat, w, rg) {
-  const out = []; let cur = []; const step = 2.5;
-  const push = (x, z, tx, tz) => { if (blockedAt(rg, x, z, tx, tz)) { if (cur.length >= 4) out.push(cur); cur = []; } else cur.push(x, z); };
+function cutPieces(flat, w, rg, id, off) { // trozos de vereda (a distancia off del eje) que no pisan otras calzadas
+  const out = []; let cur = []; const step = 1.2;
+  const push = (x, z, tx, tz) => { if (blockedAt(rg, x - tz * off, z + tx * off, tx, tz, id)) { if (cur.length >= 4) out.push(cur); cur = []; } else cur.push(x, z); };
   for (let i = 0; i < flat.length - 2; i += 2) { const x0 = flat[i], z0 = flat[i + 1], dx = flat[i + 2] - x0, dz = flat[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 0.01) continue; const tx = dx / L, tz = dz / L; const n = Math.max(1, Math.ceil(L / step)); for (let k = 0; k < n; k++) push(x0 + dx * k / n, z0 + dz * k / n, tx, tz); if (i === flat.length - 4) push(flat[i + 2], flat[i + 3], tx, tz); }
   if (cur.length >= 4) out.push(cur); return out;
 }
@@ -101,9 +105,9 @@ export function buildTile(data) {
   // calles
   const byRoad = {}, walks = [], curbs = [], lineWs = [], lineYs = [];
   const rg = roadGrid(data.r);
-  for (const [cls, w, , flat] of data.r) {
+  let rid = 0; for (const [cls, w, , flat] of data.r) { rid++;
     (byRoad[cls] ||= []).push(ribbon(flat, w, 0.1));
-    if (SIDEWALK.has(cls)) { for (const piece of cutPieces(flat, w, rg)) for (const sgn of [-1, 1]) { walks.push(ribbon(piece, 2.5, 0.2, sgn * (w / 2 + 1.25), 4.8)); curbs.push(wall(piece, sgn * (w / 2), 0.08, 0.2)); } }
+    if (SIDEWALK.has(cls)) { for (const sgn of [-1, 1]) for (const piece of cutPieces(flat, w, rg, rid, sgn * (w / 2 + 1.25))) { walks.push(ribbon(piece, 2.5, 0.2, sgn * (w / 2 + 1.25), 4.8)); curbs.push(wall(piece, sgn * (w / 2), 0.08, 0.2)); } }
     if (cls === 'runway') lineWs.push(...dashes(flat, 30, 20, 1.4, 0.13));
     else if (w >= 10 && cls !== 'river') { lineYs.push(ribbon(flat, 0.18, 0.13, 0.25), ribbon(flat, 0.18, 0.13, -0.25)); }
     else if (w >= 6 && w < 10 && SIDEWALK.has(cls)) lineWs.push(...dashes(flat, 3, 5, 0.16, 0.13));
