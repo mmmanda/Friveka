@@ -11,9 +11,10 @@ function cross(b, u, v, y, s = 1.2, col = 0xd23b34) { b.box(u - s * 0.15, v - 0.
 const ps = (c, h) => c; // alias
 
 // ---------- Biblioteca ----------
+const SEC = (s) => { const m = /Sector\s*(\d+)/i.exec((s && s.name) || ''); return m ? ' · SECTOR ' + m[1] : ''; };
 export function biblioteca(b, s) {
   const W = b.W, D = b.D, H = 6.2; const S = shell(b, { H, wall: 0xe4d9c7, trim: 0x6a4a2c, floor: 'wood', fascia: { h: 2.4, col: 0x6a4a2c }, fpitch: 7, fwid: 5, fsill: 0.3, fhead: 4.2, doorW: 3.0, awning: 0x6a4a2c });
-  sign(b, S, 'BIBLIOTECA PÚBLICA Y ESCOLAR · SECTOR 1', '#6a4a2c', 18, 2.2, { border: '#e6c66a' });
+  sign(b, S, 'BIBLIOTECA PÚBLICA Y ESCOLAR' + SEC(s), '#6a4a2c', 18, 2.2, { border: '#e6c66a' });
   b.solid(4, 4, 12, 5.2, 0.25, 1.1, 0x6a4a2c); b.box(4, 3.8, 12, 4, 1.1, 1.15, 0xe7d8b8); // mostrador de préstamos
   readTables(b, 6, 14, W - 4, 40); bookRows(b, 4, W / 2 - 5, 48, D - 8, 4.2); bookRows(b, W / 2 + 5, W - 4, 48, D - 8, 4.2);
   b.shelfRow(0.6, W - 0.6, D - 0.9, 0.6, 3.2, 0x6a4a2c, BOOK);
@@ -28,7 +29,7 @@ export function biblioteca(b, s) {
 // ---------- Centro comunitario ----------
 export function comunitario(b, s) {
   const W = b.W, D = b.D, H = 6.5; const S = shell(b, { H, wall: 0xd7e6cf, trim: 0x3f7a4a, floor: 'tile', fascia: { h: 2.2, col: 0x3f7a4a }, fpitch: 7, fwid: 4.5, fsill: 0.8, fhead: 3.6, doorW: 3.2, awning: 0x3f7a4a });
-  sign(b, S, 'CENTRO COMUNITARIO · SECTOR 1', '#3f7a4a', 16, 2.2, { border: '#f2e3a0' });
+  sign(b, S, 'CENTRO COMUNITARIO' + SEC(s), '#3f7a4a', 16, 2.2, { border: '#f2e3a0' });
   b.solid(6, 3, 16, 4.1, 0.25, 1.1, 0x7a5a3a); // recepción
   const hw0 = W * 0.2, hw1 = W * 0.8, hv0 = 14, hv1 = D - 12;
   b.flat(hw0, hv0, hw1, hv1, 0.27, 'wood', [1, 1, 1]);
@@ -43,7 +44,7 @@ export function comunitario(b, s) {
 // ---------- Centro de salud ----------
 export function salud(b, s) {
   const W = b.W, D = b.D, H = 4.4; const S = shell(b, { H, wall: 0xf7f9fb, trim: 0x2a7bb8, floor: 'tile', floorCol: [0.95, 1, 1], fascia: { h: 2.2, col: 0x2a7bb8 }, fpitch: 8, fwid: 5, fsill: 0.8, fhead: 3.2, doorW: 4.0, doors: [W * 0.5], awning: 0x2a7bb8 });
-  sign(b, S, 'CENTRO DE SALUD · SECTOR 1', '#2a7bb8', 18, 2.2, { border: '#fff' }); cross(b, W / 2 - 11, -0.25, H + 1.4, 2.0, 0xe63946);
+  sign(b, S, 'CENTRO DE SALUD' + SEC(s), '#2a7bb8', 18, 2.2, { border: '#fff' }); cross(b, W / 2 - 11, -0.25, H + 1.4, 2.0, 0xe63946);
   // recepción y sala de espera
   b.solid(W / 2 - 6, 6, W / 2 + 6, 7.2, 0.25, 1.1, 0xe9eef2);
   for (let k = 0; k < 5; k++) for (const side of [-1, 1]) { b.box(W / 2 + side * 16 - 3, 4 + k * 3, W / 2 + side * 16 + 3, 4.7 + k * 3, 0.45, 0.5, 0x2a7bb8); b.box(W / 2 + side * 16 - 3, 4.7 + k * 3, W / 2 + side * 16 + 3, 4.9 + k * 3, 0.5, 0.95, 0x2a7bb8); }
@@ -62,7 +63,7 @@ export function salud(b, s) {
 // ---------- Comisaría ----------
 export function comisaria(b, s) {
   const W = b.W, D = b.D, H = 4.6; const S = shell(b, { H, wall: 0xdfe6ee, trim: 0x1c3f94, floor: 'tile', fascia: { h: 2.2, col: 0x1c3f94 }, fpitch: 8, fwid: 3.4, fsill: 1.0, fhead: 2.8, doorW: 3.2, awning: 0x1c3f94 });
-  sign(b, S, 'POLICÍA DE FRIVEKA · COMISARÍA SECTOR 1', '#1c3f94', 20, 2.2, { border: '#f2c230' });
+  sign(b, S, 'POLICÍA DE FRIVEKA · COMISARÍA' + SEC(s), '#1c3f94', 20, 2.2, { border: '#f2c230' });
   b.solid(W / 2 - 6, 8, W / 2 + 6, 9.2, 0.25, 1.1, 0x2b3a5a); for (let k = 0; k < 4; k++) b.box(W / 2 - 14 + k * 2.6, 3.5, W / 2 - 12 + k * 2.6, 4.1, 0.45, 0.5, 0x7a808a);
   b.sign('in', S.iv0 + 0.02, W / 2 + 3, W / 2 + 7.5, 0.8, 3.8, 'badge', SG.mural('badge', (g, w, h) => { g.fillStyle = '#e9edf3'; g.fillRect(0, 0, w, h); g.fillStyle = '#1c3f94'; g.beginPath(); g.arc(w / 2, h / 2, 100, 0, 7); g.fill(); g.fillStyle = '#f2c230'; g.beginPath(); g.moveTo(w / 2, h / 2 - 80); for (let i = 1; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 36 : 80; g.lineTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); } g.closePath(); g.fill(); }, 256, 256));
   // oficinas (izquierda) y calabozos (derecha)
