@@ -5,6 +5,7 @@ import { initUI, updateStats, updateCtx } from './ui.js';
 import { S, save } from './settings.js';
 import * as AU from './audio.js';
 import { buildFlagpole } from './plaza.js';
+import { initVR } from './vr.js';
 import { roadQuery, speedLimit, createLaw } from './law.js';
 
 const $ = id => document.getElementById(id);
@@ -322,11 +323,12 @@ $('cfgSet').onclick = () => { $('cfg').classList.add('hidden'); openSet(true); }
 addEventListener('keydown', e => { if (e.code === 'Escape') { openSet(false); togglePhone(false); } });
 addEventListener('pointerdown', () => AU.init()); addEventListener('keydown', () => AU.init());
 // ---- bucle ----
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function resize() { if (renderer.xr.isPresenting) return; const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock(); let t0 = 0; let frame = 0;
+const IS_VR = !!window.FRIVEKA_VR; let vr = null;
 function loop() {
-  requestAnimationFrame(loop);
+  if (!IS_VR) requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.1); t0 += dt; frame++;
   if (intro) { // órbita cinematográfica sobre la Capital
     const a = t0 * 0.07; player.x = 965 + Math.sin(a) * 500; player.z = 320 + Math.cos(a) * 500; player.y = 190; player.yaw = a + Math.PI; player.pitch = -0.38;
@@ -349,7 +351,7 @@ function loop() {
   if (!drive) AU.engine(false);
   law.update(dt, player.x, player.z, drive ? drive.car.v : 0, !!drive); if (S.law === 'auto' && law.wanted) law.clear();
   if (trip) { const dx = trip.x - player.x, dz = trip.z - player.z, dd = Math.hypot(dx, dz), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(Math.max(0, dd - (trip.r || 0))); if ((trip.r || trip.t === 'county') ? inArea(trip) : dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
-  applyCam(dt);
+  applyCam(dt); if (vr) vr.update(dt, t0);
   { const uw = !player.fly && player.swim && player.y < 0.05; if (uw !== uwNow) { uwNow = uw; $('uw').classList.toggle('hidden', !uw); scene.fog.density = uw ? 0.03 : FOG0; scene.fog.color.set(uw ? 0x1f6f9a : FOGC); if (!uw) scene.fog.color.copy(FOGC); AU.muffle(uw); } }
   updateFish(dt); if (frame % 2 === 0 && (player.x - 951) ** 2 + (player.z - 558) ** 2 < 2500 * 2500) flagpole.update(t0);
   sun.position.set(player.x + SUN_DIR.x * 500, SUN_DIR.y * 500, player.z + SUN_DIR.z * 500); sun.target.position.set(player.x, 0, player.z);
@@ -357,8 +359,8 @@ function loop() {
   { const near = []; for (const t of tiles.values()) if (t.props) { near.push(t.props); t.props.userData.update?.(dt, player.x, player.z); } staffUpdate(dt, player.x, player.z, t0); if (frame % 15 === 0) updateSignals(near, t0); }
   if (manifest && frame % 20 === 0) wantTiles(player.x, player.z, player.fly && player.y > 300 ? Q.R + 1 : Q.R);
   if (frame % 2 === 0) pump();
-  if (!intro && !hideUI && frame % 6 === 0) { drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 12 === 0) updatePlace(); }
-  if (!hideUI && (drive ? frame % 3 === 0 && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 1 || Math.abs(player.yaw - lastMini[2]) > 0.02) : (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05))) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
+  if (!intro && !hideUI && !(vr && vr.isOn()) && frame % 6 === 0) { drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 12 === 0) updatePlace(); }
+  if (!hideUI && !(vr && vr.isOn()) && (drive ? frame % 3 === 0 && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 1 || Math.abs(player.yaw - lastMini[2]) > 0.02) : (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05))) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
   if (frame % 6 === 0) { updateStats(player, frame); const hit = !drive && !player.fly && !intro ? carsNear(player.x, player.z, 4.5) : null; $('prompt').classList.toggle('hidden', !hit); if (hit) $('prompt').textContent = touchMode ? 'Tocá «Subir» para conducir' : 'E · subir al auto'; $('bCar').classList.toggle('on', !!hit || !!drive); $('bCarT').textContent = drive ? 'Bajar' : 'Subir'; updateCtx({ near: !!hit, drive: !!drive }); }
   renderer.render(scene, camera);
 }
@@ -373,4 +375,11 @@ $('modeBtn').onclick = () => setTouchMode(!touchMode);
 setTouchMode(touchMode); initUI();
 $('hud').classList.remove('hidden');
 window.__friveka = { dbgCar: (x, z, h) => { const g = makeCar(0, 0xb02020); scene.add(g); const car = { x, z, h, k: 0, mesh: g, v: 0, len: CAR_LEN[0], cond: 100 }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); enterCar({ mine: true, c: car }); return car; }, player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
-loop();
+if (IS_VR) {
+  touchMode = true; setTouchMode(true);
+  vr = initVR({ renderer, scene, camera, player, joy, setBtn: (k, v) => { if (k === 'up') upBtn = v; else if (k === 'down') downBtn = v; else if (k === 'run') runBtn = v; else if (k === 'acc') accBtn = v; else if (k === 'brk') brkBtn = v; },
+    act: { drive: () => !!drive, car: () => toggleCar(), fly: () => toggleFly(), cancel: () => { if (trip) endTrip('Viaje cancelado'); }, start: () => { if (intro) $('go').click(); },
+      hud: () => `${$('place').textContent}\n${$('coords').textContent || ''}\n` + (drive ? $('speedo').textContent : $('mode').textContent) + (trip ? `\n→ ${trip.n.slice(0, 22)} ${$('gDist').textContent}` : '') } });
+  $('vrBtn')?.addEventListener('click', () => vr.enter());
+  renderer.setAnimationLoop(loop);
+} else loop();

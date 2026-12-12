@@ -7,6 +7,7 @@ export const LEVELS = [
   { name: 'Máximo', pr: 2.5, aa: true, shadow: 4096, R: 2, props: 1.3, lamps: true, aniso: 16, bump: true, fogK: 0.85 }
 ];
 let saved = null; try { saved = localStorage.getItem('friveka.q'); } catch (e) {}
-export const QI = saved !== null && LEVELS[+saved] ? +saved : (COARSE ? 1 : 2);
+LEVELS.push({ name: 'VR Quest 3', pr: 1, aa: true, shadow: 0, R: 1, props: 0.45, lamps: false, aniso: 4, bump: false, fogK: 1.5 });
+export const QI = window.FRIVEKA_VR ? LEVELS.length - 1 : saved !== null && LEVELS[+saved] ? +saved : (COARSE ? 1 : 2);
 export const Q = LEVELS[QI];
 export function setQuality(i) { try { localStorage.setItem('friveka.q', i); } catch (e) {} location.reload(); }
