@@ -55,4 +55,4 @@ export function flagTexture(i) { // textura envolvente 1024x512: bandera complet
   g.save(); g.translate(192, 0); g.beginPath(); g.rect(0, 0, 640, 512); g.clip(); d(g, 640, 512); g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(i, t); return t;
 }
-export function flatFlagTexture(i = -1) { const c = document.createElement('canvas'); c.width = 768; c.height = 512; const g = c.getContext('2d'); (i < 0 ? FRIVEKA : FLAGS[i][1])(g, 768, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+export function flatFlagTexture(i = -1) { if (i < 0) { const t = new THREE.TextureLoader().load('./assets/bandera-friveka.png'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; } const c = document.createElement('canvas'); c.width = 768; c.height = 512; const g = c.getContext('2d'); FLAGS[i][1](g, 768, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }

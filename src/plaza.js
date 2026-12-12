@@ -7,7 +7,7 @@ export function buildFlagpole(scene, x, z, H = 70) {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.3, H, 10), metal); pole.position.y = H / 2; pole.castShadow = true; g.add(pole);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2, 1.0, 16), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.8 })); base.position.y = 0.5; g.add(base);
   const top = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.3, metalness: 0.8 })); top.position.y = H + 0.4; g.add(top);
-  const FW = 18, FH = 12, SX = 30, SY = 14, geo = new THREE.PlaneGeometry(FW, FH, SX, SY); const base0 = geo.attributes.position.array.slice();
+  const FW = 18, FH = 10.8, SX = 30, SY = 14, geo = new THREE.PlaneGeometry(FW, FH, SX, SY); const base0 = geo.attributes.position.array.slice();
   const cloth = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: flatFlagTexture(-1), side: THREE.DoubleSide, roughness: 0.8 })); cloth.position.set(FW / 2 + 0.3, H - FH / 2 - 0.6, 0); cloth.castShadow = true; g.add(cloth);
   for (const y of [H - 0.9, H - FH - 0.3]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.05, 6, 12), metal); r.position.set(0.15, y, 0); r.rotation.y = Math.PI / 2; g.add(r); }
   scene.add(g);

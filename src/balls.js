@@ -15,7 +15,7 @@ export function makeBalls(data, ox, oz, quality, roads) {
     const n = Math.min(3, Math.floor(len / 90 * quality)); for (let k = 0; k < n && balls.length < 36; k++) {
       const h = hash(flat[0] + k * 7.3, flat[1] + len); const fi = Math.floor(hash(flat[1] * 1.3 + k, flat[0]) * FLAGS.length);
       const g = new THREE.Group(); const body = new THREE.Mesh(sphereGeo, ballMat(fi)); body.castShadow = true; g.add(body);
-      for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(R * 0.8, R * 0.3, s * 0.24); e.scale.set(0.6, 1, 1); g.add(e); const p = new THREE.Mesh(pupGeo, pupMat); p.position.set(R * 0.8 + 0.1, R * 0.3, s * 0.24); g.add(p); }
+      for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(R * 0.8, R * 0.3, s * 0.24); e.scale.set(0.6, 1, 1); g.add(e); }
       const lab = new THREE.Sprite(labelMat(fi)); lab.scale.set(2.0, 0.5, 1); lab.position.y = R * 2 + 0.55; lab.visible = false; g.add(lab); body.position.y = R;
       g.children.forEach(c => { if (c !== body && c !== lab) c.position.y += R; });
       group.add(g); balls.push({ g, body, lab, flat, cum, len, w, s: h * len, dir: h > 0.5 ? 1 : -1, side: k % 2 ? 1 : -1, v: 0.9 + hash(k, h) * 1.1, wait: 0, hd: 0, x: 0, z: 0, ph: h * 9, fi, face: false }); } }
