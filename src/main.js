@@ -228,6 +228,7 @@ $('bBlkL').addEventListener('pointerdown', e => { e.preventDefault(); toggleBlin
 // ---- minimapa ----
 const mini = $('mini'), mg = mini.getContext('2d'); let lastMini = [1e9, 1e9, 0], streetName = '—';
 const MCOL = { motorway: '#f6c26b', trunk: '#f6c26b', primary: '#f2d98a', secondary: '#e9e2c4', tertiary: '#dcd8cb', residential: '#c9c9c9', unclassified: '#b4b4b4', service: '#8e98a3', track: '#7a7f68', footway: '#7e8a94', pedestrian: '#bdb7a8', river: '#4b8fd0', runway: '#fff', taxiway: '#aaa' };
+const CFG = S;
 function drawMini() {
   const S = 220, Rm = 260; const sc = S / 2 / Rm; mg.clearRect(0, 0, S, S); mg.save(); mg.beginPath(); mg.arc(S / 2, S / 2, S / 2, 0, 7); mg.clip(); mg.fillStyle = '#34503a'; mg.fillRect(0, 0, S, S);
   mg.translate(S / 2, S / 2); mg.rotate(player.yaw); mg.scale(sc, sc); // arriba = hacia donde mirás
@@ -243,8 +244,12 @@ function drawMini() {
     }
     mg.fillStyle = 'rgba(40,40,48,.9)'; for (const b of t.data.b) { const f = b[3]; mg.beginPath(); for (let i = 0; i < f.length; i += 2) mg[i ? 'lineTo' : 'moveTo'](f[i] + ox, f[i + 1] + oz); mg.closePath(); mg.fill(); }
   }
-  if (trip && trip.route) { const p = trip.route.pts; mg.strokeStyle = '#ffc928'; mg.lineWidth = 5 / sc; mg.lineJoin = 'round'; mg.beginPath(); for (let i = 0; i < p.length; i += 2) mg[i ? 'lineTo' : 'moveTo'](p[i] - player.x, p[i + 1] - player.z); mg.stroke(); }
+  if (trip && trip.route && CFG.mapRoute !== false) { const p = trip.route.pts; mg.strokeStyle = '#ffc928'; mg.lineWidth = 5 / sc; mg.lineJoin = 'round'; mg.beginPath(); for (let i = 0; i < p.length; i += 2) mg[i ? 'lineTo' : 'moveTo'](p[i] - player.x, p[i + 1] - player.z); mg.stroke(); }
   if (trip) { let ox = trip.x - player.x, oz = trip.z - player.z; const d = Math.hypot(ox, oz), mr = (S / 2 - 14) / sc; if (d > mr) { ox *= mr / d; oz *= mr / d; } mg.fillStyle = '#ff3b3b'; mg.strokeStyle = '#fff'; mg.lineWidth = 3 / sc; mg.beginPath(); mg.arc(ox, oz, 8 / sc, 0, 7); mg.fill(); mg.stroke(); }
+  if (CFG.mapNames !== false) { if (!DEST) loadDest(); else { mg.setTransform(1, 0, 0, 1, 0, 0); const cs = Math.cos(player.yaw), sn = Math.sin(player.yaw), used = []; mg.font = 'bold 10px system-ui, sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.lineJoin = 'round'; let nl = 0;
+    for (const d of DEST) { if (d.t === 'lugar' || d.t[0] === 'a' && d.t[1] === '_' || d.t === 'city' || d.t === 'village' || d.t === 'county') continue; const rx = d.x - player.x, rz = d.z - player.z; if (Math.abs(rx) > Rm || Math.abs(rz) > Rm) continue; const sx = S / 2 + (rx * cs - rz * sn) * sc, sy = S / 2 + (rx * sn + rz * cs) * sc; if ((sx - S / 2) ** 2 + (sy - S / 2) ** 2 > (S / 2 - 16) ** 2) continue;
+      let nm = d.n.replace(/\s*[-–]?\s*Sector \d.*$/, '').replace(/ de Friveka$/, '').trim(); if (nm.length > 17) nm = nm.slice(0, 16) + '…'; if (used.some(u => Math.abs(u[0] - sx) < 44 && Math.abs(u[1] - sy) < 11)) continue; used.push([sx, sy]); if (++nl > 16) break;
+      mg.fillStyle = '#ffd23f'; mg.beginPath(); mg.arc(sx, sy - 7, 2.2, 0, 7); mg.fill(); mg.strokeStyle = 'rgba(10,18,30,.9)'; mg.lineWidth = 3; mg.strokeText(nm, sx, sy); mg.fillStyle = '#fff'; mg.fillText(nm, sx, sy); } } }
   mg.restore(); mg.fillStyle = '#ffd23f'; mg.strokeStyle = '#13284a'; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(S / 2, S / 2 - 11); mg.lineTo(S / 2 + 8, S / 2 + 8); mg.lineTo(S / 2, S / 2 + 4); mg.lineTo(S / 2 - 8, S / 2 + 8); mg.closePath(); mg.fill(); mg.stroke();
 }
 
@@ -333,7 +338,7 @@ function buildRouteViz(r, w) {
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); let dx = p[2 * b] - p[2 * a], dz = p[2 * b + 1] - p[2 * a + 1]; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; const nx = -dz * w, nz = dx * w;
     pos.set([p[2 * i] + nx, 0.45, p[2 * i + 1] + nz, p[2 * i] - nx, 0.45, p[2 * i + 1] - nz], i * 6); if (i < n - 1) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
-  if (!routeMesh) { routeMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffc928, transparent: true, opacity: 0.9, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); routeMesh.frustumCulled = false; routeMesh.renderOrder = 40; scene.add(routeMesh); } else { routeMesh.geometry.dispose(); routeMesh.geometry = g; } routeMesh.visible = true;
+  if (!routeMesh) { routeMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffc928, transparent: true, opacity: 0.9, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); routeMesh.frustumCulled = false; routeMesh.renderOrder = 40; scene.add(routeMesh); } else { routeMesh.geometry.dispose(); routeMesh.geometry = g; } routeMesh.visible = S.route3d !== false;
 }
 async function planRoute(first) {
   if (!trip || routeBusy) return; routeBusy = true; const t = trip;
@@ -360,7 +365,9 @@ function buildSet() {
   <p id="sLd"></p>
   <h4>SONIDO</h4><label>Música <input type="range" id="sMu" min="0" max="1" step="0.05" value="${S.music}"></label><label>Efectos <input type="range" id="sFx" min="0" max="1" step="0.05" value="${S.fx}"></label>
   <h4>CONTROLES</h4><div class="opts"><button id="sTouch">${touchMode ? 'Táctiles (joystick)' : 'Teclado y mouse'} · cambiar</button><button id="sUI">Personalizar interfaz</button></div>
+  <h4>FRIVEKA MAPS Y MINIMAPA</h4><div class="opts" id="sMp"><button data-k="mapRoute" class="${S.mapRoute !== false ? 'on' : ''}">Ruta en el minimapa 2D</button><button data-k="route3d" class="${S.route3d !== false ? 'on' : ''}">Ruta amarilla en 3D</button><button data-k="mapNames" class="${S.mapNames !== false ? 'on' : ''}">Nombres de lugares en el minimapa</button></div>
   <h4>DIRECCIÓN DEL AUTO (TÁCTIL)</h4><div class="opts" id="sSt"><button data-s="wheel" class="${S.steer !== 'joy' ? 'on' : ''}">Volante real (varias vueltas)</button><button data-s="joy" class="${S.steer === 'joy' ? 'on' : ''}">Joystick simple</button></div><p>Volante real: girás en círculos y vuelve solo al soltar. Joystick simple: deslizás el dedo a izquierda/derecha.</p>`;
+  $('sMp').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; S[k] = S[k] === false; save(); b.classList.toggle('on', S[k] !== false); if (k === 'route3d' && routeMesh) routeMesh.visible = S.route3d !== false && !!(trip && trip.route); lastMini = [1e9, 1e9, 0]; };
   $('sSt').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.steer = b.dataset.s; save(); joy.x = 0; wheel.a = 0; if (wheelEl) wheelEl.style.transform = ''; for (const x of $('sSt').children) x.classList.toggle('on', x === b); };
   const d = () => $('sLd').textContent = S.law === 'auto' ? 'El juego cumple las leyes por vos: pone el guiño en cada giro, la velocidad se limita al máximo de la calle y no podés subir a la vereda, ir a contramano ni invadir el carril contrario. No hay policía.' : 'Conducís libre, pero rige la ley: si superás la velocidad, vas a contramano, rebasás invadís el carril contrario, subís a la vereda o girás sin guiño, te persigue la policía desde la comisaría más cercana (25 % más rápida que cualquier auto). Si te atrapan, no podés usar autos por un tiempo.';
   d();
