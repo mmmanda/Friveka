@@ -16,10 +16,19 @@ export const LOGOS = {
 
 // placa sobre la puerta: logo claro + "LOCAL n" (pequeña, hacia el pasillo)
 function plate(b, du, kind) {
-  const L = LOGOS[kind], hL = 1.5, wL = Math.min(6.5, L.asp * hL), Wp = wL + 3.6, u0 = du - Wp / 2;
+  const L = LOGOS[kind], hL = 1.5, wL = Math.min(6.5, L.asp * hL), Wp = wL + 0.4, u0 = du - Wp / 2;
   b.box(u0, -0.42, u0 + Wp, -0.04, 2.9, 4.7, 0x1c1f26);
-  b.sign('out', -0.45, u0 + 0.15, u0 + 0.15 + wL, 3.05, 3.05 + hL, 'pl_' + kind, L.mat());
-  b.sign('out', -0.45, u0 + wL + 0.4, u0 + Wp - 0.15, 3.4, 4.2, 'lc' + L.n, SG.textSign('LOCAL ' + L.n, '#f2f2f2', '#1c1f26', { w: 512, h: 160 }));
+  b.sign('out', -0.45, u0 + 0.2, u0 + 0.2 + wL, 3.05, 3.05 + hL, 'pl_' + kind, L.mat());
+  // número de local: chico, al lado de la puerta
+  const nu = du + (kind === 'carrefour' ? 2.6 : 2.0);
+  b.sign('out', -0.06, nu, nu + 0.9, 1.5, 1.85, 'lc' + L.n, SG.textSign('LOCAL ' + L.n, '#2a2d34', '#f2f2f2', { w: 256, h: 112 }));
+}
+const PROMOS = { kfc: ['2x1 EN BALDE', 'Martes y jueves'], zapatillas: ['2da UNIDAD -50%', 'Zapatillas seleccionadas'], mcdonalds: ['COMBO FAMILIAR -30%', 'Toda la semana'], mckio: ['3 SNACKS x $1000', 'Llevando el combo'], starbucks: ['CAFÉ + MEDIALUNA', 'De regalo hasta las 11 hs'], centro_atencion: ['TRÁMITES SIN FILA', 'Sacá turno en el local'], municipalidad: ['TASAS -15%', 'Pagando en término'], carrefour: ['10% OFF MIÉRCOLES', 'Con tarjeta Friveka'] };
+const PCOL = { kfc: '#d3202b', zapatillas: '#111214', mcdonalds: '#c8102e', mckio: '#e8402a', starbucks: '#00704a', centro_atencion: '#8c1a1f', municipalidad: '#12284f', carrefour: '#1a4f9c' };
+function promo(b, kind, u, v) {
+  const [t, sub] = PROMOS[kind]; const m = SG.textSign(t, PCOL[kind], '#ffffff', { w: 512, h: 384, sub, subFg: '#ffe9a8' });
+  b.solid(u - 0.06, v - 0.06, u + 0.06, v + 0.06, 0.25, 1.0, 0x2d2f33); b.box(u - 0.8, v - 0.05, u + 0.8, v + 0.05, 1.0, 2.2, 0x1f2023);
+  b.sign('out', v - 0.06, u - 0.75, u + 0.75, 1.05, 2.15, 'pr_' + kind, m); b.sign('in', v + 0.06, u - 0.75, u + 0.75, 1.05, 2.15, 'pr_' + kind, m);
 }
 
 // ---- locales ----
@@ -102,6 +111,9 @@ export function paseo(b, s) {
     if (!near(doors.e, v)) b.solid(169, v, 171, v + 3, 0.25, 0.5, 0x9a6a3a);
   }
   for (let v = 100; v < 140; v += 8) for (const u of [133, 167]) b.table(u, v, 1.0, 0.9, 0.75, 0xe9e5dc, 0x303236, 4, 0xd3202b);
+  // carteles promocionales chicos (de a dos caras) cerca de cada local
+  for (const [k, v] of [['kfc', 2466 - 2434.2 + 7], ['mcdonalds', 2466 - 2371 + 7], ['starbucks', 2466 - 2297.7 + 7]]) promo(b, k, 128, v);
+  for (const [k, v] of [['zapatillas', 2466 - 2454.2 + 6], ['mckio', 2466 - 2430.7 + 6], ['centro_atencion', 2466 - 2407.2 + 6], ['municipalidad', 2466 - 2383.5 + 6], ['carrefour', 2466 - 2313.8 + 7]]) promo(b, k, 174, v);
   // directorio con todos los logos y su número de local, al fondo del pasillo
   b.sign('out', D - t - 0.05, 139, 163, 3.0, 11.0, 'paseoDir', directory());
   b.box(138.5, D - t - 0.03, 163.5, D - t, 2.8, 11.2, 0x16181d);
