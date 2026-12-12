@@ -269,9 +269,10 @@ function phRender() {
   if (!DEST) return; const q = norm($('phQ').value.trim()), cats = CATS[phCat][1];
   let list = DEST.filter(d => (!cats || cats.includes(d.t)) && (!q || d.q.includes(q) || norm(TYPE_ES[d.t] || '').includes(q)));
   for (const d of list) d.d = Math.hypot(d.x - player.x, d.z - player.z); list.sort((a, b) => a.d - b.d); const tot = list.length; list = list.slice(0, 60);
-  $('phList').innerHTML = list.map((d, i) => `<button data-i="${i}" class="${phSel === d ? 'on' : ''}"><span>${d.n.replace(/</g, '&lt;')}<br><small>${TYPE_ES[d.t] || d.t}</small></span><small>${fmtD(d.d)}</small></button>`).join('') || '<p style="padding:14px;color:#5d6d88">Sin resultados</p>';
-  $('phList')._l = list; $('phList').dataset.tot = tot; }
+  const st0 = $('phList').scrollTop; $('phList').innerHTML = list.map((d, i) => `<button data-i="${i}" class="${phSel === d ? 'on' : ''}"><span>${d.n.replace(/</g, '&lt;')}<br><small>${TYPE_ES[d.t] || d.t}</small></span><small>${fmtD(d.d)}</small></button>`).join('') || '<p style="padding:14px;color:#5d6d88">Sin resultados</p>';
+  $('phList').scrollTop = st0; $('phList')._l = list; $('phList').dataset.tot = tot; }
 function phSelect(d) { phSel = d; $('phSel').classList.toggle('hidden', !d); if (d) { $('phName').textContent = d.n; $('phInfo').textContent = `${TYPE_ES[d.t] || ''} · a ${fmtD(Math.hypot(d.x - player.x, d.z - player.z))}`; } phRender(); }
+setInterval(() => { if (!$('phone').classList.contains('hidden') && DEST) { if (phSel) $('phInfo').textContent = `${TYPE_ES[phSel.t] || ''} · a ${fmtD(Math.hypot(phSel.x - player.x, phSel.z - player.z))}`; phRender(); } }, 1000);
 function togglePhone(v) { if (!started || intro) return; const el = $('phone'), open = v ?? el.classList.contains('hidden'); el.classList.toggle('hidden', !open); if (open) { try { document.exitPointerLock?.(); } catch (e) {} $('phChips').innerHTML = CATS.map((c, i) => `<button data-c="${i}" class="${i === phCat ? 'on' : ''}">${c[0]}</button>`).join(''); loadDest().then(phRender); } }
 $('phoneBtn').onclick = () => togglePhone(); $('phClose').onclick = () => togglePhone(false);
 $('phone').addEventListener('pointerdown', e => { if (e.target === $('phone')) togglePhone(false); });
@@ -330,7 +331,7 @@ function loop() {
   }
   if (!drive) AU.engine(false);
   law.update(dt, player.x, player.z, drive ? drive.car.v : 0, !!drive); if (S.law === 'auto' && law.wanted) law.clear();
-  if (trip) { const dx = trip.x - player.x, dz = trip.z - player.z, dd = Math.hypot(dx, dz), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 6 === 0) $('gDist').textContent = fmtD(dd); if (dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
+  if (trip) { const dx = trip.x - player.x, dz = trip.z - player.z, dd = Math.hypot(dx, dz), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(dd); if (dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
   applyCam(dt);
   { const uw = !player.fly && player.swim && player.y < 0.05; if (uw !== uwNow) { uwNow = uw; $('uw').classList.toggle('hidden', !uw); scene.fog.density = uw ? 0.03 : FOG0; scene.fog.color.set(uw ? 0x1f6f9a : FOGC); if (!uw) scene.fog.color.copy(FOGC); AU.muffle(uw); } }
   updateFish(dt); if (frame % 2 === 0 && (player.x - 951) ** 2 + (player.z - 558) ** 2 < 2500 * 2500) flagpole.update(t0);

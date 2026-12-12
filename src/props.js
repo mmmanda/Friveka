@@ -141,7 +141,7 @@ export function buildProps(data, ox, oz, quality = 1) {
     // poste de carteles en una esquina libre
     const corners = []; for (const a of [1, -1]) for (const b of [1, -1]) corners.push([a, b, x + a * d1[0] * ((w2 / 2 + 1.7) / sin) + b * d2[0] * ((w1 / 2 + 1.3) / sin), z + a * d1[1] * ((w2 / 2 + 1.7) / sin) + b * d2[1] * ((w1 / 2 + 1.3) / sin)]);
     const r0 = Math.floor(hash01(z, x) * 4); for (let q = 0; q < 4; q++) { const [a, b, cx, cz] = corners[(r0 + q) % 4]; if (!free(cx, cz, 0.9, 0.7)) continue; poles2.push([cx, cz, 3.7]);
-      plate(plates, null, [cx, cz], d1, 3.35, s1[0], s1[3], [x, z]); plate(plates, null, [cx, cz], d2, 2.7, s2[0], s2[3], [x, z]); break; }
+      const away = [2 * cx - x, 2 * cz - z]; plate(plates, null, [cx, cz], d1, 3.35, s1[0], s1[3], away); plate(plates, null, [cx, cz], d2, 2.7, s2[0], s2[3], away); break; }
     // semáforos en las esquinas libres
     if (major) for (const [a, b, cx, cz] of corners) { if (!free(cx, cz, 0.9, 0.7)) continue; sigPoles.push([cx, cz, 4.3]);
       for (const [grp, f] of [[0, [a * d1[0], a * d1[1]]], [1, [b * d2[0], b * d2[1]]]]) { heads.push({ x: cx + f[0] * 0.24, z: cz + f[1] * 0.24, ry: Math.atan2(f[0], f[1]), off: phase, group: grp }); } }
@@ -153,7 +153,7 @@ export function buildProps(data, ox, oz, quality = 1) {
         while (next < acc + L) { const sd = next - acc, px = x0 + ux * sd, pz = z0 + uz * sd; next += 130;
           if (xs.some(q => (q[0] - px) ** 2 + (q[1] - pz) ** 2 < 70 * 70)) continue;
           const cx = px - uz * (w / 2 + 1.7), cz = pz + ux * (w / 2 + 1.7); if (!free(cx, cz, 0.9, 0.7)) continue;
-          poles2.push([cx, cz, 3.7]); plate(plates, null, [cx, cz], [ux, uz], 3.35, name, ow, [cx + ux * 10, cz + uz * 10]); }
+          poles2.push([cx, cz, 3.7]); plate(plates, null, [cx, cz], [ux, uz], 3.35, name, ow, [px, pz]); }
         acc += L; } } }
   // postes
   const mkI = (geo, mat, list, fn, shadow = true, color = false) => { if (!list.length) return null; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((p, k) => { fn(p, k); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); if (color) im.setColorAt(k, p.c || tc); }); im.castShadow = shadow; im.frustumCulled = false; out.add(im); return im; };
