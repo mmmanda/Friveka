@@ -96,8 +96,13 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   let pedalBrake = brkBtn; if (brkBtn && c.v < 0.4 && !accBtn) { thr = -0.7; pedalBrake = false; }
   const auto = S.law === 'auto', q0 = roadQuery(tiles, T, c.x, c.z);
   const boost = auto ? 1 : (keys.ShiftLeft || keys.ShiftRight || runBtn) ? 1.35 : 1, hb = keys.Space || upBtn; let v = c.v;
-  if (thr > 0) v += (v < 0 ? 30 : 15) * thr * dt; else if (thr < 0) v -= (v > 0 ? 30 : 9) * -thr * dt; else v -= Math.sign(v) * Math.min(Math.abs(v), 5 * dt);
-  if (hb || pedalBrake) v -= Math.sign(v) * Math.min(Math.abs(v), (pedalBrake ? 30 : 38) * dt);
+  if (auto) { // automático: el auto regula solo su velocidad (límite de la calle); S / Frenar detienen y dan marcha atrás
+    const tgt = q0 && q0.e < 8 ? speedLimit(q0.cls) / 3.6 : 8; if (thr < 0 || pedalBrake) { if (v > 0) v = Math.max(0, v - 16 * dt); else if (thr < 0) v = Math.max(-6, v - 6 * dt); } else if (v < tgt) v = Math.min(tgt, v + 5 * dt); else v = Math.max(tgt, v - 8 * dt);
+  } else { // manual: al soltar el acelerador mantiene la velocidad; se frena de a poco
+    if (thr > 0) v += (v < 0 ? 30 : 15) * thr * dt; else if (thr < 0) v -= (v > 0 ? 12 : 9) * -thr * dt;
+    if (pedalBrake) v -= Math.sign(v) * Math.min(Math.abs(v), 12 * dt);
+  }
+  if (hb) v -= Math.sign(v) * Math.min(Math.abs(v), 38 * dt);
   let vmax = 34 * boost; if (auto && q0 && q0.e < 0.6) vmax = Math.min(vmax, speedLimit(q0.cls) / 3.6);
   if (v > vmax) v = Math.max(vmax, Math.min(v, c.v) - 14 * dt); v = Math.max(-9, v);
   c.h -= st * Math.sign(v) * Math.min(1, Math.abs(v) / 3) * 1.6 / (1 + Math.abs(v) / 16) * dt;
