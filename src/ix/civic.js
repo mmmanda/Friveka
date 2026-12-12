@@ -79,7 +79,7 @@ export function comisaria(b, s) {
 // ---------- Kiosco municipal ----------
 export function kioscoMun(b, s) {
   const W = b.W, D = b.D, H = 3.8; const S = shell(b, { H, wall: 0xdbe7f5, trim: 0x1f5fa8, floor: 'tile', fascia: { h: 1.6, col: 0x1f5fa8 }, fpitch: 4, fwid: 3, fsill: 0.3, fhead: 2.8, doorW: 2.4, awning: 0x1f5fa8 });
-  sign(b, S, 'KIOSCO MUNICIPAL Nº 1', '#1f5fa8', 12, 1.5, { border: '#fff' });
+  sign(b, S, 'KIOSCO MUNICIPAL Nº ' + ((/(\d+)\s*$/.exec((s && s.name) || '') || [0, 1])[1]), '#1f5fa8', 12, 1.5, { border: '#fff' });
   b.solid(4, 3, 13, 4.1, 0.25, 1.05, 0x38598a); for (let r = 0; r < 3; r++) b.shelfRow(4, W - 4, 9 + r * 4.5, 0.55, 1.8, 0xdde3ea, [0xe8412f, 0xf2c230, 0x2e6fd6, 0x39a85a, 0xf5f0e2]);
   b.shelfRow(1, W - 1, D - 1, 0.55, 2.2, 0xdde3ea, [0xe8412f, 0xf2c230, 0x2e6fd6, 0x39a85a]); b.lights(S.iu0 + 1, S.iv0 + 1, S.iu1 - 1, S.iv1 - 1, H, 3.6, 3.4);
 }
@@ -87,7 +87,7 @@ export function kioscoMun(b, s) {
 // ---------- CEF Municipal (techado, una sola entrada) ----------
 export function cef(b, s) {
   const W = b.W, D = b.D, H = 14; const S = shell(b, { H, wall: 0xcfd6dd, trim: 0x2b3a5a, floor: 'court', floorCol: [1, 1, 1], fascia: { h: 3.5, col: 0x2b3a5a }, frontWin: false, sideWin: false, doorW: 6, doors: [W / 2], awning: 0x2b3a5a, roof: 0x9aa0a8 });
-  sign(b, S, 'CEF MUNICIPAL Nº 1', '#2b3a5a', 30, 3.4, { border: '#f2c230' });
+  sign(b, S, 'CEF MUNICIPAL Nº ' + ((/(\d+)\s*$/.exec((s && s.name) || '') || [0, 1])[1]), '#2b3a5a', 30, 3.4, { border: '#f2c230' });
   // hall de entrada con boletería y vestuarios; luego una sola nave techada
   const lv = 24; b.wall('u', lv, 1, W - 1, 8, 0.4, 0xd9dde2, [[W / 2 - 6, W / 2 + 6, 0, 4.2, 'door']]);
   b.flat(0.3, 0.3, W - 0.3, lv, 0.27, 'tile', [1, 1, 1]); b.solid(W / 2 - 14, 8, W / 2 - 6, 9.2, 0.25, 1.1, 0x2b3a5a);
