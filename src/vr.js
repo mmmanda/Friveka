@@ -1,5 +1,7 @@
 // Modo VR (Meta Quest 3, WebXR). Solo se carga desde /VR/q3/. El juego normal no lo usa.
 import * as THREE from 'three';
+import * as FIGHT from './fight.js';
+import { createMenu } from './vrmenu.js';
 export function initVR(o) {
   const { renderer, scene, camera, player, joy, setBtn, act } = o;
   const qs = new URLSearchParams(location.search), SCALE = +(qs.get('scale') || 0.85);
@@ -13,9 +15,17 @@ export function initVR(o) {
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), new THREE.MeshBasicMaterial({ map: panelT, transparent: true, depthTest: false })); panel.renderOrder = 99; panel.position.set(0, 0.03, 0.1); panel.rotation.x = -Math.PI / 2.4;
   for (let i = 0; i < 2; i++) { const g = renderer.xr.getControllerGrip(i); const m = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.13), new THREE.MeshStandardMaterial({ color: 0x2a3a5a })); m.position.z = 0.03; g.add(m); rig.add(g);
     g.addEventListener('connected', e => { g.userData.hand = e.data.handedness; if (e.data.handedness === 'left') g.add(panel); }); }
+  const menu = createMenu(renderer, rig, camera, act);
   let lastHud = '', hudT = 0, snapLock = false, prev = {}, on = false;
   function drawPanel(txt) { if (txt === lastHud) return; lastHud = txt; pg.clearRect(0, 0, 512, 256); pg.fillStyle = 'rgba(11,31,63,.85)'; pg.beginPath(); pg.roundRect(0, 0, 512, 256, 28); pg.fill(); pg.fillStyle = '#fff'; pg.font = 'bold 34px sans-serif'; pg.textBaseline = 'top'; txt.split('\n').forEach((l, i) => pg.fillText(l, 22, 18 + i * 46, 470)); panelT.needsUpdate = true; }
-  const eul = new THREE.Euler(0, 0, 0, 'YXZ');
+  const eul = new THREE.Euler(0, 0, 0, 'YXZ'), hp = [new THREE.Vector3(), new THREE.Vector3()], hl = [null, null], hc = [0, 0];
+  function buzz(i, ms) { const s = renderer.xr.getSession(); if (!s) return; for (const src of s.inputSources) { const a = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if (a && a.pulse && (i === 2 || src.handedness === (i === 0 ? 'left' : 'right'))) a.pulse(0.9, ms); } }
+  // golpes: mover rápido una mano contra un countryball
+  function punches(dt) {
+    for (let i = 0; i < 2; i++) { const g = renderer.xr.getControllerGrip(i); g.getWorldPosition(hp[i]); hc[i] -= dt; const p = hp[i];
+      if (hl[i] && dt > 0) { const v = p.distanceTo(hl[i]) / dt; if (v > 2.2 && hc[i] <= 0) { for (const tg of act.near(p.x, p.z, 1.1)) { const o = tg.o, cy = o.g.position.y + 0.7; if (Math.hypot(tg.x - p.x, tg.z - p.z) < 0.85 && Math.abs(p.y - cy) < 0.95) { if (FIGHT.punch(tg, player.x, player.z)) { hc[i] = 0.4; buzz(2, 60); } break; } } } }
+      (hl[i] || (hl[i] = new THREE.Vector3())).copy(p); }
+  }
   // llamar cada cuadro, después de applyCam
   function update(dt, t) {
     const s = renderer.xr.getSession(); if (!s) return; on = true;
@@ -26,18 +36,22 @@ export function initVR(o) {
     eul.setFromQuaternion(camera.quaternion); const h = eul.y;
     let sx = ax(L, 2), sy = -ax(L, 3); if (Math.hypot(sx, sy) < 0.15) { sx = 0; sy = 0; }
     const fx = -Math.sin(h) * sy + Math.cos(h) * sx, fz = -Math.cos(h) * sy - Math.sin(h) * sx;
-    if (act.drive()) { joy.x = sx; joy.y = 0; } else { joy.x = fx; joy.y = -fz; }
+    const mo = menu.isOpen(); if (mo) { sx = sy = 0; }
+    if (act.drive()) { joy.x = sx; joy.y = 0; } else { joy.x = mo ? 0 : fx; joy.y = mo ? 0 : -fz; }
     // derecha: giro por saltos de 30° (comodidad) y subir/bajar si volás
     const rx = ax(R, 2), ry = -ax(R, 3);
     if (Math.abs(rx) > 0.7) { if (!snapLock) { player.yaw -= Math.sign(rx) * Math.PI / 6; snapLock = true; } } else if (Math.abs(rx) < 0.4) snapLock = false;
     setBtn('up', bt(R, 4) || (player.fly && ry > 0.5)); setBtn('down', player.fly && ry < -0.5);
-    setBtn('run', bt(L, 1) || bt(R, 1) || bt(L, 3));
-    setBtn('acc', bt(R, 0)); setBtn('brk', bt(L, 0));
-    if (edge('B', bt(R, 5))) act.car(); if (edge('X', bt(L, 4))) act.fly(); if (edge('Y', bt(L, 5))) act.cancel();
+    setBtn('run', !act.drive() && (bt(L, 1) || bt(R, 1) || bt(L, 3)));
+    setBtn('acc', !mo && bt(R, 0)); setBtn('brk', !mo && bt(L, 0));
+    const trig = edge('T', bt(R, 0) || bt(L, 0)); if (act.drive() && !mo) { if (edge('GL', bt(L, 1))) act.blink(-1); if (edge('GR', bt(R, 1))) act.blink(1); }
+    if (edge('B', bt(R, 5))) act.car(); if (edge('X', bt(L, 4))) act.fly(); if (edge('Y', bt(L, 5))) menu.toggle();
     // posición del rig: el jugador se mueve, la cabeza se suma
     if (act.drive()) { rig.position.set(camera.position.x, camera.position.y - 1.5, camera.position.z); } else rig.position.set(player.x, player.y - 1.7, player.z);
     rig.rotation.y = player.yaw;
-    hudT -= dt; if (hudT <= 0) { hudT = 0.25; drawPanel(act.hud()); }
+    menu.frame(trig); if (!menu.isOpen()) punches(dt);
+    if (act.intro() && act.ready()) act.start();
+    hudT -= dt; if (hudT <= 0) { hudT = 0.25; drawPanel(act.hud() + act.fightHud()); }
   }
   async function enter() {
     const info = `[${location.href}] ${navigator.userAgent}${window.self !== window.top ? ' [dentro de un iframe]' : ''}`;
@@ -52,5 +66,5 @@ export function initVR(o) {
       await renderer.xr.setSession(s); act.start();
     } catch (e) { alert('Error al arrancar VR: ' + e.name + ' · ' + e.message); try { s.end(); } catch (_) {} }
   }
-  return { update, enter, rig, isOn: () => on };
+  return { update, enter, buzz, rig, isOn: () => on };
 }

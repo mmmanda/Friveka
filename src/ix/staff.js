@@ -1,8 +1,9 @@
 // Empleados NPC (countryballs con uniforme) dentro de cada local: 1 a 3 por lugar, bandera al azar en cada carga
 import * as THREE from 'three';
 import { FLAGS, flagTexture } from '../flags.js';
+import { addEyes } from '../eyes.js';
 const R = 0.7;
-const sphereGeo = new THREE.SphereGeometry(R, 20, 14), eyeGeo = new THREE.SphereGeometry(0.2, 10, 8);
+const sphereGeo = new THREE.SphereGeometry(R, 20, 14), eyeGeo = new THREE.SphereGeometry(0.2, 10, 8), rimGeo = new THREE.SphereGeometry(0.236, 10, 8), rimMat = new THREE.MeshBasicMaterial({ color: 0x0a0a0a });
 const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
 const flagMats = new Map(), std = new Map(), tagMats = new Map();
 const flagMat = i => { let m = flagMats.get(i); if (!m) { m = new THREE.MeshStandardMaterial({ map: flagTexture(i), roughness: 0.55, metalness: 0.05 }); flagMats.set(i, m); } return m; };
@@ -25,7 +26,7 @@ const ROLE = {
 function ball(role) {
   const [label, hat, band, hc] = role; const g = new THREE.Group(); const fi = Math.floor(Math.random() * FLAGS.length);
   const body = new THREE.Mesh(sphereGeo, flagMat(fi)); body.position.y = R; body.castShadow = true; g.add(body);
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(R * 0.8, R * 1.3, s * 0.24); e.scale.set(0.6, 1, 1); g.add(e); }
+  const eyes = addEyes(g, R);
   // uniforme: faja alrededor del cuerpo
   const bm = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.015, R * 1.015, 0.3, 24, 1, true), col(band)); bm.position.y = R * 0.55; g.add(bm);
   const top = R * 2, add = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, col(c)); m.position.set(x, y, z); g.add(m); return m; };
@@ -37,7 +38,7 @@ function ball(role) {
   else if (hat === 'bow') { add(new THREE.BoxGeometry(0.2, 0.28, 0.4), hc, R * 0.9, R * 0.62, 0); add(new THREE.SphereGeometry(0.12, 8, 6), hc, R * 1.0, R * 0.62, 0); }
   else if (hat === 'glasses') { for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 6, 14), col(0x222222)); r.position.set(R * 0.83, R * 1.3, s * 0.24); r.rotation.y = Math.PI / 2; g.add(r); } }
   const tag = new THREE.Sprite(tagMat(label)); tag.scale.set(2.4, 0.6, 1); tag.position.y = R * 2 + 0.9; tag.visible = false; g.add(tag);
-  return { g, body, tag, ph: Math.random() * 9 };
+  return { g, body, tag, ph: Math.random() * 9, eyes };
 }
 
 // posiciones (u,v canónicas) según el tipo de local
@@ -63,7 +64,10 @@ export function staffGroup(list, i, j) {
 // anima solo a los cercanos; saluda mirando al jugador
 export function staffUpdate(dt, px, pz, t) {
   for (const r of REG) { if (!r.g.parent) { REG.delete(r); continue; }
-    for (const o of r.list) { const dx = px - (o.x + r.ox), dz = pz - (o.z + r.oz), d2 = dx * dx + dz * dz, vis = d2 < 90 * 90; if (o.g.visible !== vis) o.g.visible = vis; if (!vis) continue;
+    for (const o of r.list) { const dx = px - (o.x + r.ox), dz = pz - (o.z + r.oz), d2 = dx * dx + dz * dz, vis = d2 < 90 * 90; if (o.g.visible !== vis) o.g.visible = vis; if (!vis || o.fight) continue;
       o.tag.visible = d2 < 12 * 12; let tgt = o.hd; if (d2 < 6 * 6) tgt = Math.atan2(-dz, dx); let dh = tgt - o.g.rotation.y; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); o.g.rotation.y += dh * Math.min(1, dt * 5);
       const sq = 1 + Math.sin(t * 2 + o.ph) * 0.02; o.body.scale.set(1 / sq, sq, 1 / sq); } }
 }
+
+// staff a menos de r metros de (x,z) mundo (para los golpes en VR)
+export function staffNear(x, z, r, out) { for (const rc of REG) { if (!rc.g.parent) continue; for (const o of rc.list) { const f = o.fight, wx = f ? f.x : o.x + rc.ox, wz = f ? f.z : o.z + rc.oz; if (Math.abs(wx - x) < r && Math.abs(wz - z) < r) out.push({ o, off: [rc.ox, rc.oz], x: wx, z: wz, staff: true }); } } }

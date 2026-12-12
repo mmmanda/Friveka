@@ -8,6 +8,7 @@ import * as CV from './civic.js';
 import * as ML from './mall.js';
 import * as BR from './brands.js';
 import { buildStaff, staffGroup, staffUpdate as staffAnim } from './staff.js';
+export { staffNear } from './staff.js';
 
 const BY_ID = new Map(), BY_TILE = new Map(); let LOADED = false;
 export async function loadInteriors(url = './data/interiors.json') {
