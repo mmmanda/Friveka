@@ -10,7 +10,7 @@ export function loadRoads() {
     const keys = Object.keys(man.tiles), segs = [];
     const lists = await Promise.all(keys.map(k => fetch('./data/world/tiles/' + k + '.json').then(r => r.json()).catch(() => null)));
     keys.forEach((k, n) => { const t = lists[n]; if (!t) return; const [i, j] = k.split('_').map(Number), ox = i * T, oz = j * T;
-      for (const r of t.r) { if (SKIP.has(r[0])) continue; const c = r[3]; for (let a = 0; a + 3 < c.length; a += 2) { const x0 = c[a] + ox, z0 = c[a + 1] + oz, x1 = c[a + 2] + ox, z1 = c[a + 3] + oz; if (x0 !== x1 || z0 !== z1) segs.push([x0, z0, x1, z1, r[0]]); } } });
+      for (const r of t.r) { if (SKIP.has(r[0])) continue; const c = r[3]; for (let a = 0; a + 3 < c.length; a += 2) { const x0 = c[a] + ox, z0 = c[a + 1] + oz, x1 = c[a + 2] + ox, z1 = c[a + 3] + oz; if (x0 !== x1 || z0 !== z1) segs.push([x0, z0, x1, z1, r[0], r[4] || 0]); } } });
     G = build(segs); return G;
   })();
   return loading;
@@ -29,11 +29,11 @@ function build(segs) {
   const ids = new Map(), X = [], Z = [], adj = [], E = []; // E: [a, b, cls]
   const node = (x, z) => { const k = Math.round(x / 2) + ',' + Math.round(z / 2); let n = ids.get(k); if (n === undefined) { n = X.length; ids.set(k, n); X.push(x); Z.push(z); adj.push([]); } return n; };
   segs.forEach((s, i) => { const ts = cuts[i].sort((a, b) => a - b); let prev = null;
-    for (const t of ts) { const n = node(s[0] + (s[2] - s[0]) * t, s[1] + (s[3] - s[1]) * t); if (prev !== null && n !== prev) { const L = Math.hypot(X[n] - X[prev], Z[n] - Z[prev]); adj[prev].push([n, L, s[4]]); adj[n].push([prev, L, s[4]]); E.push([prev, n, s[4]]); } prev = n; } });
+    for (const t of ts) { const n = node(s[0] + (s[2] - s[0]) * t, s[1] + (s[3] - s[1]) * t); if (prev !== null && n !== prev) { const L = Math.hypot(X[n] - X[prev], Z[n] - Z[prev]); adj[prev].push([n, L, s[4], s[5]]); adj[n].push([prev, L, s[4], -s[5]]); E.push([prev, n, s[4], s[5]]); } prev = n; } });
   return { X, Z, adj, E };
 }
 
-const costOf = (mode, cls, L) => mode === 'car' ? (FOOT_ONLY.has(cls) ? Infinity : L * (MULT_CAR[cls] || 1)) : L * (cls === 'motorway' || cls === 'trunk' ? 3 : 1);
+const costOf = (mode, cls, L, d) => mode === 'car' ? (FOOT_ONLY.has(cls) || d < 0 ? Infinity : L * (MULT_CAR[cls] || 1)) : L * (cls === 'motorway' || cls === 'trunk' ? 3 : 1);
 
 function snap(x, z, mode) { // proyección sobre la arista transitable más cercana
   let best = null, bd = 1e18; const { X, Z, E } = G;
@@ -45,20 +45,21 @@ class Heap { constructor() { this.a = []; } push(k, v) { const a = this.a; a.pus
   pop() { const a = this.a, top = a[0], last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { let l = 2 * i + 1, r = l + 1, m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return top; } get size() { return this.a.length; } }
 
 // ruta de (sx,sz) a (gx,gz); devuelve { pts:[x,z,...], len } o null
-export function findRoute(sx, sz, gx, gz, mode) {
+export function findRoute(sx, sz, gx, gz, mode) { return route(sx, sz, gx, gz, mode, false) || (mode === 'car' ? route(sx, sz, gx, gz, mode, true) : null); }
+function route(sx, sz, gx, gz, mode, free) {
   if (!G) return null; const s = snap(sx, sz, mode), g = snap(gx, gz, mode); if (!s || !g || s.d > 400 || g.d > 600) return null;
   const { X, Z, adj } = G, N = X.length, S = N, Gn = N + 1;
   // nodos virtuales: S (con aristas a ambos extremos) y G (aristas desde ambos extremos)
   const sa = s.e[0], sb = s.e[1], ga = g.e[0], gb = g.e[1]; const dS = (n) => Math.hypot(X[n] - s.px, Z[n] - s.pz), dG = (n) => Math.hypot(X[n] - g.px, Z[n] - g.pz);
-  const vs = [[sa, dS(sa)], [sb, dS(sb)]]; adj[ga].push([Gn, dG(ga), g.e[2]]); adj[gb].push([Gn, dG(gb), g.e[2]]);
+  const vs = [[sa, dS(sa), -s.e[3]], [sb, dS(sb), s.e[3]]]; adj[ga].push([Gn, dG(ga), g.e[2], g.e[3]]); adj[gb].push([Gn, dG(gb), g.e[2], -g.e[3]]);
   const cl = (n) => n === S ? [s.px, s.pz] : n === Gn ? [g.px, g.pz] : [X[n], Z[n]];
   const gc = new Map([[S, 0]]), prev = new Map(), heap = new Heap(); heap.push(0, S); let found = false;
   const h = (n) => { const [x, z] = cl(n); return Math.hypot(x - g.px, z - g.pz) * 0.55; };
-  const same = s.e[0] === g.e[0] && s.e[1] === g.e[1]; // mismo tramo: ir directo
+  const fwd = Math.hypot(g.px - X[s.e[0]], g.pz - Z[s.e[0]]) >= Math.hypot(s.px - X[s.e[0]], s.pz - Z[s.e[0]]), ow = s.e[3]; const same = s.e[0] === g.e[0] && s.e[1] === g.e[1] && (mode !== 'car' || free || ow === 0 || (fwd ? ow > 0 : ow < 0)); // mismo tramo: ir directo
   while (heap.size) {
     const [, u] = heap.pop(); if (u === Gn) { found = true; break; } const cu = gc.get(u);
-    const nb = u === S ? vs.map(([n, L]) => [n, L, s.e[2]]) : adj[u];
-    for (const [v, L, cls] of nb) { const c = costOf(mode, cls, L); if (c === Infinity) continue; const nc = cu + c; if (nc < (gc.get(v) ?? Infinity)) { gc.set(v, nc); prev.set(v, u); heap.push(nc + h(v), v); } }
+    const nb = u === S ? vs.map(([n, L, d]) => [n, L, s.e[2], d]) : adj[u];
+    for (const [v, L, cls, dd] of nb) { const c = costOf(mode, cls, L, free ? 0 : dd); if (c === Infinity) continue; const nc = cu + c; if (nc < (gc.get(v) ?? Infinity)) { gc.set(v, nc); prev.set(v, u); heap.push(nc + h(v), v); } }
     if (same && u === S) { const L = Math.hypot(s.px - g.px, s.pz - g.pz); if (L < (gc.get(Gn) ?? Infinity)) { gc.set(Gn, L); prev.set(Gn, S); heap.push(L, Gn); } }
   }
   adj[ga].pop(); adj[gb].pop(); // quita las aristas temporales hacia G (nunca se agregan otras)
