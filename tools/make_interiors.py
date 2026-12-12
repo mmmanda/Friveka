@@ -90,6 +90,14 @@ TG = [
 ]
 for n, (x, z) in enumerate([(-1416, 2236), (-1140, 2867), (-570, 2325), (-570, 2923), (-1560, 2658), (30, 2779), (366, 2406), (542, 2841), (1000, 2841)]):
     TG.append((f'open25_{n+1}', x, z, 'open25', 'OPEN 25HS!', None))
+# ---------- Sector 2 ----------
+for key, x, z, kind, name, pref in [
+ ('mostaza2', 1444.6, 2654.1, 'mostaza', 'Mostaza', None), ('salud2', 1553.0, 2372.8, 'salud', 'Centro de Salud Sector 2', None), ('comisaria2', 1176.6, 1389.7, 'comisaria', 'Comisaría Sector 2', None),
+ ('comunitario2', 1176.6, 2297.2, 'comunitario', 'Centro Comunitario y Biblioteca pública Sector 2', None), ('kiosco_mun2', 2682.4, 2751.0, 'kiosco_mun', 'Kiosco Municipal 2', None), ('kiosco_mun3', 1176.6, 2599.7, 'kiosco_mun', 'Kiosco Municipal 3', None),
+ ('dia1', 1881.5, 2111.7, 'dia', 'DIA', None), ('farmacity_s', 2474.2, 2113.5, 'farmacity', 'Farmacity', None), ('joshua1', 2080.1, 1994.7, 'joshua', 'Almacenes Joshua González N1', None), ('joshua2', 1628.3, 1692.2, 'joshua', 'Almacenes Joshua González N2', None)]:
+    TG.append((key, x, z, kind, name, pref))
+for n, (x, z) in enumerate([(1294.6, 2236.0), (1445.2, 1631.0), (1445.2, 2689.7), (1837.3, 2113.3), (2040.1, 1479.7), (2291.6, 2778.8), (2442.2, 1659.6), (2442.2, 2113.3)]):
+    TG.append((f'open25_s2_{n+1}', x, z, 'open25', 'OPEN 25HS!', None))
 IDS = {'mckio1': 'w2182', 'muni1': 'w2188', 'cda1': 'w2185', 'dobles1': 'w2178', 'paseo1': 'w2068', 'tucuman': 'w2012'}
 # locales del Paseo: pegados entre sí y a las paredes; una sola puerta hacia el pasillo central (x 626-692)
 MALLRECT = {'starbucks1': (508.5, 2256.5, 626.0, 2339.0), 'mcd1': (508.5, 2339.0, 626.0, 2403.0), 'kfc1': (508.5, 2403.0, 626.0, 2465.5),
@@ -107,16 +115,47 @@ for key, x, z, kind, name, pref in TG:
     if not bs: print('SIN EDIFICIO', key); continue
     b = bs[0]
     f = b[3]; r = best_rect(f)
-    if kind == 'salud': r = (r[0], r[1], r[2], 2822.0 - 0)  # el estacionamiento (calle interior) queda al sur
+    if key == 'salud1': r = (r[0], r[1], r[2], 2822.0 - 0)  # el estacionamiento (calle interior) queda al sur
     if kind == 'paseo': r = (508.0, 2256.0, 759.5, 2466.0)  # el estacionamiento (calle en anillo) queda afuera
     if key in MALLRECT: r = MALLRECT[key]
     d = door_side(t, r, pref)
     e = {'key': key, 'id': b[0], 'tile': [i, j], 'kind': kind, 'name': name, 'rect': [round(v, 1) for v in r], 'door': d, 'poly': f, 'h0': b[1]}
     if key in MALL: e['mall'] = True; e['n'] = MALLN[key]
-    if kind == 'paseo': e['cut'] = [744.5, 2372.0]  # al sur de z=2372 la pared este retrocede a x=744.5
+    if kind == 'paseo': e['cut'] = [744.5, 2372.0]; e['stores'] = [[*MALLRECT[k], ('E' if MALLRECT[k][0] < 600 else 'W'), KK] for k, KK in [('kfc1','kfc'),('mcd1','mcdonalds'),('starbucks1','starbucks'),('carrefour1','carrefour'),('muni1','municipalidad'),('cda1','centro_atencion'),('mckio1','mckio'),('dobles1','zapatillas')]]; e['locals'] = [[KK, MALLN[k]] for k, KK in [('kfc1','kfc'),('mcd1','mcdonalds'),('starbucks1','starbucks'),('carrefour1','carrefour'),('muni1','municipalidad'),('cda1','centro_atencion'),('mckio1','mckio'),('dobles1','zapatillas')]]  # al sur de z=2372 la pared este retrocede a x=744.5
     if kind == 'rodriguez': e['doorU'] = round(2753 - r[1], 1)
     if kind in ('salud', 'almacen', 'rodriguez'): e['roads'] = inner_roads(t, r)
     out.append(e)
+
+# Paseo Libertad S2: locales pegados; el pasillo central va de x 2403 a 2497; carrefour al fondo (norte)
+EXPL = {'paseo2': ((2340, 2574, 2552, 2769.5), 'S', 'w2479', 'paseo'), 'carrefour2': ((2340, 2574, 2552, 2642), 'S', 'w2493', 'carrefour'),
+        'wendys2': ((2340, 2642, 2403, 2702), 'E', 'w2497', 'wendys'), 'grido2': ((2340, 2702, 2403, 2769.5), 'E', 'w2501', 'grido'),
+        'mckio2': ((2497, 2642, 2552, 2661), 'W', 'w2505', 'mckio'), 'cda2': ((2497, 2661, 2552, 2692), 'W', 'w2508', 'centro_atencion'), 'muni2': ((2497, 2692, 2552, 2706), 'W', 'w2511', 'municipalidad'),
+        'farma2': ((2497, 2706, 2552, 2723), 'W', 'w2514', 'farmacity'), 'marathon2': ((2497, 2723, 2552, 2751), 'W', 'w2517', 'marathon'), 'mcpostres2': ((2497, 2751, 2563, 2769.5), 'W', 'w2520', 'mcpostres')}
+NAMES2 = {'paseo2': 'Paseo Libertad Sector 2', 'carrefour2': 'Carrefour Sector 2', 'wendys2': "Wendy's Sector 2", 'grido2': 'Grido Sector 2', 'mckio2': 'McKio Sector 2', 'cda2': 'Centro de Atención - Paseo Libertad 2', 'muni2': 'Municipalidad de Friveka Sector 2', 'farma2': 'Farmacity Sector 2', 'marathon2': 'Marathon Sector 2', 'mcpostres2': "McDonald's Postres Sector 2"}
+N2 = {'grido2': 1, 'marathon2': 2, 'wendys2': 3, 'farma2': 4, 'muni2': 5, 'cda2': 6, 'mckio2': 7, 'carrefour2': 8}
+t0 = tile(0, 0)
+def bpoly(i):
+    return [b for b in t0['b'] if b[0] == i][0]
+out2 = []
+stores2 = [[*EXPL[k][0], EXPL[k][1], EXPL[k][3]] for k in N2 if k not in ('carrefour2',)]
+for k, (r, d, wid, kind) in EXPL.items():
+    b = bpoly(wid); e = {'key': k, 'id': wid, 'tile': [0, 0], 'kind': kind, 'name': NAMES2[k], 'rect': list(r), 'door': d, 'poly': b[3], 'h0': b[1]}
+    if k in N2: e['mall'] = True; e['n'] = N2[k]
+    if k == 'paseo2': e['stores'] = stores2; e['locals'] = [[EXPL[q][3], n] for q, n in N2.items()]; e['gap'] = [0, 18.5]
+    out2.append(e)
+for wid in ('w2524', 'w2527'):  # pabellones sueltos que quedarían dentro del Paseo: se suprimen
+    b = bpoly(wid); f = b[3]; out2.append({'key': 'void_' + wid, 'id': wid, 'tile': [0, 0], 'kind': 'void', 'name': '', 'rect': [min(f[0::2]), min(f[1::2]), max(f[0::2]), max(f[1::2])], 'door': 'S', 'poly': f, 'h0': b[1]})
+# Shopping Sergio Brandan Capital Sur (wc37): 13 locales en dos hileras frente a la galería (z 2109-2122); entrada al sur
+SUB = [('wc38', 'el_sol', 'Autoservicio El Sol', (1114, 2082, 1144, 2109), 'S'), ('wc39', 'despensa', 'Despensa Grande', (1145, 2082, 1160, 2109), 'S'), ('wc40', 'libreria', 'Librería La Esquina', (1161, 2082, 1176, 2109), 'S'),
+       ('wc41', 'mckio', 'McKio', (1177, 2082, 1192, 2109), 'S'), ('wc42', 'open25', 'OPEN 25HS!', (1192, 2082, 1207, 2109), 'S'), ('wc43', 'cafe_aire', 'Café del Aire', (1208, 2082, 1223, 2109), 'S'), ('wc44', 'banco', 'Banco Provincia de Friveka', (1224, 2082, 1239, 2109), 'S'),
+       ('wc45', 'panaderia', 'Panadería El Pueblo', (1114, 2122, 1134, 2148), 'N'), ('wc46', 'calzados', 'Calzados Friveka', (1135, 2122, 1155, 2148), 'N'), ('wc47', 'moda', 'Moda Brandan', (1156, 2122, 1173, 2148), 'N'),
+       ('wc48', 'electro', 'Electro Hogar Friveka', (1180, 2122, 1197, 2148), 'N'), ('wc49', 'mckio', 'McKio', (1198, 2122, 1218, 2148), 'N'), ('wc50', 'cafe_aire', 'Café del Aire', (1219, 2122, 1239, 2148), 'N')]
+b = bpoly('wc37'); out2.append({'key': 'shopping1', 'id': 'wc37', 'tile': [0, 0], 'kind': 'shopping', 'name': 'Shopping Sergio Brandan Capital Sur', 'rect': [1111, 2080, 1241, 2150], 'door': 'S', 'poly': b[3], 'h0': b[1], 'ue': 65.0,
+    'subs': [{'id': i, 'kind': k, 'name': n, 'rect': list(r), 'door': d} for i, k, n, r, d in SUB]})
+for i, k, n, r, d in SUB:
+    b = bpoly(i); out2.append({'key': 'void_' + i, 'id': i, 'tile': [0, 0], 'kind': 'void', 'name': '', 'rect': list(r), 'door': 'S', 'poly': b[3], 'h0': b[1]})
+
+out.extend(out2)
 # CEF Municipal 1: es un 'pitch' sin edificio; se le construye uno techado con entrada única
 out.append({'key': 'cef1', 'id': 'cef1', 'tile': [-1, 0], 'kind': 'cef', 'name': 'CEF Municipal 1', 'rect': [4000 - 254.0, 1767.9, 4000 + 47.1, 2070.4], 'door': 'S', 'poly': [], 'h0': 12})
 json.dump(out, open(os.path.join(ROOT, 'data/interiors.json'), 'w'), ensure_ascii=False, separators=(',', ':'))

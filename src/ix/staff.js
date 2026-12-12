@@ -18,6 +18,9 @@ const ROLE = {
   comunitario: ['Asistente', 'none', 0x8a5f3c, 0], biblioteca: ['Bibliotecario', 'glasses', 0x7a5a3a, 0], salud: ['Enfermero', 'nurse', 0xf2f2f2, 0xffffff], comisaria: ['Policía', 'police', 0x14213d, 0x14213d],
   kiosco_mun: ['Kiosquero', 'cap', 0x2a6bd6, 0x2a6bd6], cef: ['Entrenador', 'cap', 0x2c9e50, 0x2c9e50], paseo: ['Seguridad', 'police', 0x1b1b1f, 0x1b1b1f], rodriguez: ['Comerciante', 'cap', 0x2f6b4f, 0x2f6b4f],
   municipalidad: ['Empleado municipal', 'none', 0x74c3ec, 0], centro_atencion: ['Atención al público', 'none', 0x8c1a1f, 0], zapatillas: ['Vendedor', 'cap', 0xffd400, 0x111214],
+  dia: ['Cajero', 'cap', 0xd6252b, 0xd6252b], wendys: ['Cocinero', 'chef', 0xe2203d, 0xffffff], grido: ['Heladero', 'cap', 0x1d3f9b, 0x1d3f9b], farmacity: ['Farmacéutico', 'nurse', 0x2e9a3f, 0xffffff], marathon: ['Vendedor', 'cap', 0x17171a, 0x17171a],
+  mcpostres: ['Heladero', 'cap', 0xd4202b, 0xffffff], joshua: ['Cajero', 'cap', 0x000000, 0xffffff], cafe_aire: ['Barista', 'cap', 0x6b4a2f, 0x6b4a2f], el_sol: ['Cajero', 'cap', 0xf2b01a, 0xf2b01a], despensa: ['Despensero', 'cap', 0x2f7a3f, 0x2f7a3f],
+  libreria: ['Librero', 'glasses', 0x1c2f5c, 0], banco: ['Cajero bancario', 'bow', 0x0f6b73, 0xffffff], panaderia: ['Panadero', 'chef', 0xb8742a, 0xffffff], calzados: ['Vendedor', 'cap', 0x7a1f2b, 0x7a1f2b], moda: ['Vendedor', 'bow', 0x222222, 0xf4d36b], electro: ['Vendedor', 'cap', 0xc8102e, 0xc8102e], shopping: ['Seguridad', 'police', 0x1c2f5c, 0x1c2f5c],
 };
 function ball(role) {
   const [label, hat, band, hc] = role; const g = new THREE.Group(); const fi = Math.floor(Math.random() * FLAGS.length);
@@ -42,14 +45,16 @@ function spots(b, s, n) {
   const W = b.W, D = b.D, k = s.kind, out = [];
   if (k === 'kfc' || k === 'mcdonalds' || k === 'starbucks' || k === 'mostaza') { const cv = (s.mall ? Math.min(30, D - 7) : Math.min(D * 0.58, D - 7)) + 1.9; for (let i = 0; i < n; i++) out.push([Math.min(W - 6, 8 + i * 6 + b.R('s' + i) * 3), cv]); }
   else { const du = s.doorU ?? W / 2; for (let i = 0; i < n; i++) out.push([Math.max(2, Math.min(W - 2, du + (i % 2 ? 1 : -1) * (3.6 + Math.floor(i / 2) * 2.6))), 2.4]); }
-  if (k === 'paseo') { out.length = 0; for (let i = 0; i < n; i++) out.push([i % 2 ? 128 : 174, 8 + i * 9]); } // vigilantes cerca de la entrada, a los costados del carril central
+  if (k === 'paseo') { out.length = 0; const st = s.stores || [], c0 = Math.max(...st.filter(q => q[4] === 'E').map(q => q[2])) - b.x0, c1 = Math.min(...st.filter(q => q[4] === 'W').map(q => q[0])) - b.x0; for (let i = 0; i < n; i++) out.push([i % 2 ? c0 + 10 : c1 - 10, 8 + i * 9]); }
+  if (k === 'mcpostres') { out.length = 0; for (let i = 0; i < n; i++) out.push([3 + i * 4.5 > W - 3 ? W - 3 : 3 + i * 4.5, D - 4.2]); }
+  if (k === 'shopping') { out.length = 0; const ue = s.ue ?? W / 2; for (let i = 0; i < n; i++) out.push([ue + (i % 2 ? 5 : -5), 5 + i * 3]); } // vigilantes cerca de la entrada, a los costados del carril central
   return out;
 }
 
 const REG = new Set();
 export function buildStaff(b, s, list) {
   const role = ROLE[s.kind]; if (!role) return; const n = 1 + Math.floor(Math.random() * 3);
-  const fx = b.X(0, 0) - b.X(0, 1), fz = b.Z(0, 0) - b.Z(0, 1); const hd = Math.atan2(-fz, fx); // mirando hacia la puerta
+  const fx = b.X(0, 0) - b.X(0, 1), fz = b.Z(0, 0) - b.Z(0, 1); let hd = Math.atan2(-fz, fx); if (s.kind === 'mcpostres') hd += Math.PI; // mirando hacia la puerta
   for (const [u, v] of spots(b, s, n)) { const o = ball(role); o.x = b.X(u, v); o.z = b.Z(u, v); o.hd = hd; o.g.position.set(o.x, 0.25, o.z); o.g.rotation.y = hd; list.push(o); }
 }
 export function staffGroup(list, i, j) {

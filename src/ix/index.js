@@ -6,6 +6,7 @@ import * as FD from './food.js';
 import * as SC from './school.js';
 import * as CV from './civic.js';
 import * as ML from './mall.js';
+import * as BR from './brands.js';
 import { buildStaff, staffGroup, staffUpdate } from './staff.js';
 export { staffUpdate };
 
@@ -22,11 +23,13 @@ const KINDS = {
   escuela: (b, s) => SC.escuela(b, s), kinder: (b, s) => SC.kinder(b, s), comunitario: (b, s) => CV.comunitario(b, s), biblioteca: (b, s) => CV.biblioteca(b, s), salud: (b, s) => CV.salud(b, s),
   comisaria: (b, s) => CV.comisaria(b, s), kiosco_mun: (b, s) => CV.kioscoMun(b, s), cef: (b, s) => CV.cef(b, s), paseo: (b, s) => ML.paseo(b, s), rodriguez: (b, s) => CV.rodriguez(b, s),
 };
+for (const k of BR.BRAND_KINDS) if (k !== 'mcpostres') KINDS[k] = (b, s) => s.mall ? ML.local(b, s) : BR.brand(b, s);
+KINDS.mcpostres = (b, s) => BR.mcpostres(b, s); KINDS.shopping = (b, s) => BR.shopping(b, s, KINDS); KINDS.void = () => {};
 const EXT = {}; export function register(kind, fn) { KINDS[kind] = fn; }
 function generic(b) { b.solid(0, 0, b.W, b.D, 0, 6, 0xcccccc); }
 // construye los interiores de la tesela i,j; devuelve { group, cols }
 export function buildTileInteriors(i, j) {
   const list = BY_TILE.get(i + '_' + j); if (!list) return null; const store = new Store(); const grp = new THREE.Group(); const staff = [];
-  for (const s of list) { const b = new B(s, store); try { (KINDS[s.kind] || generic)(b, s); } catch (e) { console.warn('interior', s.key, e); } try { buildStaff(b, s, staff); } catch (e) { console.warn('staff', s.key, e); } }
+  for (const s of list) { const b = new B(s, store); try { (KINDS[s.kind] || generic)(b, s); } catch (e) { console.warn('interior', s.key, e); } try { buildStaff(b, s, staff); for (const q of b.sub || []) buildStaff(q.b, q.s, staff); } catch (e) { console.warn('staff', s.key, e); } }
   store.meshes(grp); if (staff.length) grp.add(staffGroup(staff, i, j)); return { group: grp, cols: store.cols, stairs: store.stairs };
 }
