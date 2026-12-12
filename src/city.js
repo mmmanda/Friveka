@@ -21,6 +21,7 @@ const wallMats = TEX.facade.map(f => std({ map: f(), vertexColors: true, roughne
 const shopMats = TEX.shop.map(f => std({ map: f(), vertexColors: true, roughness: .7 }));
 const roofMat = std({ map: roofT, vertexColors: true, roughness: .95 }), trimMat = std({ vertexColors: true, roughness: .8 });
 function wallMats0() { for (const m of [...wallMats, ...shopMats]) { m.bumpMap = m.map; m.bumpScale = 1.4; } shopMats.forEach(m => { m.roughness = .35; m.envMapIntensity = 1.4; }); roofMat.bumpMap = roofMat.map; roofMat.bumpScale = 1; }
+const sandMat = std({ color: 0xd9c89c, map: gnoise, side: THREE.DoubleSide }), dirtMat = std({ color: 0x8c7658, side: THREE.DoubleSide }), uwMat = std({ vertexColors: true, roughness: .9 });
 const aoMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
 if (Q.bump) wallMats0();
 const BCOL = { yes: [0xf1e6d2, 0xe3d3b4, 0xd9dfe4, 0xefd2ba, 0xf5efe2], house: [0xf3e2c8, 0xe6cfae, 0xd6b99a], retail: [0xe6c9a0, 0xd3dce3, 0xf0d9b0, 0xe4e0d6], hospital: [0xfafbfc], warehouse: [0xd0d6dc], hangar: [0xc9d0d6], train_station: [0xd99a7a, 0xe3b08f], school: [0xf0cc86] };
@@ -120,6 +121,16 @@ export function buildTile(data) {
   for (const [, kind, flat] of data.a) { const n = flat.length / 2; const c = []; for (let i = 0; i < n; i++) c.push(new THREE.Vector2(flat[2 * i], flat[2 * i + 1])); const faces = THREE.ShapeUtils.triangulateShape(c, []); if (!faces.length) continue;
     const y = FLAT[kind][1], pos = [], uv = []; for (const v of c) { pos.push(v.x, y, v.y); uv.push(v.x / (kind === 'farm' ? 24 : 14), v.y / (kind === 'farm' ? 24 : 14)); } (byKind[kind] ||= []).push({ pos, idx: faces.flat(), uv }); }
   let order = 1; for (const k in byKind) add(grp, byKind[k], flatMats[k], order++);
+  // fondo de lagos y ríos (para explorar bajo el agua)
+  { const bed = [], walls = [], UW = new Acc(); const lowQ = Q.props < 0.5;
+    for (const [, kind, flat] of data.a) { if (kind !== 'water') continue; const n = flat.length / 2; const c = []; for (let i = 0; i < n; i++) c.push(new THREE.Vector2(flat[2 * i], flat[2 * i + 1])); const faces = THREE.ShapeUtils.triangulateShape(c, []); if (!faces.length) continue;
+      const pos = [], uv = []; for (const v of c) { pos.push(v.x, -3.2, v.y); uv.push(v.x / 9, v.y / 9); } bed.push({ pos, idx: faces.flat(), uv }); walls.push(wall([...flat, flat[0], flat[1]], 0, -3.2, 0.05));
+      if (lowQ) continue; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const v of c) { a0 = Math.min(a0, v.x); a1 = Math.max(a1, v.x); b0 = Math.min(b0, v.y); b1 = Math.max(b1, v.y); }
+      for (let x = a0 + 6; x < a1; x += 13) for (let z = b0 + 6; z < b1; z += 13) { const h = hash(x.toFixed(0) + ',' + z.toFixed(0)), px = x + (h - .5) * 8, pz = z + (hash(h + 'q') - .5) * 8; if (!inPoly(px, pz, flat, 0)) continue;
+        if (h < 0.55) { for (let k = 0; k < 3; k++) box(UW, px + k * 0.5, pz + (k % 2) * 0.4, -3.2, 0.22, 0.22, 1.3 + hash(h + 'k' + k) * 2.4, [0.12, 0.45 + 0.2 * h, 0.22], k); } else box(UW, px, pz, -3.2, 1 + h * 2, 1 + h * 1.6, 0.5 + h * 1.1, [0.42, 0.42, 0.46], h * 5); } }
+    for (const [cls, w, , flat] of data.r) { if (cls !== 'river') continue; bed.push(ribbon(flat, w, -2.0)); walls.push(wall(flat, w / 2, -2.0, 0.1), wall(flat, -w / 2, -2.0, 0.1));
+      if (!lowQ) for (let i = 0; i < flat.length - 2; i += 2) { const mx = (flat[i] + flat[i + 2]) / 2, mz = (flat[i + 1] + flat[i + 3]) / 2, h = hash(mx.toFixed(0) + 'r' + mz.toFixed(0)); if (h < 0.6) box(UW, mx + (h - .3) * w * .5, mz, -2.0, 0.2, 0.2, 1 + h * 2, [0.12, 0.5, 0.25], h * 4); } }
+    add(grp, bed, sandMat, 0.5); add(grp, walls, dirtMat, 0.5); const um = UW.mesh(uwMat, false); if (um) { um.renderOrder = 0.6; grp.add(um); } }
   // calles
   const byRoad = {}, walks = [], curbs = [], lineWs = [], lineYs = [];
   const rg = roadGrid(data.r);

@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { Q, QI, LEVELS, setQuality } from './quality.js';
 import { initUI, updateStats } from './ui.js';
+import { S, save } from './settings.js';
+import * as AU from './audio.js';
+import { roadQuery, speedLimit, createLaw } from './law.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('c');
@@ -48,15 +51,18 @@ async function pump() {
 }
 
 // ---- colisiones (edificios y árboles) ----
-function blocked(x, z, feet) {
+let hitObj = null;
+function blocked(x, z, feet, noPol) {
+  hitObj = null;
   const ci = Math.floor(x / T), cj = Math.floor(z / T);
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
     const t = tiles.get(i + '_' + j); if (!t) continue; const lx = x - i * T, lz = z - j * T;
-    for (const [x0, x1, z0, z1, f, h] of t.cols) { if (lx < x0 - 0.3 || lx > x1 + 0.3 || lz < z0 - 0.3 || lz > z1 + 0.3 || feet > h - 0.2) continue; if (inPoly(lx, lz, f, 0.45)) return true; }
-    if (t.props) for (const c of t.props.userData.cars) { if (c.gone) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) return true; } }
-    if (t.props) for (const p of t.props.userData.trees) { const dx = x - p[0], dz = z - p[1]; if (dx * dx + dz * dz < 0.55) return true; }
+    for (const [x0, x1, z0, z1, f, h] of t.cols) { if (lx < x0 - 0.3 || lx > x1 + 0.3 || lz < z0 - 0.3 || lz > z1 + 0.3 || feet > h - 0.2) continue; if (inPoly(lx, lz, f, 0.45)) { hitObj = null; return true; } }
+    if (t.props) for (const c of t.props.userData.cars) { if (c.gone) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) { hitObj = c; return true; } } }
+    if (t.props) for (const p of t.props.userData.trees) { const dx = x - p[0], dz = z - p[1]; if (dx * dx + dz * dz < 0.55) { hitObj = null; return true; } }
   }
-  for (const c of myCars) { if (drive && c === drive.car) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) return true; } }
+  for (const c of myCars) { if (drive && c === drive.car) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) { hitObj = c; return true; } } }
+  if (!noPol && law) for (const c of law.cars) { if (drive && c.police === 2) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) { hitObj = c; return true; } } }
   return false;
 }
 // ---- autos conducibles ----
@@ -67,39 +73,67 @@ function carsNear(x, z, r) { let best = null, bd = r * r;
   return best; }
 function enterCar(hit) { let car;
   if (hit.mine) car = hit.c; else { const c = hit.c; hit.t.props.userData.take(c); const g = makeCar(c.k, c.col); scene.add(g); car = { x: c.x, z: c.z, h: c.h, k: c.k, mesh: g, v: 0, len: CAR_LEN[c.k] }; g.position.set(car.x, 0, car.z); g.rotation.y = car.h; myCars.push(car); if (myCars.length > 6) { const o = myCars.shift(); scene.remove(o.mesh); } }
-  drive = { car, camH: car.h }; player.fly = false; player.swim = false; player.vy = 0; document.body.classList.add('driving'); $('speedo').classList.remove('hidden'); }
+  drive = { car, camH: car.h }; player.fly = false; player.swim = false; player.vy = 0; blink = 0; blinkLights(car, 0); document.body.classList.add('driving'); $('speedo').classList.remove('hidden'); }
 function exitCar() { const c = drive.car; const sx = Math.sin(c.h), sz = Math.cos(c.h); let ok = false;
   for (const k of [2.9, -2.9, 4.2, -4.2]) { const x = c.x + sx * k, z = c.z + sz * k; if (!blocked(x, z, 0) && !waterAt(x, z)) { player.x = x; player.z = z; ok = true; break; } }
   if (!ok) { player.x = c.x + sx * 3; player.z = c.z + sz * 3; }
-  player.y = 1.7; player.vy = 0; player.yaw = c.h - Math.PI / 2; player.pitch = 0; c.v = 0; drive = null; document.body.classList.remove('driving'); $('speedo').classList.add('hidden'); }
-function toggleCar() { if (!started || intro) return; if (drive) exitCar(); else { const hit = carsNear(player.x, player.z, 4.5); if (hit) enterCar(hit); else toast('No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
+  player.y = 1.7; player.vy = 0; player.yaw = c.h - Math.PI / 2; player.pitch = 0; c.v = 0; blink = 0; blinkLights(c, 0); setSignal(0); AU.engine(false); drive = null; document.body.classList.remove('driving'); $('speedo').classList.add('hidden'); }
+function toggleCar() { if (!started || intro) return; if (drive) exitCar(); else if (S.banUntil > Date.now()) { const r = Math.ceil((S.banUntil - Date.now()) / 1000); toast(`🚫 Estás inhabilitado para usar autos: faltan ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`); } else { const hit = carsNear(player.x, player.z, 4.5); if (hit) enterCar(hit); else toast('No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
 function carHit(c, x, z) { const fx = Math.cos(c.h), fz = -Math.sin(c.h), sx = Math.sin(c.h), sz = Math.cos(c.h), L = c.len * 0.95;
-  for (const [a, b] of [[0, 0], [L, 0], [-L, 0], [L, 0.85], [L, -0.85], [-L, 0.85], [-L, -0.85]]) { const px = x + fx * a + sx * b, pz = z + fz * a + sz * b; if (blocked(px, pz, 0) || waterAt(px, pz)) return true; }
+  for (const [a, b] of [[0, 0], [L, 0], [-L, 0], [L, 0.85], [L, -0.85], [-L, 0.85], [-L, -0.85]]) { const px = x + fx * a + sx * b, pz = z + fz * a + sz * b; if (blocked(px, pz, 0)) return true; if (waterAt(px, pz)) { hitObj = null; return true; } }
   return false; }
-function driveStep(dt) { const c = drive.car;
+let blink = 0, blinkH = 0, blinkT = 0, blinkOn = false, shakeT = 0, shakeA = 0, lawMsgT = 0, crashCd = 0;
+function blinkLights(car, on) { const b = car.mesh.userData.blk; if (!b) return; for (const m of b.L) m.visible = on && blink === -1; for (const m of b.R) m.visible = on && blink === 1; }
+function setSignal(on) { $('sL').classList.toggle('on', !!on && blink === -1); $('sR').classList.toggle('on', !!on && blink === 1); }
+function toggleBlink(d) { if (!drive) return; blink = blink === d ? 0 : d; blinkH = drive.car.h; blinkT = 0; blinkOn = false; if (!blink) { blinkLights(drive.car, 0); setSignal(0); } AU.sfx.tick(true); }
+function autoDeny(msg) { if (lawMsgT <= 0) { toast('🚦 ' + msg); lawMsgT = 3; } }
+function laneLat(q, x, z, h) { const hx = Math.cos(h), hz = -Math.sin(h); return (x - q.cx) * -hz + (z - q.cz) * hx; }
+function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   let thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
   thr = Math.max(-1, Math.min(1, thr)); st = Math.max(-1, Math.min(1, st));
-  const boost = (keys.ShiftLeft || keys.ShiftRight || runBtn) ? 1.35 : 1, hb = keys.Space || upBtn; let v = c.v;
+  const auto = S.law === 'auto', q0 = roadQuery(tiles, T, c.x, c.z);
+  const boost = auto ? 1 : (keys.ShiftLeft || keys.ShiftRight || runBtn) ? 1.35 : 1, hb = keys.Space || upBtn; let v = c.v;
   if (thr > 0) v += (v < 0 ? 30 : 15) * thr * dt; else if (thr < 0) v -= (v > 0 ? 30 : 9) * -thr * dt; else v -= Math.sign(v) * Math.min(Math.abs(v), 5 * dt);
   if (hb) v -= Math.sign(v) * Math.min(Math.abs(v), 38 * dt);
-  v = Math.max(-9, Math.min(34 * boost, v));
+  let vmax = 34 * boost; if (auto && q0 && q0.e < 0.6) vmax = Math.min(vmax, speedLimit(q0.cls) / 3.6);
+  if (v > vmax) v = Math.max(vmax, Math.min(v, c.v) - 14 * dt); v = Math.max(-9, v);
   c.h -= st * Math.sign(v) * Math.min(1, Math.abs(v) / 3) * 1.6 / (1 + Math.abs(v) / 16) * dt;
   const fx = Math.cos(c.h), fz = -Math.sin(c.h), nx = c.x + fx * v * dt, nz = c.z + fz * v * dt;
-  if (!carHit(c, nx, nz)) { c.x = nx; c.z = nz; } else if (!carHit(c, nx, c.z)) c.x = nx; else if (!carHit(c, c.x, nz)) c.z = nz; else v = -v * 0.25;
+  const lawOk = (x, z) => { // modo automático: la calzada, el sentido y el carril se respetan
+    if (!auto) return true; const q = roadQuery(tiles, T, x, z); if (!q) return !!(q0 === null) ? true : (autoDeny('Solo se puede circular por la calle'), false);
+    if (q.e > 0.3 && !(q0 && q.e < q0.e)) { autoDeny('No se puede subir a la vereda (modo automático)'); return false; }
+    const dot = (Math.cos(c.h) * q.dx - Math.sin(c.h) * q.dz) * Math.sign(v || 1);
+    if (q.e < 0.4 && q.ow !== 0 && dot * q.ow < -0.5 && Math.abs(v) > 0.5) { autoDeny('Calle de sentido único: no se puede ir a contramano'); return false; }
+    if (q.e < 0.4 && q.n === 1 && q.ow === 0 && q.w >= 10 && v > 0.5 && Math.abs(dot) > 0.7) { const lat = laneLat(q, x, z, c.h), lat0 = q0 ? laneLat(q0, c.x, c.z, c.h) : 0; if (lat < -0.4 && lat < lat0 + 0.0) { autoDeny('Mantenete en tu carril (modo automático)'); return false; } }
+    return true; };
+  const free = (x, z) => !carHit(c, x, z) && lawOk(x, z);
+  if (free(nx, nz)) { c.x = nx; c.z = nz; }
+  else { const ho = hitObj, wall = carHit(c, nx, nz);
+    if (wall && Math.abs(v) > 4 && crashCd <= 0) { crash(c, ho, v); v = -v * 0.3; }
+    else if (free(nx, c.z)) c.x = nx; else if (free(c.x, nz)) c.z = nz; else v = Math.abs(v) > 2 ? -v * 0.25 : v * 0.5; }
   c.v = v; c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.h; c.mesh.rotation.z = -st * Math.min(1, Math.abs(v) / 30) * 0.03;
   player.x = c.x; player.z = c.z; player.y = 1.7; player.moving = Math.abs(v) > 0.5; player.running = false; player.crouch = false; player.swim = false;
-  $('speedo').textContent = Math.round(Math.abs(v) * 3.6) + ' km/h'; }
+  if (blink) { blinkT += dt; const on = (blinkT * 2.5) % 1 < 0.5; if (on !== blinkOn) { blinkOn = on; blinkLights(c, on); setSignal(on); AU.sfx.tick(on); } let dh = c.h - blinkH; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); if (Math.abs(dh) > 1.0 && blinkT > 1) { blink = 0; blinkLights(c, 0); setSignal(0); } }
+  if (S.law === 'manual') law.check(dt, c, { x: c.x, z: c.z, v, h: c.h });
+  AU.engine(true, v, thr);
+  $('speedo').textContent = Math.round(Math.abs(v) * 3.6) + ' km/h' + (q0 && S.law === 'auto' ? ` / ${speedLimit(q0.cls)}` : ''); }
+function crash(c, ho, v) { crashCd = 0.5; const k = Math.min(1, Math.abs(v) / 22); AU.sfx.crash(0.4 + k); shakeT = 0.5; shakeA = 0.15 + k * 0.5;
+  if (ho) { if (ho.police) { ho.v = 0; ho.stuck = 0; } else if (ho.k !== undefined && !ho.mesh) { ho.stun = 4; } else if (ho.mesh) { ho.v = Math.sign(v) * Math.abs(v) * 0.5; } }
+  if (Math.abs(v) > 16) toast('💥 ¡Choque!'); }
 function driveCam(dt) { const c = drive.car; let dh = c.h - drive.camH; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); drive.camH += dh * Math.min(1, dt * 3.2);
   const d = 7.2 + Math.abs(c.v) * 0.07, fx = Math.cos(drive.camH), fz = -Math.sin(drive.camH);
-  camera.position.set(c.x - fx * d, 2.9 + Math.abs(c.v) * 0.015, c.z - fz * d); camera.up.set(0, 1, 0); camera.lookAt(c.x + fx * 7, 1.3, c.z + fz * 7);
+  player.yaw = drive.camH - Math.PI / 2; player.pitch = 0; let sx = 0, sy = 0; if (shakeT > 0) { shakeT -= dt; const a = shakeA * Math.max(0, shakeT / 0.5); sx = (Math.random() - .5) * a; sy = (Math.random() - .5) * a; }
+  camera.position.set(c.x - fx * d + sx, 2.9 + Math.abs(c.v) * 0.015 + sy, c.z - fz * d + sx); camera.up.set(0, 1, 0); camera.lookAt(c.x + fx * 7, 1.3, c.z + fz * 7);
   const tf = 70 + Math.abs(c.v) * 0.7; fovNow += (tf - fovNow) * Math.min(1, dt * 4); if (Math.abs(camera.fov - fovNow) > 0.05) { camera.fov = fovNow; camera.updateProjectionMatrix(); } }
 // ---- jugador ----
 const player = { x: 300, y: 1.7, z: 200, yaw: 0.6, pitch: 0, fly: false, flyH: 120, vy: 0 };
 let flySpeed = 90; const keys = {}; let intro = true; let hideUI = false;
+const law = createLaw({ tiles, T, scene, makeCar, blocked: (x, z, f) => blocked(x, z, f, true), waterAt, toast, sfx: AU.sfx, siren: AU.siren, hud: t => { const e = $('wanted'); e.textContent = t; e.classList.toggle('hidden', !t); }, mode: () => S.law, onBust });
+function onBust() { law.clear(); AU.sfx.bust(); if (drive) exitCar(); S.banUntil = Date.now() + 180000; save(); toast('🚔 ¡Te atraparon! No podés usar autos durante 3 minutos'); }
 const PLACES = [];
 const HOME = [{ n: 'Capital (centro)', x: 965, z: 320, yaw: 0.6 }];
 
-let bobT = 0, fovNow = 70;
+let bobT = 0, fovNow = 70, stepT = 0;
 function applyCam(dt = 0.016) {
   if (drive) { driveCam(dt); return; }
   const walking = !player.fly && !intro && player.moving && player.y < 2;
@@ -109,24 +143,26 @@ function applyCam(dt = 0.016) {
   camera.rotation.order = 'YXZ'; camera.rotation.set(player.pitch, player.yaw, Math.sin(bobT) * amp * (player.running ? 0.05 : 0.02));
   const tf = player.running ? 84 : 70; fovNow += (tf - fovNow) * Math.min(1, dt * 6); if (Math.abs(camera.fov - fovNow) > 0.05) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
 }
-addEventListener('keydown', e => { keys[e.code] = true; if (!started) return;
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return; keys[e.code] = true; if (!started) return;
+  if (e.code === 'KeyQ') toggleBlink(-1); if (e.code === 'KeyR' && drive) toggleBlink(1); if (e.code === 'KeyB' && drive) AU.sfx.horn(); if (e.code === 'KeyP') togglePhone();
   if (e.code === 'KeyF') toggleFly();
   if (e.code === 'KeyH') { hideUI = !hideUI; $('hud').classList.toggle('hidden', hideUI); }
   const m = /^Digit([1-9])$/.exec(e.code); if (m && HOME[m[1] - 1]) tp(HOME[m[1] - 1]);
 });
 addEventListener('keyup', e => keys[e.code] = false);
-addEventListener('keydown', e => { if (e.code === 'KeyE') toggleCar(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'KeyE') toggleCar(); });
 addEventListener('wheel', e => { flySpeed = Math.min(2000, Math.max(10, flySpeed * (e.deltaY < 0 ? 1.15 : 0.87))); });
 function tp(p) { player.x = p.x; player.z = p.z; player.yaw = p.yaw ?? player.yaw; if (!player.fly) player.y = 1.7; }
 canvas.addEventListener('click', () => { if (!touchMode && started && !intro && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
 addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { player.yaw -= e.movementX * 0.0022; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.0022)); } });
-function waterAt(x, z) {
-  const ci = Math.floor(x / T), cj = Math.floor(z / T); const t = tiles.get(ci + '_' + cj); if (!t) return false;
+function waterAt(x, z) { return waterBed(x, z) !== 0; }
+function waterBed(x, z) {
+  const ci = Math.floor(x / T), cj = Math.floor(z / T); const t = tiles.get(ci + '_' + cj); if (!t) return 0;
   if (!t.water) { t.water = []; for (const a of t.data.a) if (a[1] === 'water') t.water.push(a[2]); t.rivers = t.data.r.filter(r => r[0] === 'river'); }
   const lx = x - ci * T, lz = z - cj * T;
-  for (const f of t.water) if (inPoly(lx, lz, f, 0)) return true;
-  for (const [, w, , f] of t.rivers) for (let i = 0; i < f.length - 2; i += 2) { const ax = f[i], az = f[i + 1], dx = f[i + 2] - ax, dz = f[i + 3] - az, L = dx * dx + dz * dz; const u = L ? Math.max(0, Math.min(1, ((lx - ax) * dx + (lz - az) * dz) / L)) : 0; if (Math.hypot(lx - ax - u * dx, lz - az - u * dz) < w / 2) return true; }
-  return false;
+  for (const f of t.water) if (inPoly(lx, lz, f, 0)) return -3.2;
+  for (const [, w, , f] of t.rivers) for (let i = 0; i < f.length - 2; i += 2) { const ax = f[i], az = f[i + 1], dx = f[i + 2] - ax, dz = f[i + 3] - az, L = dx * dx + dz * dz; const u = L ? Math.max(0, Math.min(1, ((lx - ax) * dx + (lz - az) * dz) / L)) : 0; if (Math.hypot(lx - ax - u * dx, lz - az - u * dz) < w / 2) return -2.0; }
+  return 0;
 }
 const FOG0 = scene.fog.density, FOGC = scene.fog.color.clone(); let uwNow = false;
 const joy = { x: 0, y: 0, id: null }; let look = { id: null, x: 0, y: 0 }; let runBtn = false, upBtn = false, downBtn = false;
@@ -155,7 +191,8 @@ function toggleFS() {
   else toast('Este navegador no permite pantalla completa en páginas web. Tocá Compartir → «Agregar a pantalla de inicio» y abrilo desde ahí.');
 }
 $('fs').addEventListener('click', toggleFS);
-addEventListener('keydown', e => { if (e.code === 'KeyG') toggleFS(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'KeyG') toggleFS(); });
+$('bBlkL').addEventListener('pointerdown', e => { e.preventDefault(); toggleBlink(-1); }); $('bBlkR').addEventListener('pointerdown', e => { e.preventDefault(); toggleBlink(1); }); $('bHorn').addEventListener('pointerdown', e => { e.preventDefault(); AU.sfx.horn(); });
 // ---- minimapa ----
 const mini = $('mini'), mg = mini.getContext('2d'); let lastMini = [1e9, 1e9, 0], streetName = '—';
 const MCOL = { motorway: '#f6c26b', trunk: '#f6c26b', primary: '#f2d98a', secondary: '#e9e2c4', tertiary: '#dcd8cb', residential: '#c9c9c9', unclassified: '#b4b4b4', service: '#8e98a3', track: '#7a7f68', footway: '#7e8a94', pedestrian: '#bdb7a8', river: '#4b8fd0', runway: '#fff', taxiway: '#aaa' };
@@ -174,6 +211,7 @@ function drawMini() {
     }
     mg.fillStyle = 'rgba(40,40,48,.9)'; for (const b of t.data.b) { const f = b[3]; mg.beginPath(); for (let i = 0; i < f.length; i += 2) mg[i ? 'lineTo' : 'moveTo'](f[i] + ox, f[i + 1] + oz); mg.closePath(); mg.fill(); }
   }
+  if (trip) { let ox = trip.x - player.x, oz = trip.z - player.z; const d = Math.hypot(ox, oz), mr = (S / 2 - 14) / sc; if (d > mr) { ox *= mr / d; oz *= mr / d; } mg.fillStyle = '#ff3b3b'; mg.strokeStyle = '#fff'; mg.lineWidth = 3 / sc; mg.beginPath(); mg.arc(ox, oz, 8 / sc, 0, 7); mg.fill(); mg.stroke(); }
   mg.restore(); mg.fillStyle = '#ffd23f'; mg.strokeStyle = '#13284a'; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(S / 2, S / 2 - 11); mg.lineTo(S / 2 + 8, S / 2 + 8); mg.lineTo(S / 2, S / 2 + 4); mg.lineTo(S / 2 - 8, S / 2 + 8); mg.closePath(); mg.fill(); mg.stroke();
 }
 
@@ -181,12 +219,13 @@ function drawMini() {
 const DEBUG = /[?&]debug/.test(location.search); let PLACES2 = [], placeNow = '';
 fetch('./data/world/places.json').then(r => r.json()).then(p => PLACES2 = p).catch(() => {});
 function updatePlace() {
-  let best = null, bd = 1e12; const rank = { city: 0, town: 0, village: 0 };
-  for (const p of PLACES2) { if (!(p[3] in rank)) continue; const d = (p[1] - player.x) ** 2 + (p[2] - player.z) ** 2; if (d < bd) { bd = d; best = p; } }
-  let name = best && bd < 9000 * 9000 ? best[4] : '';
-  if (!name) { let b2 = null, d2 = 1e12; for (const p of PLACES2) { if (p[3] !== 'county') continue; const d = (p[1] - player.x) ** 2 + (p[2] - player.z) ** 2; if (d < d2) { d2 = d; b2 = p; } } name = b2 ? 'Dpto. ' + b2[4] : 'Provincia de Friveka'; }
-  if (name !== placeNow) { placeNow = name; $('place').textContent = name; }
+  let loc = null, ld = 1e12, cty = null, cd = 1e12; const rank = { city: 0, town: 0, village: 0 };
+  for (const p of PLACES2) { const d = (p[1] - player.x) ** 2 + (p[2] - player.z) ** 2; if (p[3] in rank) { if (d < ld) { ld = d; loc = p; } } else if (p[3] === 'county' && d < cd) { cd = d; cty = p; } }
+  const dept = cty ? 'DPTO. ' + cty[4].toUpperCase() : 'PROVINCIA DE FRIVEKA'; const name = loc && ld < 9000 * 9000 ? loc[4] : (cty ? 'Zona rural' : 'Provincia de Friveka');
+  const q = roadQuery(tiles, T, player.x, player.z), street = q && q.name && q.e < 14 ? q.name : '';
+  if (dept !== deptNow) { deptNow = dept; $('dept').textContent = dept; } if (name !== placeNow) { placeNow = name; $('place').textContent = name; } if (!DEBUG && street !== streetNow) { streetNow = street; $('coords').textContent = street; }
 }
+let deptNow = '', streetNow = '';
 const cc = $('compass'), cg = cc.getContext('2d'); const CARD = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SO', 270: 'O', 315: 'NO' };
 function drawCompass() {
   const W = cc.width, H = cc.height; cg.clearRect(0, 0, W, H); const hdg = ((-player.yaw * 180 / Math.PI) % 360 + 360) % 360, ppd = W / 150;
@@ -196,6 +235,73 @@ function drawCompass() {
   cg.restore(); cg.fillStyle = '#ffd23f'; cg.beginPath(); cg.moveTo(W / 2 - 8, 0); cg.lineTo(W / 2 + 8, 0); cg.lineTo(W / 2, 11); cg.fill();
   $('nmark').style.transform = `translateX(-50%)`;
 }
+// ---- peces ----
+const FISH = []; let fishIM = null;
+{ const body = new THREE.SphereGeometry(0.5, 8, 6); body.scale(0.5, 0.17, 0.12); const tail = new THREE.ConeGeometry(0.14, 0.3, 4); tail.rotateZ(Math.PI / 2); tail.translate(-0.33, 0, 0); tail.scale(1, 1, 0.35);
+  fishIM = new THREE.InstancedMesh(mergeGeometries([body, tail]), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.2 }), 28); fishIM.frustumCulled = false; fishIM.visible = false; scene.add(fishIM);
+  const pal = [0xff8a3c, 0xffd23f, 0x9ad0ff, 0xd8e4ee, 0xff5c7a, 0x7be0a6]; for (let i = 0; i < 28; i++) { FISH.push({ x: 0, y: 0, z: 0, h: Math.random() * 6.28, v: 0.6 + Math.random() * 1.1, ok: false, ph: Math.random() * 6 }); fishIM.setColorAt(i, new THREE.Color(pal[i % pal.length])); } }
+const fD = new THREE.Object3D();
+function updateFish(dt) {
+  const on = !player.fly && player.swim && !intro; fishIM.visible = on; if (!on) return;
+  for (let i = 0; i < FISH.length; i++) { const f = FISH[i];
+    if (f.ok) { f.ph += dt * 7; f.h += Math.sin(f.ph * 0.3 + i) * dt * 0.8; f.x += Math.cos(f.h) * f.v * dt; f.z -= Math.sin(f.h) * f.v * dt; const b = waterBed(f.x, f.z); if (!b || (f.x - player.x) ** 2 + (f.z - player.z) ** 2 > 1600) f.ok = false; else f.y = Math.max(b + 0.4, Math.min(-0.4, f.y)); }
+    if (!f.ok) { for (let k = 0; k < 6; k++) { const a = Math.random() * 6.28, d = 4 + Math.random() * 28, x = player.x + Math.cos(a) * d, z = player.z + Math.sin(a) * d, b = waterBed(x, z); if (b && b < -1.2) { f.x = x; f.z = z; f.y = b + 0.6 + Math.random() * (-b - 1.4); f.h = Math.random() * 6.28; f.ok = true; break; } } }
+    if (!f.ok) { fD.position.set(0, -500, 0); fD.scale.setScalar(0.001); } else { fD.position.set(f.x, f.y, f.z); fD.rotation.set(0, f.h, Math.sin(f.ph) * 0.12); fD.scale.setScalar(1.2 + (i % 3) * 0.5); }
+    fD.updateMatrix(); fishIM.setMatrixAt(i, fD.matrix); }
+  fishIM.instanceMatrix.needsUpdate = true;
+}
+// ---- celular: Friveka Maps ----
+const CATS = [['Todos', null], ['Ciudades', ['city', 'village', 'county']], ['Comisarías', ['police']], ['Salud', ['clinic', 'hospital', 'pharmacy', 'optician']], ['Educación', ['school', 'kindergarten', 'university', 'library']], ['Comercios', ['convenience', 'supermarket', 'mall', 'department_store', 'shoes', 'electronics', 'sports', 'bakery', 'books', 'clothes', 'hardware', 'garden_centre', 'fast_food', 'ice_cream', 'cafe', 'food_court', 'bank', 'atm']], ['Servicios', ['townhall', 'fire_station', 'fuel', 'bus_station', 'courthouse', 'community_centre', 'place_of_worship', 'recycling']], ['Ocio', ['cinema', 'theatre', 'arts_centre']], ['Otros lugares', ['lugar']]];
+const TYPE_ES = { city: 'Ciudad', village: 'Pueblo', county: 'Departamento', police: 'Comisaría', clinic: 'Clínica', hospital: 'Hospital', pharmacy: 'Farmacia', optician: 'Óptica', school: 'Escuela', kindergarten: 'Jardín', university: 'Universidad', library: 'Biblioteca', convenience: 'Kiosco', supermarket: 'Supermercado', mall: 'Shopping', department_store: 'Tienda', shoes: 'Zapatería', electronics: 'Electrónica', sports: 'Deportes', bakery: 'Panadería', books: 'Librería', clothes: 'Ropa', hardware: 'Ferretería', garden_centre: 'Vivero', fast_food: 'Comida rápida', ice_cream: 'Heladería', cafe: 'Café', food_court: 'Patio de comidas', bank: 'Banco', atm: 'Cajero', townhall: 'Municipalidad', fire_station: 'Bomberos', fuel: 'Estación de servicio', bus_station: 'Terminal', courthouse: 'Tribunales', community_centre: 'Centro comunitario', place_of_worship: 'Templo', recycling: 'Reciclaje', cinema: 'Cine', theatre: 'Teatro', arts_centre: 'Centro cultural', lugar: 'Lugar' };
+let DEST = null, destLoad = null, phCat = 0, phSel = null, trip = null, beacon = null;
+const norm = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function loadDest() { if (destLoad) return destLoad; destLoad = Promise.all([fetch('./data/world/places.json').then(r => r.json()), fetch('./data/world/pois.json').then(r => r.json())]).then(([pl, po]) => { DEST = []; for (const p of pl) DEST.push({ n: p[4], t: p[3], x: p[1], z: p[2], q: norm(p[4]) }); for (const p of po) DEST.push({ n: p[0], t: p[1], x: p[2], z: p[3], q: norm(p[0]) }); }).catch(() => { DEST = []; }); return destLoad; }
+const fmtD = d => d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km';
+function phRender() {
+  if (!DEST) return; const q = norm($('phQ').value.trim()), cats = CATS[phCat][1];
+  let list = DEST.filter(d => (!cats || cats.includes(d.t)) && (!q || d.q.includes(q) || norm(TYPE_ES[d.t] || '').includes(q)));
+  for (const d of list) d.d = Math.hypot(d.x - player.x, d.z - player.z); list.sort((a, b) => a.d - b.d); const tot = list.length; list = list.slice(0, 60);
+  $('phList').innerHTML = list.map((d, i) => `<button data-i="${i}" class="${phSel === d ? 'on' : ''}"><span>${d.n.replace(/</g, '&lt;')}<br><small>${TYPE_ES[d.t] || d.t}</small></span><small>${fmtD(d.d)}</small></button>`).join('') || '<p style="padding:14px;color:#5d6d88">Sin resultados</p>';
+  $('phList')._l = list; $('phList').dataset.tot = tot; }
+function phSelect(d) { phSel = d; $('phSel').classList.toggle('hidden', !d); if (d) { $('phName').textContent = d.n; $('phInfo').textContent = `${TYPE_ES[d.t] || ''} · a ${fmtD(Math.hypot(d.x - player.x, d.z - player.z))}`; } phRender(); }
+function togglePhone(v) { if (!started || intro) return; const el = $('phone'), open = v ?? el.classList.contains('hidden'); el.classList.toggle('hidden', !open); if (open) { try { document.exitPointerLock?.(); } catch (e) {} $('phChips').innerHTML = CATS.map((c, i) => `<button data-c="${i}" class="${i === phCat ? 'on' : ''}">${c[0]}</button>`).join(''); loadDest().then(phRender); } }
+$('phoneBtn').onclick = () => togglePhone(); $('phClose').onclick = () => togglePhone(false);
+$('phone').addEventListener('pointerdown', e => { if (e.target === $('phone')) togglePhone(false); });
+$('phQ').addEventListener('input', phRender);
+$('phChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; phCat = +b.dataset.c; for (const x of $('phChips').children) x.classList.toggle('on', x === b); phRender(); });
+$('phList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) phSelect($('phList')._l[+b.dataset.i]); });
+function startTrip(d) { trip = { n: d.n, x: d.x, z: d.z }; $('gName').textContent = d.n; $('gps').classList.remove('hidden'); if (!beacon) { beacon = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 500, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.4, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); beacon.renderOrder = 50; scene.add(beacon); } beacon.position.set(d.x, 250, d.z); beacon.visible = true; lastMini = [1e9, 1e9, 0]; }
+function endTrip(msg) { trip = null; $('gps').classList.add('hidden'); if (beacon) beacon.visible = false; if (msg) { toast(msg); AU.sfx.arrive(); } lastMini = [1e9, 1e9, 0]; }
+$('gStop').onclick = () => endTrip();
+$('phGo').onclick = () => { if (!phSel) return; startTrip(phSel); togglePhone(false); toast('🧭 Viaje iniciado hacia ' + phSel.n + '. Seguí la flecha.'); };
+let fadeTo = null;
+$('phTp').onclick = () => { if (!phSel) return; const d = phSel; togglePhone(false); const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#000;z-index:70;opacity:0;transition:opacity .45s;pointer-events:none'; document.body.appendChild(f); requestAnimationFrame(() => f.style.opacity = 1);
+  setTimeout(() => { if (drive) exitCar(); player.fly = false; player.swim = false; player.x = d.x; player.z = d.z; player.y = 1.7; player.vy = 0; fadeTo = { x: d.x, z: d.z, t: 0, r: 0 }; wantTiles(d.x, d.z, Q.R); if (trip) endTrip(); setTimeout(() => { f.style.opacity = 0; setTimeout(() => f.remove(), 600); }, 900); }, 500); };
+function settleTp(dt) { // tras un viaje rápido: esperar el sector y buscar un lugar libre cerca
+  const f = fadeTo; f.t += dt; if (f.t > 8) { fadeTo = null; return; } if (!tiles.has(Math.floor(f.x / T) + '_' + Math.floor(f.z / T))) return;
+  const bad = (x, z) => blocked(x, z, 0, true) || waterAt(x, z); if (!bad(f.x, f.z) && !bad(player.x, player.z)) { fadeTo = null; return; }
+  for (let r = 3 + f.r * 2; r < 90; r += 3) for (let a = 0; a < 6.28; a += 0.7) { const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; if (!bad(x, z) && roadQuery(tiles, T, x, z)?.e < 6) { player.x = x; player.z = z; fadeTo = null; return; } }
+  f.r++; }
+// ---- configuración ----
+function buildSet() {
+  const calidad = LEVELS.map((l, i) => `<button data-q="${i}" class="${i === QI ? 'on' : ''}">${l.name}</button>`).join('');
+  $('setBody').innerHTML = `<h4>CALIDAD GRÁFICA</h4><div class="opts" id="sQ">${calidad}</div><p>Cambiarla recarga el juego.</p>
+  <h4>REGULACIÓN DE TRÁNSITO</h4><div class="opts" id="sL"><button data-l="auto" class="${S.law === 'auto' ? 'on' : ''}">Regulación automática</button><button data-l="manual" class="${S.law === 'manual' ? 'on' : ''}">Regulación manual</button></div>
+  <p id="sLd"></p>
+  <h4>SONIDO</h4><label>Música <input type="range" id="sMu" min="0" max="1" step="0.05" value="${S.music}"></label><label>Efectos <input type="range" id="sFx" min="0" max="1" step="0.05" value="${S.fx}"></label>
+  <h4>CONTROLES</h4><div class="opts"><button id="sTouch">${touchMode ? 'Táctiles (joystick)' : 'Teclado y mouse'} · cambiar</button><button id="sUI">Personalizar interfaz</button></div>`;
+  const d = () => $('sLd').textContent = S.law === 'auto' ? 'El juego cumple las leyes por vos: la velocidad se limita al máximo de la calle y no podés subir a la vereda, ir a contramano ni invadir el carril contrario. No hay policía.' : 'Conducís libre, pero rige la ley: si superás la velocidad, vas a contramano, rebasás o invadís el carril contrario, o subís a la vereda, te persigue la policía desde la comisaría más cercana (25 % más rápida que cualquier auto). Si te atrapan, no podés usar autos por un tiempo.';
+  d();
+  $('sQ').onclick = e => { const b = e.target.closest('button'); if (b && +b.dataset.q !== QI) setQuality(+b.dataset.q); };
+  $('sL').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.law = b.dataset.l; save(); if (S.law === 'auto' && law.wanted) law.clear('Modo automático: la persecución terminó'); for (const x of $('sL').children) x.classList.toggle('on', x === b); d(); };
+  $('sMu').oninput = e => { S.music = +e.target.value; save(); AU.setVol(); }; $('sFx').oninput = e => { S.fx = +e.target.value; save(); AU.setVol(); };
+  $('sTouch').onclick = () => { setTouchMode(!touchMode); buildSet(); }; $('sUI').onclick = () => { openSet(false); $('cfgBtn').click(); $('cfgIntro')?.click(); };
+}
+function openSet(v) { $('set').classList.toggle('hidden', !v); if (v) { try { document.exitPointerLock?.(); } catch (e) {} AU.init(); buildSet(); } }
+$('setIntro').onclick = () => openSet(true); $('setClose').onclick = () => openSet(false); $('set').addEventListener('pointerdown', e => { if (e.target === $('set')) openSet(false); });
+$('cfgSet').onclick = () => { $('cfg').classList.add('hidden'); openSet(true); };
+addEventListener('keydown', e => { if (e.code === 'Escape') { openSet(false); togglePhone(false); } });
+addEventListener('pointerdown', () => AU.init()); addEventListener('keydown', () => AU.init());
 // ---- bucle ----
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -208,22 +314,33 @@ function loop() {
   } else if (drive) { driveStep(dt); } else {
     let fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
     fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st));
-    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const wat = !player.fly && waterAt(player.x, player.z); player.swim = wat; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (wat ? (crouch ? 1.8 : run ? 5 : 2.8) : crouch ? 2.2 : run ? 14 : 5.5);
+    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const bed = player.fly ? 0 : waterBed(player.x, player.z), wat = bed !== 0; if (wat && !player.swim) { AU.sfx.splash(); } player.swim = wat; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (wat ? (run ? 4.2 : 2.6) : crouch ? 2.2 : run ? 14 : 5.5);
     player.running = !player.fly && run && (fw || st) && !crouch && !wat; player.moving = !!(fw || st);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const L = Math.hypot(dx, dz) || 1;
-    if (fw || st) { if (player.fly) { const cp = Math.cos(player.pitch); const fx = -sy * cp * fw, fz = -cy * cp * fw, fy = Math.sin(player.pitch) * fw; player.x += (fx + cy * st) * sp * dt; player.z += (fz - sy * st) * sp * dt; player.y += fy * sp * dt; } else { const feet = player.y - 1.7; const mx = dx / L * sp * dt, mz = dz / L * sp * dt; if (!blocked(player.x + mx, player.z, feet)) player.x += mx; if (!blocked(player.x, player.z + mz, feet)) player.z += mz; } }
+    if (fw || st) { if (player.fly || wat) { const cp = Math.cos(player.pitch), uw3 = wat && player.y < 0.9; const k3 = uw3 ? cp : player.fly ? cp : 1; const fx = -sy * k3 * fw, fz = -cy * k3 * fw, fy = Math.sin(player.pitch) * fw; const mx = (fx + cy * st) * sp * dt, mz = (fz - sy * st) * sp * dt; if (player.fly) { player.x += mx; player.z += mz; player.y += fy * sp * dt; } else { const feet = player.y - 1.7; if (!blocked(player.x + mx, player.z, feet)) player.x += mx; if (!blocked(player.x, player.z + mz, feet)) player.z += mz; if (uw3 || fy > 0.2) player.vyIn = fy * sp; } } else { const feet = player.y - 1.7; const mx = dx / L * sp * dt, mz = dz / L * sp * dt; if (!blocked(player.x + mx, player.z, feet)) player.x += mx; if (!blocked(player.x, player.z + mz, feet)) player.z += mz; } }
     if (player.fly) { if (keys.Space || upBtn) player.y += sp * 0.6 * dt; if (keys.KeyC || downBtn) player.y -= sp * 0.6 * dt; player.y = Math.max(2, Math.min(8000, player.y)); }
-    else { const eye = wat ? (crouch ? -0.7 : 0.85) : crouch ? 1.0 : 1.7; if ((keys.Space || upBtn) && !crouch && (wat ? player.y <= eye + 0.6 : player.y <= eye + 0.05)) player.vy = wat ? 3.2 : 7.6; if (wat) { player.vy -= 6 * dt; if (player.y < eye) { player.y += (eye - player.y) * Math.min(1, dt * 8); player.vy = Math.max(player.vy, 0); } else if (player.y > eye + 1.6) player.vy -= 10 * dt; } else player.vy -= 17 * dt; player.y += player.vy * dt; if (player.y < eye) { if (player.vy < 0 && player.y > eye - 0.5) { player.y += (eye - player.y) * Math.min(1, dt * 12); player.vy = 0; } else { player.y = eye; player.vy = 0; } } }
+    else if (wat) { // nadar de verdad: se puede hundir, bucear y explorar el fondo
+      let tv = player.vyIn || 0; player.vyIn = 0; if (keys.Space || upBtn) tv += 2.4; if (crouch) tv -= 2.4; if (!tv && player.y < 0.85) tv = 0.55; tv = Math.max(-3.2, Math.min(3.2, tv));
+      if (player.y > 0.9) player.vy -= 17 * dt; else player.vy += (tv - player.vy) * Math.min(1, dt * 3.5);
+      player.y += player.vy * dt; const lo = bed + 0.45; if (player.y < lo) { player.y = lo; if (player.vy < 0) player.vy = 0; } if (player.y > 0.85 && player.y < 0.95 && player.vy > 0 && !(keys.Space || upBtn)) { player.y = 0.85; player.vy = 0; }
+    }
+    else { const eye = crouch ? 1.0 : 1.7; if ((keys.Space || upBtn) && !crouch && player.y <= eye + 0.05) player.vy = 7.6; player.vy -= 17 * dt; player.y += player.vy * dt; if (player.y < eye) { if (player.vy < 0 && player.y > eye - 0.5) { player.y += (eye - player.y) * Math.min(1, dt * 12); player.vy = 0; } else if (player.vy <= 0 && eye - player.y > 0.5 && player.y > -4) { player.y += (eye - player.y) * Math.min(1, dt * 7); player.vy = 0; } else { player.y = eye; player.vy = 0; } } }
+    if (!player.fly && !wat && player.moving && player.y < 2.2) { stepT -= dt; if (stepT <= 0) { stepT = player.running ? 0.27 : crouch ? 0.6 : 0.45; AU.sfx.step(player.running); } }
   }
+  if (!drive) AU.engine(false);
+  if (fadeTo) settleTp(dt);
+  law.update(dt, player.x, player.z, drive ? drive.car.v : 0, !!drive); if (S.law === 'auto' && law.wanted) law.clear();
+  if (trip) { const dx = trip.x - player.x, dz = trip.z - player.z, dd = Math.hypot(dx, dz), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 6 === 0) $('gDist').textContent = fmtD(dd); if (dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
   applyCam(dt);
-  { const uw = !player.fly && player.swim && player.y < 0.05; if (uw !== uwNow) { uwNow = uw; $('uw').classList.toggle('hidden', !uw); scene.fog.density = uw ? 0.03 : FOG0; scene.fog.color.set(uw ? 0x1f6f9a : FOGC); if (!uw) scene.fog.color.copy(FOGC); } }
+  { const uw = !player.fly && player.swim && player.y < 0.05; if (uw !== uwNow) { uwNow = uw; $('uw').classList.toggle('hidden', !uw); scene.fog.density = uw ? 0.03 : FOG0; scene.fog.color.set(uw ? 0x1f6f9a : FOGC); if (!uw) scene.fog.color.copy(FOGC); AU.muffle(uw); } }
+  updateFish(dt);
   sun.position.set(player.x + SUN_DIR.x * 500, SUN_DIR.y * 500, player.z + SUN_DIR.z * 500); sun.target.position.set(player.x, 0, player.z);
   sky.position.set(player.x, 0, player.z); { const p = 80000 / 6500; ground.position.set(Math.round(player.x / p) * p, 0, Math.round(player.z / p) * p); skyMat.uniforms.time.value = t0; }
   { const near = []; for (const t of tiles.values()) if (t.props) { near.push(t.props); t.props.userData.update?.(dt, player.x, player.z); } if (frame % 15 === 0) updateSignals(near, t0); }
   if (manifest && frame % 20 === 0) wantTiles(player.x, player.z, player.fly && player.y > 300 ? Q.R + 1 : Q.R);
   if (frame % 2 === 0) pump();
-  if (!intro && !hideUI && frame % 6 === 0) { drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 30 === 0) updatePlace(); }
-  if (!hideUI && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05)) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
+  if (!intro && !hideUI && frame % 6 === 0) { drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 12 === 0) updatePlace(); }
+  if (!hideUI && (drive ? frame % 3 === 0 && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 1 || Math.abs(player.yaw - lastMini[2]) > 0.02) : (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05))) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
   if (frame % 6 === 0) { updateStats(player, frame); const hit = !drive && !player.fly && !intro ? carsNear(player.x, player.z, 4.5) : null; $('prompt').classList.toggle('hidden', !hit); if (hit) $('prompt').textContent = touchMode ? 'Tocá «Subir» para conducir' : 'E · subir al auto'; $('bCar').classList.toggle('on', !!hit || !!drive); $('bCarT').textContent = drive ? 'Bajar' : 'Subir'; }
   renderer.render(scene, camera);
 }
@@ -232,7 +349,7 @@ loadManifest().then(async () => {
   wantTiles(965, 320, 2); while (queue.length || pending.size) { await pump(); await new Promise(r => setTimeout(r, 0)); }
   $('load').textContent = `${tiles.size} sectores cargados`; $('goTxt').textContent = 'Explorar'; $('go').disabled = false; updatePlace();
 });
-$('go').onclick = () => { document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!touchMode) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
+$('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!touchMode) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
 { const qb = $('qual'); qb.innerHTML = LEVELS.map((l, i) => `<button data-q="${i}" class="${i === QI ? 'on' : ''}">${l.name}</button>`).join(''); qb.onclick = e => { const b = e.target.closest('button'); if (b && +b.dataset.q !== QI) setQuality(+b.dataset.q); }; }
 $('modeBtn').onclick = () => setTouchMode(!touchMode);
 setTouchMode(touchMode); initUI();

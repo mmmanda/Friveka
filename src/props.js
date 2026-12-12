@@ -38,7 +38,10 @@ function carModel(kind) {
 }
 const CARS = ['sedan', 'hatch', 'suv'].map(carModel);
 export const CAR_LEN = CARS.map(c => c.len);
-export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d); return g; }
+const blkMat = new THREE.MeshBasicMaterial({ color: 0xffa31a, toneMapped: false });
+const blkGeo = new THREE.BoxGeometry(0.07, 0.16, 0.36);
+export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d);
+  const L = CARS[k].len, blk = { L: [], R: [] }; for (const [side, key] of [[-1, 'L'], [1, 'R']]) for (const sx of [1, -1]) { const m = new THREE.Mesh(blkGeo, blkMat); m.position.set(sx * (L + 0.1), 0.7, side * 0.8); m.visible = false; g.add(m); blk[key].push(m); } g.userData.blk = blk; return g; }
 const CAR_COLS = [0xc43b3b, 0x2f5fb0, 0xe8e8e8, 0x2c2f33, 0xb9bcc0, 0xe4c13b, 0x3b8a55, 0x7a4b9a, 0xf2f2f2, 0x8a1f1f, 0x1f3a6b];
 
 // ---------- carteles de calle (atlas de nombres) ----------
@@ -170,6 +173,11 @@ export function buildProps(data, ox, oz, quality = 1) {
   const endOpts = (P, endI) => { P.eo = P.eo || [null, null]; if (P.eo[endI]) return P.eo[endI]; const pts = P.pts, ex = endI ? pts[pts.length - 2] : pts[0], ez = endI ? pts[pts.length - 1] : pts[1]; const res = [];
     for (const Q of paths) { if (Q === P) continue; const q = Q.pts; for (let i = 0; i < q.length - 2; i += 2) { const ax = q[i], az = q[i + 1], dx = q[i + 2] - ax, dz = q[i + 3] - az, L2 = dx * dx + dz * dz; if (!L2) continue; const u = Math.max(0, Math.min(1, ((ex - ax) * dx + (ez - az) * dz) / L2)); if (Math.hypot(ex - ax - u * dx, ez - az - u * dz) < 2.5) { const s = Q.cum[i / 2] + u * Math.sqrt(L2); for (const dir of Q.ow > 0 ? [1] : Q.ow < 0 ? [-1] : [1, -1]) if (dir > 0 ? s < Q.len - 3 : s > 3) res.push({ Q, s, dir }); break; } } }
     return P.eo[endI] = res; };
+  const blinkIM = new THREE.InstancedMesh(blkGeo, blkMat, Math.max(1, all.length * 4)); blinkIM.frustumCulled = false; const tmM = new THREE.Matrix4(), tlM = new THREE.Matrix4(); let bt = 0;
+  all.forEach((c, i) => { c.bi = i * 4; }); for (let i = 0; i < all.length * 4; i++) blinkIM.setMatrixAt(i, tmM.makeScale(0.0001, 0.0001, 0.0001)); out.add(blinkIM);
+  const setBlink = (c, on) => { if (!on) { for (let i = 0; i < 4; i++) blinkIM.setMatrixAt(c.bi + i, tmM.makeScale(0.0001, 0.0001, 0.0001)); return; }
+    dummy.position.set(c.x, 0, c.z); dummy.rotation.set(0, c.h, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); let k = 0;
+    for (const side of [-1, 1]) for (const sx of [1, -1]) { if (side === c.blk) { tlM.makeTranslation(sx * (c.len + 0.1), 0.7, side * 0.8); tmM.multiplyMatrices(dummy.matrix, tlM); } else tmM.makeScale(0.0001, 0.0001, 0.0001); blinkIM.setMatrixAt(c.bi + k++, tmM); } };
   const setM = c => { dummy.position.set(c.x, 0, c.z); dummy.rotation.set(0, c.h, 0); dummy.scale.setScalar(c.gone ? 0.0001 : 1); dummy.updateMatrix(); c.im[0].setMatrixAt(c.i, dummy.matrix); c.im[1].setMatrixAt(c.i, dummy.matrix); };
   for (const c of parked) { c.x += ox; c.z += oz; setM(c); }
   const locate = c => { const P = c.path, pts = P.pts; let i = 0; while (i < P.cum.length - 2 && P.cum[i + 1] < c.s) i++; const seg = P.cum[i + 1] - P.cum[i] || 1, u = (c.s - P.cum[i]) / seg; const dx = pts[2 * i + 2] - pts[2 * i], dz = pts[2 * i + 3] - pts[2 * i + 1], L = Math.hypot(dx, dz) || 1; const hx = dx / L * c.dir, hz = dz / L * c.dir; const lane = P.w / 4 + 0.15;
@@ -179,17 +187,24 @@ export function buildProps(data, ox, oz, quality = 1) {
   out.userData.cars = all; out.userData.trees = trees.map(p => [p[0] + ox, p[1] + oz]);
   out.userData.take = c => { c.gone = true; setM(c); for (const im of c.im) im.instanceMatrix.needsUpdate = true; };
   out.userData.update = (dt, px, pz) => { if (!moving.length) return;
+    bt += dt; const bon = Math.floor(bt * 2.5) % 2 === 0; let bch = false;
     for (const c of moving) { if (c.gone) continue; const P = c.path;
+      if (c.stun > 0) { c.stun -= dt; c.v = 0; continue; }
+      { const rem = c.dir > 0 ? P.len - c.s : c.s; if (rem < 32 && !c.plan) { const opts = endOpts(P, c.dir > 0 ? 1 : 0); c.plan = opts.length ? opts[Math.floor(hash01(c.s + c.x, c.z + 3.3) * opts.length) % opts.length] : { none: true };
+          if (c.plan.Q) { const Q = c.plan.Q, q = Q.pts; let i = 0; while (i < Q.cum.length - 2 && Q.cum[i + 1] < c.plan.s) i++; const tx = (q[2 * i + 2] - q[2 * i]) * c.plan.dir, tz = (q[2 * i + 3] - q[2 * i + 1]) * c.plan.dir, tl = Math.hypot(tx, tz) || 1; const cr = c.hx * tx / tl * 0 + (c.hx * tz - c.hz * tx) / tl; c.blk = cr < -0.35 ? -1 : cr > 0.35 ? 1 : 0; } }
+        if (rem >= 32 && c.plan) { c.plan = null; c.blk = 0; } }
       // distancia al jugador y frenado
       const dxp = px - c.x, dzp = pz - c.z, dp = Math.hypot(dxp, dzp); let target = c.v0;
       if (dp < 9) { const ahead = dxp * c.hx + dzp * c.hz, lat = Math.abs(-dxp * c.hz + dzp * c.hx); if (ahead > 0 && lat < 2.4) target = Math.min(target, Math.max(0, (ahead - 4.2) * 1.2)); }
       for (const o of moving) { if (o === c || o.gone || o.path !== P || o.dir !== c.dir) continue; const gap = (o.s - c.s) * c.dir - 4.9; if (gap > -2 && gap < 9) target = Math.min(target, Math.max(0, gap) * 1.2); }
       c.v += (target - c.v) * Math.min(1, dt * 3); c.s += c.dir * c.v * dt;
       if (c.s > P.len || c.s < 0) { const endI = c.s > P.len ? 1 : 0; c.s = endI ? P.len : 0; const opts = endOpts(P, endI);
-        if (opts.length) { const ox0 = c.x, oz0 = c.z, h0 = c.ha; const o = opts[Math.floor(hash01(c.s + c.x, c.z + opts.length) * opts.length) % opts.length]; c.path = o.Q; c.s = o.s; c.dir = o.dir; c.v *= 0.55; locate(c); c.bx = ox0 - c.x; c.bz = oz0 - c.z; continue; }
+        if (opts.length) { const ox0 = c.x, oz0 = c.z, h0 = c.ha; const o = c.plan && c.plan.Q ? c.plan : opts[Math.floor(hash01(c.s + c.x, c.z + opts.length) * opts.length) % opts.length]; c.plan = null; c.blk = 0; c.path = o.Q; c.s = o.s; c.dir = o.dir; c.v *= 0.55; locate(c); c.bx = ox0 - c.x; c.bz = oz0 - c.z; continue; }
         c.v = 0; c.wait += dt; if (dp > 90 || c.wait > 8) { c.s = c.dir > 0 ? 0 : P.len; c.wait = 0; c.v = c.v0 * .5; } }
       locate(c); if (c.bx) { const k = Math.exp(-dt * 2.2); c.bx *= k; c.bz *= k; if (Math.abs(c.bx) + Math.abs(c.bz) < 0.02) c.bx = c.bz = 0; c.x += c.bx; c.z += c.bz; }
-      const th = Math.atan2(c.hx, c.hz) - Math.PI / 2; if (c.ha === undefined) c.ha = th; let dh = th - c.ha; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); c.ha += dh * Math.min(1, dt * 6); c.h = c.ha; setM(c); }
+      const th = Math.atan2(c.hx, c.hz) - Math.PI / 2; if (c.ha === undefined) c.ha = th; let dh = th - c.ha; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); c.ha += dh * Math.min(1, dt * 6); c.h = c.ha; setM(c);
+      if (c.blk) { setBlink(c, bon); c.bon = true; bch = true; } else if (c.bon) { setBlink(c, false); c.bon = false; bch = true; } }
+    if (bch) blinkIM.instanceMatrix.needsUpdate = true;
     for (const im of ims) im.instanceMatrix.needsUpdate = true; };
   return out;
 }

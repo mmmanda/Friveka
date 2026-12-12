@@ -22,16 +22,21 @@
 </defs></svg>
 <canvas id="c"></canvas>
 <div id="hud">
-  <div id="loc"><svg class="ico"><use href="#logo"/></svg><div><small>UBICACIÓN</small><b id="place">Provincia de Friveka</b><span id="coords"></span></div></div>
+  <div id="loc"><svg class="ico"><use href="#logo"/></svg><div><small id="dept">PROVINCIA DE FRIVEKA</small><b id="place">Provincia de Friveka</b><span id="coords"></span></div></div>
   <canvas id="compass" width="560" height="56"></canvas>
   <div id="mapwrap"><div id="ring"></div><canvas id="mini" width="220" height="220"></canvas><i id="nmark">N</i></div>
   <div id="mode"></div>
-  <div id="prompt" class="hidden"></div><div id="speedo" class="hidden">0 km/h</div>
+  <div id="prompt" class="hidden"></div><div id="speedo" class="hidden">0 km/h</div><div id="signal" class="hidden"><i id="sL">◀</i><i id="sR">▶</i></div><div id="wanted" class="hidden"></div><div id="gps" class="hidden"><svg id="gArrow" viewBox="0 0 24 24"><path d="M12 2l7 18-7-4-7 4z" fill="#ffd23f" stroke="#13284a" stroke-width="1.5" stroke-linejoin="round"/></svg><div><b id="gName"></b><span id="gDist"></span></div><button id="gStop" aria-label="Cancelar viaje">✕</button></div>
   <div id="stats"><span id="sFps"></span><span id="sPos"></span><span id="sSpd"></span><span id="sClk"></span></div>
 </div>
 <button id="fs" title="Pantalla completa" aria-label="Pantalla completa"><svg class="ico"><use href="#i-fs"/></svg></button>
 <button id="cfgBtn" title="Personalizar interfaz (U)" aria-label="Personalizar interfaz"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-<div id="cfg" class="hidden"><div class="cfgbox"><div class="cfghead"><b>Personalizar interfaz</b><button id="cfgClose" aria-label="Cerrar">✕</button></div><div id="cfgTop"><button id="cfgEdit">✥ Mover y cambiar tamaño</button><small id="cfgNote"></small></div><div id="cfgList"></div><div class="cfgfoot"><button id="cfgReset" class="ghost">Restablecer</button><button id="cfgDone" onclick="document.getElementById('cfgClose').click()">Listo</button></div></div></div>
+<div id="cfg" class="hidden"><div class="cfgbox"><div class="cfghead"><b>Personalizar interfaz</b><button id="cfgClose" aria-label="Cerrar">✕</button></div><div id="cfgTop"><button id="cfgSet">⚙ Configuración (calidad, leyes, sonido)</button><button id="cfgEdit">✥ Mover y cambiar tamaño</button><small id="cfgNote"></small></div><div id="cfgList"></div><div class="cfgfoot"><button id="cfgReset" class="ghost">Restablecer</button><button id="cfgDone" onclick="document.getElementById('cfgClose').click()">Listo</button></div></div></div>
+<button id="phoneBtn" title="Celular (P)" aria-label="Celular"><svg class="ico" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+<div id="phone" class="hidden"><div class="pbody"><div class="pnotch"></div><div class="papp"><div class="phead"><svg class="ico"><use href="#i-pin"/></svg><b>Friveka Maps</b><button id="phClose" aria-label="Cerrar">✕</button></div>
+<input id="phQ" type="search" placeholder="Buscar lugares, calles, comercios…" autocomplete="off"><div id="phChips"></div><div id="phList"></div>
+<div id="phSel" class="hidden"><b id="phName"></b><span id="phInfo"></span><div class="phrow"><button id="phGo">▶ Iniciar viaje (GPS)</button><button id="phTp">⚡ Viaje rápido</button></div></div></div></div></div>
+<div id="set" class="hidden"><div class="cfgbox"><div class="cfghead"><b>Configuración</b><button id="setClose" aria-label="Cerrar">✕</button></div><div id="setBody"></div></div></div>
 <div id="uw" class="hidden"></div>
 <div id="editbar" class="hidden"><b id="edName">Tocá un elemento</b><label>Tamaño<input id="edSc" type="range" min="0.4" max="2.4" step="0.05" value="1"></label><label>Opacidad<input id="edOp" type="range" min="0.2" max="1" step="0.05" value="1"></label><div class="edbtns"><button id="edHide">Ocultar</button><button id="edReset">Centrar</button><button id="edDone">Listo</button></div></div>
 <div id="touch" class="hidden">
@@ -40,6 +45,9 @@
     <button id="bRun"><svg class="ico"><use href="#i-run"/></svg><span>Correr</span></button>
     <button id="bUp"><svg class="ico"><use href="#i-up"/></svg><span>Saltar</span></button>
     <button id="bDown"><svg class="ico"><use href="#i-down"/></svg><span>Agacharse</span></button>
+    <button id="bBlkL" class="drv"><span class="sym">◀</span><span>Guiño izq.</span></button>
+    <button id="bBlkR" class="drv"><span class="sym">▶</span><span>Guiño der.</span></button>
+    <button id="bHorn" class="drv"><span class="sym">📣</span><span>Bocina</span></button>
     <button id="bCar"><svg class="ico"><use href="#i-car"/></svg><span id="bCarT">Subir</span></button>
   </div>
 </div>
@@ -52,6 +60,7 @@
     <button id="go"><span id="goTxt">Cargando…</span></button>
     <div class="qrow"><span>Calidad</span><div id="qual"></div></div>
     <button id="modeBtn" class="link"></button>
+    <button id="setIntro" class="link">Configuración</button>
     <button id="cfgIntro" class="link">Personalizar interfaz</button>
     <div class="keys" id="keys">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>moverse</span></div>
@@ -61,12 +70,14 @@
       <div><kbd>F</kbd><span>volar</span></div>
       <div><kbd>E</kbd><span>subir / bajar del auto</span></div>
       <div><kbd>G</kbd><span>pantalla completa</span></div>
+      <div><kbd>Q</kbd><kbd>R</kbd><span>guiños · <kbd>B</kbd> bocina</span></div>
+      <div><kbd>P</kbd><span>celular (Friveka Maps)</span></div>
       <div><kbd>U</kbd><span>personalizar interfaz</span></div>
     </div>
     <p class="keys-touch">Joystick para moverte · arrastrá la pantalla para mirar</p>
     <p id="load"></p>
   </div>
-  <p class="mark">Friveq Mapping · v0.9</p>
+  <p class="mark">Friveq Mapping · v1.0</p>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

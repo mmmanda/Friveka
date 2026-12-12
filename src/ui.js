@@ -7,6 +7,8 @@ const WIDGETS = [
   { id: 'mode', sel: '#mode', name: 'Estado (caminando, corriendo…)', grp: 'Pantalla', def: true },
   { id: 'fs', sel: '#fs', name: 'Botón de pantalla completa', grp: 'Pantalla', def: true },
   { id: 'speedo', sel: '#speedo', name: 'Velocímetro (al conducir)', grp: 'Extras', def: true },
+  { id: 'signal', sel: '#signal', name: 'Indicador de guiños', grp: 'Extras', def: true },
+  { id: 'phoneBtn', sel: '#phoneBtn', name: 'Botón del celular', grp: 'Pantalla', def: true },
   { id: 'fps', sel: '#sFps', name: 'FPS', grp: 'Extras', def: false },
   { id: 'pos', sel: '#sPos', name: 'Coordenadas y altura', grp: 'Extras', def: false },
   { id: 'spd', sel: '#sSpd', name: 'Velocidad (km/h)', grp: 'Extras', def: false },
@@ -15,6 +17,9 @@ const WIDGETS = [
   { id: 'bRun', sel: '#bRun', name: 'Botón Correr', grp: 'Controles táctiles', def: true },
   { id: 'bUp', sel: '#bUp', name: 'Botón Saltar / freno de mano', grp: 'Controles táctiles', def: true },
   { id: 'bDown', sel: '#bDown', name: 'Botón Agacharse', grp: 'Controles táctiles', def: true },
+  { id: 'bBlkL', sel: '#bBlkL', name: 'Botón guiño izquierdo', grp: 'Controles táctiles', def: true },
+  { id: 'bHorn', sel: '#bHorn', name: 'Botón bocina', grp: 'Controles táctiles', def: true },
+  { id: 'bBlkR', sel: '#bBlkR', name: 'Botón guiño derecho', grp: 'Controles táctiles', def: true },
   { id: 'bCar', sel: '#bCar', name: 'Botón Subir / Bajar del auto', grp: 'Controles táctiles', def: true }
 ];
 const blank = () => ({ on: Object.fromEntries(WIDGETS.map(w => [w.id, w.def])), pos: {}, sc: {}, op: {} });
