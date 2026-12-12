@@ -294,7 +294,9 @@ $('phone').addEventListener('pointerdown', e => { if (e.target === $('phone')) t
 $('phQ').addEventListener('input', phRender);
 $('phChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; phCat = +b.dataset.c; for (const x of $('phChips').children) x.classList.toggle('on', x === b); phRender(); });
 $('phList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) phSelect($('phList')._l[+b.dataset.i]); });
-function startTrip(d) { trip = { n: d.n, x: d.x, z: d.z }; $('gName').textContent = d.n; $('gps').classList.remove('hidden'); if (!beacon) { beacon = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 500, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.4, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); beacon.renderOrder = 50; scene.add(beacon); } beacon.position.set(d.x, 250, d.z); beacon.visible = true; lastMini = [1e9, 1e9, 0]; }
+const AREA_R = { city: 1800, village: 600 }; // áreas: el viaje termina al entrar (sin polígonos en los datos, se usa un radio)
+function inArea(tp) { if (tp.t === 'county') { let b = null, bd = 1e18; for (const p of PLACES2) if (p[3] === 'county') { const d = (p[1] - player.x) ** 2 + (p[2] - player.z) ** 2; if (d < bd) { bd = d; b = p; } } return !!b && b[4] === tp.n; } return Math.hypot(tp.x - player.x, tp.z - player.z) < tp.r; }
+function startTrip(d) { trip = { n: d.n, x: d.x, z: d.z, r: AREA_R[d.t] || 0, t: d.t }; $('gName').textContent = d.n; $('gps').classList.remove('hidden'); if (!beacon) { beacon = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 500, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.4, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); beacon.renderOrder = 50; scene.add(beacon); } beacon.position.set(d.x, 250, d.z); beacon.visible = true; lastMini = [1e9, 1e9, 0]; }
 function endTrip(msg) { trip = null; $('gps').classList.add('hidden'); if (beacon) beacon.visible = false; if (msg) { toast(msg); AU.sfx.arrive(); } lastMini = [1e9, 1e9, 0]; }
 $('gStop').onclick = () => endTrip();
 $('phGo').onclick = () => { if (!phSel) return; startTrip(phSel); togglePhone(false); toast('🧭 Viaje iniciado hacia ' + phSel.n + '. Seguí la flecha.'); };
@@ -346,7 +348,7 @@ function loop() {
   }
   if (!drive) AU.engine(false);
   law.update(dt, player.x, player.z, drive ? drive.car.v : 0, !!drive); if (S.law === 'auto' && law.wanted) law.clear();
-  if (trip) { const dx = trip.x - player.x, dz = trip.z - player.z, dd = Math.hypot(dx, dz), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(dd); if (dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
+  if (trip) { const dx = trip.x - player.x, dz = trip.z - player.z, dd = Math.hypot(dx, dz), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(Math.max(0, dd - (trip.r || 0))); if ((trip.r || trip.t === 'county') ? inArea(trip) : dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
   applyCam(dt);
   { const uw = !player.fly && player.swim && player.y < 0.05; if (uw !== uwNow) { uwNow = uw; $('uw').classList.toggle('hidden', !uw); scene.fog.density = uw ? 0.03 : FOG0; scene.fog.color.set(uw ? 0x1f6f9a : FOGC); if (!uw) scene.fog.color.copy(FOGC); AU.muffle(uw); } }
   updateFish(dt); if (frame % 2 === 0 && (player.x - 951) ** 2 + (player.z - 558) ** 2 < 2500 * 2500) flagpole.update(t0);
