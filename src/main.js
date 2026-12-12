@@ -113,13 +113,17 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
       if (Math.abs(turnAcc) > 0.55) { if (!(blinkRecent[side] > 0)) law.infraction('Girar sin usar el guiño'); turnAcc = 0; turnT = 0; } }
     if (turnT > 2.5 || v <= 3) { turnAcc = 0; turnT = 0; } }
   const fx = Math.cos(c.h), fz = -Math.sin(c.h), nx = c.x + fx * v * dt, nz = c.z + fz * v * dt;
-  const lawOk = (x, z) => { // modo automático: la calzada, el sentido y el carril se respetan
-    if (!auto) return true; const q = roadQuery(tiles, T, x, z); if (!q) return !!(q0 === null) ? true : (autoDeny('Solo se puede circular por la calle'), false);
-    if (q.e > 0.3 && !(q0 && q.e < q0.e)) { autoDeny('No se puede subir a la vereda (modo automático)'); return false; }
+  const viol = (q, x, z) => { // infracción en un punto (null = ninguna)
+    if (!q) return 'Solo se puede circular por la calle';
+    if (q.n >= 2) return null; // cruces y calzadas anchas: sin restricciones
+    if (q.e > 1.5) return 'No se puede subir a la vereda (modo automático)';
     const dot = (Math.cos(c.h) * q.dx - Math.sin(c.h) * q.dz) * Math.sign(v || 1);
-    if (q.e < 0.4 && q.n === 1 && q.ow !== 0 && dot * q.ow < -0.8 && Math.abs(v) > 0.5) { autoDeny('Calle de sentido único: no se puede ir a contramano'); return false; }
-    if (q.e < 0.4 && q.n === 1 && q.ow === 0 && q.w >= 10 && v > 0.5 && Math.abs(dot) > 0.7) { const lat = laneLat(q, x, z, c.h), lat0 = q0 ? laneLat(q0, c.x, c.z, c.h) : 0; if (lat < -0.4 && lat < lat0 + 0.0) { autoDeny('Mantenete en tu carril (modo automático)'); return false; } }
-    return true; };
+    if (q.e < 0.4 && q.ow !== 0 && dot * q.ow < -0.8 && Math.abs(v) > 0.5) return 'Calle de sentido único: no se puede ir a contramano';
+    if (q.e < 0.4 && q.ow === 0 && q.w >= 10 && v > 0.5 && Math.abs(dot) > 0.7) { const lat = laneLat(q, x, z, c.h); if (lat < -0.4) return 'Mantenete en tu carril (modo automático)'; }
+    return null; };
+  const lawOk = (x, z) => { // modo automático: solo se bloquea al pasar de «en regla» a infracción (nunca te deja trabado)
+    if (!auto) return true; const q = roadQuery(tiles, T, x, z), m = viol(q, x, z); if (!m) return true;
+    if (viol(q0, c.x, c.z)) return true; autoDeny(m); return false; };
   const free = (x, z) => !carHit(c, x, z) && lawOk(x, z);
   if (free(nx, nz)) { c.x = nx; c.z = nz; }
   else { const ho = hitObj, wall = carHit(c, nx, nz);
