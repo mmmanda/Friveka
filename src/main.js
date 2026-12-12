@@ -34,6 +34,7 @@ import { initGfx } from './gfx.js';
 import { T, buildTile, inPoly } from './city.js';
 import { loadInteriors, staffUpdate, staffNear } from './ix/index.js';
 import * as FIGHT from './fight.js';
+import { loadRoads, findRoute, progress } from './route.js';
 import { buildProps, updateSignals, makeCar, CAR_LEN } from './props.js';
 const { sky, sun, ground, SUN_DIR, skyMat } = initGfx(scene, renderer, COARSE);
 
@@ -242,6 +243,7 @@ function drawMini() {
     }
     mg.fillStyle = 'rgba(40,40,48,.9)'; for (const b of t.data.b) { const f = b[3]; mg.beginPath(); for (let i = 0; i < f.length; i += 2) mg[i ? 'lineTo' : 'moveTo'](f[i] + ox, f[i + 1] + oz); mg.closePath(); mg.fill(); }
   }
+  if (trip && trip.route) { const p = trip.route.pts; mg.strokeStyle = '#ffc928'; mg.lineWidth = 5 / sc; mg.lineJoin = 'round'; mg.beginPath(); for (let i = 0; i < p.length; i += 2) mg[i ? 'lineTo' : 'moveTo'](p[i] - player.x, p[i + 1] - player.z); mg.stroke(); }
   if (trip) { let ox = trip.x - player.x, oz = trip.z - player.z; const d = Math.hypot(ox, oz), mr = (S / 2 - 14) / sc; if (d > mr) { ox *= mr / d; oz *= mr / d; } mg.fillStyle = '#ff3b3b'; mg.strokeStyle = '#fff'; mg.lineWidth = 3 / sc; mg.beginPath(); mg.arc(ox, oz, 8 / sc, 0, 7); mg.fill(); mg.stroke(); }
   mg.restore(); mg.fillStyle = '#ffd23f'; mg.strokeStyle = '#13284a'; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(S / 2, S / 2 - 11); mg.lineTo(S / 2 + 8, S / 2 + 8); mg.lineTo(S / 2, S / 2 + 4); mg.lineTo(S / 2 - 8, S / 2 + 8); mg.closePath(); mg.fill(); mg.stroke();
 }
@@ -321,8 +323,33 @@ $('phChips').addEventListener('click', e => { const b = e.target.closest('button
 $('phList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) phSelect($('phList')._l[+b.dataset.i]); });
 const AREA_R = { city: 1800, village: 600 }; // áreas: el viaje termina al entrar (sin polígonos en los datos, se usa un radio)
 function inArea(tp) { if (tp.t === 'county') { let b = null, bd = 1e18; for (const p of PLACES2) if (p[3] === 'county') { const d = (p[1] - player.x) ** 2 + (p[2] - player.z) ** 2; if (d < bd) { bd = d; b = p; } } return !!b && b[4] === tp.n; } return Math.hypot(tp.x - player.x, tp.z - player.z) < tp.r; }
-function startTrip(d) { if (d.polys && pipA(player.x, player.z, d.polys)) { toast('📍 Ya estás en ' + d.n); return false; } const ne = d.polys ? nearEdge(player.x, player.z, d.polys) : null; trip = { n: d.n, x: ne ? ne[0] : d.x, z: ne ? ne[1] : d.z, r: d.polys ? 0 : AREA_R[d.t] || 0, t: d.t, polys: d.polys };  d = { ...d, x: trip.x, z: trip.z }; $('gName').textContent = d.n; $('gps').classList.remove('hidden'); if (!beacon) { beacon = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 500, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.4, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); beacon.renderOrder = 50; scene.add(beacon); } beacon.position.set(d.x, 250, d.z); beacon.visible = true; lastMini = [1e9, 1e9, 0];  return true; }
-function endTrip(msg) { trip = null; $('gps').classList.add('hidden'); if (beacon) beacon.visible = false; if (msg) { toast(msg); AU.sfx.arrive(); } lastMini = [1e9, 1e9, 0]; }
+function startTrip(d) { if (d.polys && pipA(player.x, player.z, d.polys)) { toast('📍 Ya estás en ' + d.n); return false; } const ne = d.polys ? nearEdge(player.x, player.z, d.polys) : null; trip = { n: d.n, x: ne ? ne[0] : d.x, z: ne ? ne[1] : d.z, r: d.polys ? 0 : AREA_R[d.t] || 0, t: d.t, polys: d.polys };  d = { ...d, x: trip.x, z: trip.z }; $('gName').textContent = d.n; $('gps').classList.remove('hidden'); if (!beacon) { beacon = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 500, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.4, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); beacon.renderOrder = 50; scene.add(beacon); } beacon.position.set(d.x, 250, d.z); beacon.visible = true; lastMini = [1e9, 1e9, 0]; planRoute(true); return true; }
+
+// ---- Friveka Maps: ruta por calles, recalculo si te desviás ----
+let routeMesh = null, offT = 0, routeBusy = false;
+function clearRouteViz() { if (routeMesh) { routeMesh.visible = false; } }
+function buildRouteViz(r, w) {
+  if (!r) { clearRouteViz(); return; } const p = r.pts, n = p.length / 2, pos = new Float32Array(n * 6), idx = [];
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); let dx = p[2 * b] - p[2 * a], dz = p[2 * b + 1] - p[2 * a + 1]; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; const nx = -dz * w, nz = dx * w;
+    pos.set([p[2 * i] + nx, 0.45, p[2 * i + 1] + nz, p[2 * i] - nx, 0.45, p[2 * i + 1] - nz], i * 6); if (i < n - 1) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
+  if (!routeMesh) { routeMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffc928, transparent: true, opacity: 0.9, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); routeMesh.frustumCulled = false; routeMesh.renderOrder = 40; scene.add(routeMesh); } else { routeMesh.geometry.dispose(); routeMesh.geometry = g; } routeMesh.visible = true;
+}
+async function planRoute(first) {
+  if (!trip || routeBusy) return; routeBusy = true; const t = trip;
+  try { await loadRoads(); if (trip !== t) return; const mode = drive ? 'car' : 'foot';
+    if (t.polys && !first) { const ne = nearEdge(player.x, player.z, t.polys); if (ne) { t.x = ne[0]; t.z = ne[1]; if (beacon) beacon.position.set(ne[0], 250, ne[1]); } }
+    const r = findRoute(player.x, player.z, t.x, t.z, mode); t.route = r; t.mode = mode; offT = 0; buildRouteViz(r, mode === 'car' ? 1.6 : 0.9);
+    if (!r && first) toast('No encontré calles hasta allá: te guío en línea recta.');
+  } catch (e) { console.warn('ruta', e); } finally { routeBusy = false; }
+}
+function routeTick(dt) {
+  if (!trip || !trip.route) return null; const m = drive ? 'car' : 'foot'; const pr = progress(trip.route, player.x, player.z, m === 'car' ? 45 : 25);
+  if (m !== trip.mode) { planRoute(false); return pr; }
+  if (pr.off > (m === 'car' ? 38 : 28)) { offT += dt; if (offT > 1.6 && !routeBusy) { toast('🔄 Recalculando ruta…'); planRoute(false); } } else offT = 0;
+  return pr;
+}
+function endTrip(msg) { trip = null; clearRouteViz(); $('gps').classList.add('hidden'); if (beacon) beacon.visible = false; if (msg) { toast(msg); AU.sfx.arrive(); } lastMini = [1e9, 1e9, 0]; }
 $('gStop').onclick = () => endTrip();
 $('phGo').onclick = () => { if (!phSel) return; const ok = startTrip(phSel); togglePhone(false); if (ok) toast('🧭 Viaje iniciado hacia ' + phSel.n + '. Seguí la flecha.'); };
 // ---- configuración ----
@@ -376,8 +403,9 @@ function loop() {
   }
   if (!drive) AU.engine(false);
   law.update(dt, player.x, player.z, drive ? drive.car.v : 0, !!drive); if (S.law === 'auto' && law.wanted) law.clear();
-  if (trip && trip.polys && frame % 5 === 0) { const ne = nearEdge(player.x, player.z, trip.polys); if (ne) { trip.x = ne[0]; trip.z = ne[1]; if (beacon) beacon.position.set(ne[0], 250, ne[1]); } }
-  if (trip) { const dx = trip.x - player.x, dz = trip.z - player.z, dd = Math.hypot(dx, dz), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(Math.max(0, dd - (trip.r || 0))); if (trip.polys ? pipA(player.x, player.z, trip.polys) : (trip.r || trip.t === 'county') ? inArea(trip) : dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
+  if (trip && trip.route && frame % 3 === 0) trip.pr = routeTick(dt * 3);
+  if (trip && trip.polys && !trip.route && frame % 5 === 0) { const ne = nearEdge(player.x, player.z, trip.polys); if (ne) { trip.x = ne[0]; trip.z = ne[1]; if (beacon) beacon.position.set(ne[0], 250, ne[1]); } }
+  if (trip) { const pr = trip.route && trip.pr; const dx = (pr ? pr.tx : trip.x) - player.x, dz = (pr ? pr.tz : trip.z) - player.z, dd = Math.hypot(trip.x - player.x, trip.z - player.z), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(Math.max(0, (pr ? pr.remaining : dd) - (trip.r || 0))); if (trip.polys ? pipA(player.x, player.z, trip.polys) : (trip.r || trip.t === 'county') ? inArea(trip) : dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
   FIGHT.update(dt, t0, player);
   wheelStep(dt);
   applyCam(dt); if (vr) vr.update(dt, t0);
@@ -403,7 +431,7 @@ $('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); in
 $('modeBtn').onclick = () => setTouchMode(!touchMode);
 setTouchMode(touchMode); initUI();
 $('hud').classList.remove('hidden');
-window.__friveka = { FIGHT, wheel, joy, getTrip: () => trip, dbgCar: (x, z, h) => { const g = makeCar(0, 0xb02020); scene.add(g); const car = { x, z, h, k: 0, mesh: g, v: 0, len: CAR_LEN[0], cond: 100 }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); enterCar({ mine: true, c: car }); return car; }, player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
+window.__friveka = { startTrip, FIGHT, wheel, joy, getTrip: () => trip, dbgCar: (x, z, h) => { const g = makeCar(0, 0xb02020); scene.add(g); const car = { x, z, h, k: 0, mesh: g, v: 0, len: CAR_LEN[0], cond: 100 }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); enterCar({ mine: true, c: car }); return car; }, player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
 if (IS_VR) {
   touchMode = true; setTouchMode(true); loadDest();
   vr = initVR({ renderer, scene, camera, player, joy, setBtn: (k, v) => { if (k === 'up') upBtn = v; else if (k === 'down') downBtn = v; else if (k === 'run') runBtn = v; else if (k === 'acc') accBtn = v; else if (k === 'brk') brkBtn = v; },
