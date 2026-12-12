@@ -13,6 +13,7 @@ export const LOGOS = {
   kfc: { n: 1, name: 'KFC', mat: SG.kfc, asp: 1 }, zapatillas: { n: 2, name: 'Zapatillas DobleM', mat: dobles, asp: 3 }, mcdonalds: { n: 3, name: "McDonald's", mat: SG.mcd, asp: 1 },
   mckio: { n: 4, name: 'McKio', mat: SG.mckio, asp: 4 }, starbucks: { n: 5, name: 'Starbucks', mat: SG.starbucks, asp: 1 }, centro_atencion: { n: 6, name: 'Centro de Atención', mat: cda, asp: 4 },
   wendys: { n: 0, name: "Wendy's", mat: SG.wendys, asp: 4 }, grido: { n: 0, name: 'Grido', mat: SG.grido, asp: 1024 / 420 }, farmacity: { n: 0, name: 'Farmacity', mat: SG.farmacity, asp: 4 }, marathon: { n: 0, name: 'Marathon', mat: SG.marathon, asp: 1024 / 200 },
+  dia: { n: 0, name: 'Día', mat: SG.dia, asp: 4 / 3 }, mostaza: { n: 0, name: 'Mostaza', mat: SG.mostaza, asp: 1024 / 220 }, subway: { n: 0, name: 'Subway', mat: SG.subway, asp: 4 }, havanna: { n: 0, name: 'Havanna', mat: SG.havanna, asp: 4 }, musimundo: { n: 0, name: 'Musimundo', mat: SG.musimundo, asp: 4 }, tucu: { n: 0, name: 'Heladería Tucu', mat: SG.tucu, asp: 1024 / 320 },
   municipalidad: { n: 7, name: 'Municipalidad de Friveka', mat: SG.municipal, asp: 400 / 480 }, carrefour: { n: 8, name: 'Carrefour', mat: SG.carrefour, asp: 5.1 },
 };
 
@@ -36,7 +37,7 @@ function promo(b, kind, u, v) {
 // ---- locales ----
 export function local(b, s) {
   const k = s.kind, W = b.W, D = b.D;
-  if (k === 'kfc' || k === 'mcdonalds' || k === 'starbucks') FD.fastfood(b, k, true);
+  if (k === 'kfc' || k === 'mcdonalds' || k === 'starbucks' || k === 'mostaza') FD.fastfood(b, k, true);
   else if (k === 'mckio') SH.mckio(b, true);
   else if (k === 'carrefour') SH.carrefour(b, true);
   else if (BR.BRAND_KINDS.has(k)) BR.brand(b, s);

@@ -20,7 +20,7 @@ export function roadQuery(tiles, T, x, z) {
   if (best) best.n = ids.size; return best;
 }
 export function createLaw(G) {
-  const L = { wanted: false, cars: [], tw: 0, bust: 0, away: 0, spawned: 0, tm: { sp: 0, ww: 0, ln: 0, off: 0 }, cool: 0, last: '' };
+  const L = { wanted: false, cars: [], tw: 0, bust: 0, away: 0, spawned: 0, tm: { sp: 0, ww: 0, ln: 0, off: 0 }, cool: 0, last: '', strikes: 0, strikeT: 0 };
   const lightMat = [new THREE.MeshBasicMaterial({ color: 0x2a6bff, toneMapped: false }), new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false })];
   function bases() { const out = []; for (const t of G.tiles.values()) for (const p of t.data.p) if (p[3] === 'police') out.push([t.i * G.T + p[1], t.j * G.T + p[2]]); return out; }
   function spawn(px, pz) {
@@ -29,8 +29,8 @@ export function createLaw(G) {
     const g = G.makeCar(0, 0xf6f6f6); const bar = new THREE.Group(); for (let k = 0; k < 2; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.5), lightMat[k]); b.position.set(0.1, 1.62, k ? 0.35 : -0.35); bar.add(b); } g.add(bar);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 1.84), new THREE.MeshStandardMaterial({ color: 0x1b3fa0 })); stripe.position.set(-0.2, 0.62, 0); g.add(stripe);
     G.scene.add(g); const c = { x, z, h: Math.atan2(0, 1), v: 0, stuck: 0, mesh: g, bar, len: 2.3, police: true }; g.position.set(x, 0, z); L.cars.push(c); }
-  L.infraction = (why) => { if (G.mode() !== 'manual' || L.cool > 0) return; L.cool = 6; L.last = why; if (!L.wanted) { L.wanted = true; L.tw = 0; L.bust = 0; L.away = 0; L.spawned = 0; G.sfx.alert(); G.toast('⚠ ' + why + ' — la policía te persigue'); G.hud('🚨 Te persigue la policía'); } else G.toast('⚠ ' + why); };
-  L.clear = (msg) => { L.wanted = false; for (const c of L.cars) G.scene.remove(c.mesh); L.cars.length = 0; G.siren(0); G.hud(''); if (msg) G.toast(msg); };
+  L.infraction = (why) => { if (G.mode() !== 'manual' || L.cool > 0) return; L.cool = 6; L.last = why; if (!L.wanted) { L.strikes++; L.strikeT = 120; if (L.strikes < 3) { G.sfx.alert(); G.toast(`⚠ ${why} — infracción ${L.strikes}/3 (a la tercera te persigue la policía)`); return; } L.strikes = 0; L.wanted = true; L.tw = 0; L.bust = 0; L.away = 0; L.spawned = 0; G.sfx.alert(); G.toast('⚠ ' + why + ' — la policía te persigue'); G.hud('🚨 Te persigue la policía'); } else G.toast('⚠ ' + why); };
+  L.clear = (msg) => { L.wanted = false; L.strikes = 0; for (const c of L.cars) G.scene.remove(c.mesh); L.cars.length = 0; G.siren(0); G.hud(''); if (msg) G.toast(msg); };
   L.check = (dt, car, p) => { // p: {x,z,v (m/s con signo),h}
     L.cool = Math.max(0, L.cool - dt); if (G.mode() !== 'manual') return; const q = roadQuery(G.tiles, G.T, p.x, p.z); if (!q || q.park) return; const kmh = Math.abs(p.v) * 3.6, tm = L.tm;
     const hx = Math.cos(p.h), hz = -Math.sin(p.h), dot = hx * q.dx + hz * q.dz, onRoad = q.e < 0.4;
@@ -40,6 +40,7 @@ export function createLaw(G) {
     if (onRoad && q.n === 1 && q.ow === 0 && Math.abs(dot) > 0.7 && kmh > 8 && p.v > 0) { const rx = -hz, rz = hx, lat = (p.x - q.cx) * rx + (p.z - q.cz) * rz; if (lat < -0.4) { tm.ln += dt; const lim2 = q.w >= 10 ? 1.2 : 5; if (tm.ln > lim2) { L.infraction(q.w >= 10 ? 'Invadir el carril contrario' : 'Rebase indebido'); tm.ln = 0; } } else tm.ln = Math.max(0, tm.ln - dt); } else tm.ln = 0;
   };
   L.update = (dt, tx, tz, tv, inCar) => {
+    if (!L.wanted && L.strikes > 0) { L.strikeT -= dt; if (L.strikeT <= 0) L.strikes = 0; }
     if (!L.wanted) return; L.tw += dt;
     if (L.spawned === 0 || (L.spawned === 1 && L.tw > 25) || (L.spawned === 2 && L.tw > 60)) { spawn(tx, tz); L.spawned++; }
     let nd = 1e9;

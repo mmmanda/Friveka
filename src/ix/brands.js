@@ -56,6 +56,12 @@ const C = {
   calzados: { H: 4.2, wall: 0xf0e6e6, trim: 0x7a1f2b, fh: 1.8, fcol: 0x7a1f2b, int: (b, S) => apparel(b, S, { cols: [0xe63946, 0xffd400, 0x2e6fd6, 0x111111, 0xffffff] }), mat: T('Calzados Friveka', '#7a1f2b', '#ffffff'), asp: 1024 / 220, sw: 5.5 },
   moda: { H: 4.2, wall: 0xf4f0e6, trim: 0x222222, fh: 1.8, fcol: 0x222222, int: (b, S) => apparel(b, S), mat: T('Moda Brandan', '#222222', '#f4d36b'), asp: 1024 / 220, sw: 5.5 },
   electro: { H: 4.4, wall: 0xeceff2, trim: 0xc8102e, fh: 1.8, fcol: 0xc8102e, int: electro, mat: T('Electro Hogar Friveka', '#c8102e', '#ffffff'), asp: 1024 / 220, sw: 7 },
+  burgerking: { H: 4.8, wall: 0xc9c0b2, trim: 0x57534e, fh: 1.9, fcol: 0x57534e, floor: 'tile', int: (b, S) => food(b, S, { counter: 0x5a3220, chair: 0xf5821f, top: 0xf0e0c8 }), mat: SG.burgerking, asp: 1, sw: 1.7 },
+  subway: { H: 4.4, wall: 0xf2f4f2, trim: 0x009743, fh: 1.7, fcol: 0x009743, floor: 'tile', int: (b, S) => food(b, S, { counter: 0xf4f4f0, chair: 0x009743, top: 0xf4f4f0 }), mat: SG.subway, asp: 4, sw: 6.4 },
+  havanna: { H: 4.4, wall: 0xf6f2ea, trim: 0x111111, fh: 2.1, fcol: 0xf6f2ea, floor: 'wood', int: (b, S) => { food(b, S, { counter: 0x2a1f18, top: 0xf6f2ea, chair: 0xd5321f }); b.shelfRow(0.8, b.W - 0.8, b.D - 1.2, 0.6, 2.2, 0x3a2a20, [0xf2b138, 0xd5321f, 0xf6f2ea]); }, mat: SG.havanna, asp: 4, sw: 8 },
+  musimundo: { H: 4.6, wall: 0xf1f1f1, trim: 0xe3001b, fh: 2.1, fcol: 0xffffff, int: electro, mat: SG.musimundo, asp: 4, sw: 8 },
+  tucu: { H: 4.3, wall: 0xcdf1f4, trim: 0x19b5c5, fh: 2.0, fcol: 0x19b5c5, floor: 'tile', int: (b, S) => { food(b, S, { counter: 0xff4f9a, top: 0xffffff, chair: 0x19b5c5 }); const cols = [0xff4f9a, 0xfff6c2, 0x7a4a2a, 0x6fd1a8, 0xf2a03a]; for (let u = 3; u < b.W - 3; u += 1.1) b.box(u, b.D - 2.6, u + 0.9, b.D - 1.8, 1.1, 1.5, cols[Math.floor(b.R('t' + u) * cols.length)]); }, mat: SG.tucu, asp: 1024 / 320, sw: 5.2 },
+  ypffull: { H: 4.4, wall: 0xf4f4f4, trim: 0x0b3d91, fh: 2.0, fcol: 0x0b3d91, floor: 'tile', int: (b, S) => food(b, S, { counter: 0x0b3d91, top: 0xf4f4f4, chair: 0xffd200 }), mat: SG.ypfFull, asp: 4, sw: 5 },
 };
 export const BRAND_KINDS = new Set([...Object.keys(C), 'mcpostres']);
 
@@ -72,6 +78,8 @@ export function brand(b, s) {
   else if (k === 'grido') { b.box(-0.1, -0.25, 1.0, 0.4, 0, H + 0.35 + 3.0, 0x4a4d52); b.box(W - 1.0, -0.25, W + 0.1, 0.4, 0, H + 0.35 + 3.0, 0x4a4d52); }
   else if (k === 'farmacity') { b.box(-0.05, -0.13, W + 0.05, 0.3, 1.0, 1.15, 0xe88a3a); b.box(W - 1.6, -1.2, W - 0.9, -0.15, 2.6, 4.3, 0x2e9a3f); b.box(W - 1.4, -1.22, W - 1.1, -1.2, 3.0, 3.9, 0xffffff); b.box(W - 1.55, -1.22, W - 0.95, -1.2, 3.3, 3.6, 0xffffff); }
   else if (k === 'joshua') { b.box(-0.05, -0.13, W + 0.05, 0.3, 0.3, 0.7, 0x000000); b.box(-0.05, -0.13, W + 0.05, 0.3, H - 0.4, H - 0.2, 0x000000); b.box(-0.05, -0.13, 0.3, 0.3, 0.3, H + 3.0, 0x000000); b.box(W - 0.3, -0.13, W + 0.05, 0.3, 0.3, H + 3.0, 0x000000); }
+  else if (k === 'burgerking') { b.box(du - 3.4, -0.2, du + 3.4, 0.3, 0, H + 0.35, 0x5a3220); b.sign('out', -0.22, du - 1.3, du + 1.3, H - 1.9, H + 0.7, 'bk_door', SG.burgerking()); b.box(W - 1.2, -3.3, W - 0.8, -2.9, 0, 9.5, 0x4a4d52); b.sign('out', -3.32, W - 3.0, W + 0.9, 9.5, 13.4, 'bk_pole', SG.burgerking()); b.sign('in', -2.88, W - 3.0, W + 0.9, 9.5, 13.4, 'bk_pole', SG.burgerking());
+    for (const [i, col] of [[0, 0xf5821f], [1, 0xf4efe6], [2, 0xe8402a]]) b.box(W * 0.45 + i * 2.6, -0.08, W * 0.45 + i * 2.6 + 2.4, 0.3, 1.0, 3.8, col); }
   return S;
 }
 

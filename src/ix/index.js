@@ -7,6 +7,7 @@ import * as SC from './school.js';
 import * as CV from './civic.js';
 import * as ML from './mall.js';
 import * as BR from './brands.js';
+import * as S3 from './s3.js';
 import { buildStaff, staffGroup, staffUpdate as staffAnim } from './staff.js';
 export { staffNear } from './staff.js';
 
@@ -24,12 +25,13 @@ const KINDS = {
   comisaria: (b, s) => CV.comisaria(b, s), kiosco_mun: (b, s) => CV.kioscoMun(b, s), cef: (b, s) => CV.cef(b, s), paseo: (b, s) => ML.paseo(b, s), rodriguez: (b, s) => CV.rodriguez(b, s),
 };
 for (const k of BR.BRAND_KINDS) if (k !== 'mcpostres') KINDS[k] = (b, s) => s.mall ? ML.local(b, s) : BR.brand(b, s);
+KINDS.ypf = (b, s) => S3.ypf(b, s); KINDS.terminal = (b, s) => S3.terminal(b, s); KINDS.plaza = (b, s) => S3.plaza(b, s);
 KINDS.mcpostres = (b, s) => BR.mcpostres(b, s); KINDS.shopping = (b, s) => BR.shopping(b, s, KINDS); KINDS.void = () => {};
 const EXT = {}; export function register(kind, fn) { KINDS[kind] = fn; }
 function generic(b) { b.solid(0, 0, b.W, b.D, 0, 6, 0xcccccc); }
 // ---- Interiores por demanda: solo se construyen los edificios cercanos al jugador (el resto es una caja liviana) ----
 const NEAR = 190, FAR = 300; const CTRL = new Set(); let acc = 0;
-const PH = { paseo: 12.4, shopping: 7.6, mostaza: 7.4, carrefour: 8, laanonima: 7, tucuman: 6, escuela: 4.5, kinder: 4, cef: 12, salud: 5, comisaria: 5 };
+const PH = { plaza: 0.3, ypf: 6.5, terminal: 9.5, paseo: 12.4, shopping: 7.6, mostaza: 7.4, carrefour: 8, laanonima: 7, tucuman: 6, escuela: 4.5, kinder: 4, cef: 12, salud: 5, comisaria: 5 };
 const proxyMat = new THREE.MeshStandardMaterial({ color: 0xd9d5cb, roughness: 0.9 });
 function placeholder(s) { const [x0, z0, x1, z1] = s.rect; const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, PH[s.kind] || 5, z1 - z0), proxyMat); m.position.set((x0 + x1) / 2, (PH[s.kind] || 5) / 2, (z0 + z1) / 2); return m; }
 function buildSlot(sl, i, j, cols) {

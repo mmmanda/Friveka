@@ -101,6 +101,18 @@ for n, (x, z) in enumerate([(1294.6, 2236.0), (1445.2, 1631.0), (1445.2, 2689.7)
 for key, x, z, kind, name in [('escuela10', 1915.5, 1595.9, 'escuela', 'Escuela N10 La Madrid'), ('colegio11', 1176.6, 1692.2, 'escuela', 'Colegio Privado N11 "Pequeña Gran Enseñanza"'), ('escuela12', 1106.0, 1994.7, 'escuela', 'Escuela N12 "Los Anchos"'),
     ('escuela13', 2117.3, 2448.5, 'escuela', 'Escuela N13 "Escolaridad Los Arroyos"'), ('escuela17', 2531.9, 1809.4, 'escuela', 'Escuela N17 "Andenes del Futuro"'), ('jardin18', 2565.8, 1885.1, 'kinder', 'Jardín de Infantes N18 "La Jirafa Azul"')]:
     TG.append((key, x, z, kind, name, None))
+# ---------- Sector 3 (polígonos reales de provincia-friveka-final.json) ----------
+for key, x, z, kind, name in [
+ ('burgerking3', 2930, 1508, 'burgerking', 'Burger King'), ('ypf3', 2532, 1057, 'ypf', 'Estación de Servicio YPF Sector 3'), ('ypffull3', 2494, 1052, 'ypffull', 'YPF Full'),
+ ('terminal3', 2779, 985, 'terminal', 'Terminal de la Ciudad de Friveka'), ('carrefour3', 2936, 1415, 'carrefour', 'Carrefour'), ('starbucks3', 2710, 1750, 'starbucks', 'Starbucks'), ('grido3', 2711, 1781, 'grido', 'Grido'),
+ ('salud3', 2908, 1768, 'salud', 'Centro de Salud Sector 3'), ('comisaria3', 1478, 785, 'comisaria', 'Comisaría Sector 3'), ('comunitario3', 2231, 1541, 'comunitario', 'Centro Comunitario y Biblioteca pública Sector 3'),
+ ('kiosco_mun4', 3285, 1995, 'kiosco_mun', 'Kiosco Municipal 4'), ('mostaza3b', 3381, 2778, 'mostaza', 'Mostaza'), ('joshua3', 2532, 785, 'joshua', 'Almacenes Joshua González N3'),
+ ('escuela14', 1930, 1204, 'escuela', 'Escuela N14 "Juana Azurduy"'), ('escuela16', 2231, 1087, 'escuela', 'Escuela Técnica N16 "Ingeniero Friveka"'), ('escuela19', 3431, 785, 'escuela', 'Escuela Provincial N19 "Lola Mora"'), ('escuela20', 2833, 2146, 'escuela', 'Colegio Secundario N20 "Terminal del Saber"'),
+ ('jardin15', 1963, 1280, 'kinder', 'Jardín de Infantes N15 "Los Pichoncitos"'),
+ ('alm_andenes', 2488, 892, 'almacen', 'Almacén Barrio Los Andenes'), ('alm_plazaeste', 1823, 1043, 'almacen', 'Almacén Barrio Plaza Este'), ('alm_sancayetano', 3472, 1648, 'almacen', 'Almacén Barrio San Cayetano'), ('alm_terminal', 3241, 829, 'almacen', 'Almacén Barrio Terminal'), ('alm_greenman', 3178, 2190, 'almacen', 'Almacén Barrio Villa Greenman')]:
+    TG.append((key, x, z, kind, name, None))
+for n, (x, z) in enumerate([(1539, 1055), (2258, 692), (2560, 1177), (2894, 1508), (3195, 2023), (3346, 1357), (3456, 875), (3346, 2779)]):
+    TG.append((f'open25_s3_{n+1}', x, z, 'open25', 'OPEN 25HS!', None))
 IDS = {'mckio1': 'w2182', 'muni1': 'w2188', 'cda1': 'w2185', 'dobles1': 'w2178', 'paseo1': 'w2068', 'tucuman': 'w2012'}
 # locales del Paseo: pegados entre sí y a las paredes; una sola puerta hacia el pasillo central (x 626-692)
 MALLRECT = {'starbucks1': (508.5, 2256.5, 626.0, 2339.0), 'mcd1': (508.5, 2339.0, 626.0, 2403.0), 'kfc1': (508.5, 2403.0, 626.0, 2465.5),
@@ -159,6 +171,16 @@ for i, k, n, r, d in SUB:
     b = bpoly(i); out2.append({'key': 'void_' + i, 'id': i, 'tile': [0, 0], 'kind': 'void', 'name': '', 'rect': list(r), 'door': 'S', 'poly': b[3], 'h0': b[1]})
 
 out.extend(out2)
+
+# Paseo Libertad 3: plaza peatonal rodeada de locales sueltos (cada uno es un edificio); numeración por hileras
+P3 = [('dia3', 'w2639', 'dia', 'S', 1, 'Día Sector 3'), ('subway3', 'w2644', 'subway', 'E', 2, 'Subway Sector 3'), ('mostaza3', 'w2647', 'mostaza', 'E', 3, 'Mostaza Sector 3'), ('musimundo3', 'w2650', 'musimundo', 'E', 4, 'Musimundo Sector 3'),
+      ('cda3', 'w2655', 'centro_atencion', 'W', 5, 'Centro de Atención - Paseo Libertad 3'), ('muni3', 'w2658', 'municipalidad', 'W', 6, 'Municipalidad de Friveka Sector 3'), ('marathon3', 'w2661', 'marathon', 'W', 7, 'Marathon Sector 3'),
+      ('mckio3', 'w2664', 'mckio', 'W', 8, 'McKio Sector 3'), ('havanna3', 'w2667', 'havanna', 'W', 9, 'Havanna Sector 3'), ('dobles3', 'w2670', 'zapatillas', 'W', 10, 'Zapatillas DobleM Sector 3'), ('tucu3', 'w2675', 'tucu', 'N', 11, 'Heladería Tucu Sector 3')]
+t00 = tile(0, 0)
+for key, wid, kind, d, n, name in P3:
+    b = [q for q in t00['b'] if q[0] == wid][0]; f = b[3]; r = (min(f[0::2]), min(f[1::2]), max(f[0::2]), max(f[1::2]))
+    out.append({'key': key, 'id': wid, 'tile': [0, 0], 'kind': kind, 'name': name, 'rect': [round(v, 1) for v in r], 'door': d, 'poly': f, 'h0': b[1], 'mall': True, 'n': n})
+out.append({'key': 'plaza3', 'id': 'plaza3', 'tile': [0, 0], 'kind': 'plaza', 'name': 'Paseo Libertad Sector 3', 'rect': [2262.0, 824.0, 2350.0, 945.0], 'door': 'N', 'poly': [], 'h0': 0.3})
 # CEF Municipal 1: es un 'pitch' sin edificio; se le construye uno techado con entrada única
 out.append({'key': 'cef1', 'id': 'cef1', 'tile': [-1, 0], 'kind': 'cef', 'name': 'CEF Municipal 1', 'rect': [4000 - 254.0, 1767.9, 4000 + 47.1, 2070.4], 'door': 'S', 'poly': [], 'h0': 12})
 json.dump(out, open(os.path.join(ROOT, 'data/interiors.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
