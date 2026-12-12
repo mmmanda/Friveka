@@ -113,6 +113,11 @@ for key, x, z, kind, name in [
     TG.append((key, x, z, kind, name, None))
 for n, (x, z) in enumerate([(1539, 1055), (2258, 692), (2560, 1177), (2894, 1508), (3195, 2023), (3346, 1357), (3456, 875), (3346, 2779)]):
     TG.append((f'open25_s3_{n+1}', x, z, 'open25', 'OPEN 25HS!', None))
+# pendientes de la auditoría (polígonos reales): resto de OPEN 25HS, DIA, La Anónima, Grido y Escuela N9 de los Sectores 1-3
+for key, x, z, kind, name in [('escuela9', 3134, 2898, 'escuela', 'Escuela N9 "Domingo F. Sarmiento"'), ('dia2b', 1233, 2922, 'dia', 'DIA'), ('laanonima2', 1279, 2921, 'laanonima', 'La Anónima'), ('grido3b', 3045, 2924, 'grido', 'Grido')]:
+    TG.append((key, x, z, kind, name, None))
+for n, (x, z) in enumerate([(2743, 2476), (1000, 1328), (2894, 2923), (1087, 830), (1837, 2923), (301, 1328), (183, 1871), (786, 1962)]):
+    TG.append((f'open25_aud{n+1}', x, z, 'open25', 'OPEN 25HS!', None))
 IDS = {'mckio1': 'w2182', 'muni1': 'w2188', 'cda1': 'w2185', 'dobles1': 'w2178', 'paseo1': 'w2068', 'tucuman': 'w2012'}
 # locales del Paseo: pegados entre sí y a las paredes; una sola puerta hacia el pasillo central (x 626-692)
 MALLRECT = {'starbucks1': (508.5, 2256.5, 626.0, 2339.0), 'mcd1': (508.5, 2339.0, 626.0, 2403.0), 'kfc1': (508.5, 2403.0, 626.0, 2465.5),
@@ -180,6 +185,7 @@ t00 = tile(0, 0)
 for key, wid, kind, d, n, name in P3:
     b = [q for q in t00['b'] if q[0] == wid][0]; f = b[3]; r = (min(f[0::2]), min(f[1::2]), max(f[0::2]), max(f[1::2]))
     out.append({'key': key, 'id': wid, 'tile': [0, 0], 'kind': kind, 'name': name, 'rect': [round(v, 1) for v in r], 'door': d, 'poly': f, 'h0': b[1], 'mall': True, 'n': n})
+b = [q for q in t00['b'] if q[0] == 'w2618'][0]; out.append({'key': 'void_w2618', 'id': 'w2618', 'tile': [0, 0], 'kind': 'void', 'name': '', 'rect': [min(b[3][0::2]), min(b[3][1::2]), max(b[3][0::2]), max(b[3][1::2])], 'door': 'S', 'poly': b[3], 'h0': b[1]})
 out.append({'key': 'plaza3', 'id': 'plaza3', 'tile': [0, 0], 'kind': 'plaza', 'name': 'Paseo Libertad Sector 3', 'rect': [2262.0, 824.0, 2350.0, 945.0], 'door': 'N', 'poly': [], 'h0': 0.3})
 # CEF Municipal 1: es un 'pitch' sin edificio; se le construye uno techado con entrada única
 out.append({'key': 'cef1', 'id': 'cef1', 'tile': [-1, 0], 'kind': 'cef', 'name': 'CEF Municipal 1', 'rect': [4000 - 254.0, 1767.9, 4000 + 47.1, 2070.4], 'door': 'S', 'poly': [], 'h0': 12})
