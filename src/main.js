@@ -195,12 +195,12 @@ const wheel = { a: 0, last: 0 }, wheelEl = $('wheel'), LOCK = Math.PI * 2 * 1.5,
 const wAng = e => { const r = joyEl.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
 function setWheel(a) { wheel.a = Math.max(-LOCK, Math.min(LOCK, a)); joy.x = Math.max(-1, Math.min(1, wheel.a / FULL)); joy.y = 0; if (wheelEl) wheelEl.style.transform = `rotate(${wheel.a}rad)`; }
 function setJoy(e, start) {
-  if (drive) { const a = wAng(e); if (start) wheel.last = a; let d = a - wheel.last; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); wheel.last = a; setWheel(wheel.a + d); return; }
-  const r = joyEl.getBoundingClientRect(); let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } joy.x = dx; joy.y = -dy; knob.style.transform = `translate(${dx * 40}px,${dy * 40}px)`; }
+  if (drive && S.steer !== 'joy') { const a = wAng(e); if (start) wheel.last = a; let d = a - wheel.last; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); wheel.last = a; setWheel(wheel.a + d); return; }
+  const r = joyEl.getBoundingClientRect(); let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } joy.x = dx; joy.y = drive ? 0 : -dy; if (drive && wheelEl) wheelEl.style.transform = `rotate(${dx * 1.6}rad)`; knob.style.transform = `translate(${dx * 40}px,${dy * 40}px)`; }
 joyEl.addEventListener('pointerdown', e => { joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (_) {} setJoy(e, true); e.preventDefault(); });
 joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) setJoy(e, false); });
-const endJoy = e => { if (e.pointerId === joy.id) { joy.id = null; if (!drive) { joy.x = joy.y = 0; knob.style.transform = ''; } } };
-function wheelStep(dt) { if (drive) { if (joy.id === null && wheel.a) { setWheel(Math.abs(wheel.a) < 0.02 ? 0 : wheel.a * Math.exp(-dt * 3.5)); } } else if (wheel.a) { wheel.a = 0; if (wheelEl) wheelEl.style.transform = ''; if (joy.id === null) joy.x = 0; } }
+const endJoy = e => { if (e.pointerId === joy.id) { joy.id = null; if (!drive || S.steer === 'joy') { joy.x = joy.y = 0; knob.style.transform = ''; if (drive && wheelEl) wheelEl.style.transform = ''; } } };
+function wheelStep(dt) { if (drive && S.steer === 'joy') return; if (drive) { if (joy.id === null && wheel.a) { setWheel(Math.abs(wheel.a) < 0.02 ? 0 : wheel.a * Math.exp(-dt * 3.5)); } } else if (wheel.a) { wheel.a = 0; if (wheelEl) wheelEl.style.transform = ''; if (joy.id === null) joy.x = 0; } }
 joyEl.addEventListener('pointerup', endJoy); joyEl.addEventListener('pointercancel', endJoy);
 canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || !started || intro) return; look = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
 canvas.addEventListener('pointermove', e => { if (e.pointerId !== look.id) return; player.yaw -= (e.clientX - look.x) * 0.0055; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - (e.clientY - look.y) * 0.0055)); look.x = e.clientX; look.y = e.clientY; });
@@ -330,7 +330,9 @@ function buildSet() {
   <h4>REGULACIÓN DE TRÁNSITO</h4><div class="opts" id="sL"><button data-l="auto" class="${S.law === 'auto' ? 'on' : ''}">Regulación automática</button><button data-l="manual" class="${S.law === 'manual' ? 'on' : ''}">Regulación manual</button></div>
   <p id="sLd"></p>
   <h4>SONIDO</h4><label>Música <input type="range" id="sMu" min="0" max="1" step="0.05" value="${S.music}"></label><label>Efectos <input type="range" id="sFx" min="0" max="1" step="0.05" value="${S.fx}"></label>
-  <h4>CONTROLES</h4><div class="opts"><button id="sTouch">${touchMode ? 'Táctiles (joystick)' : 'Teclado y mouse'} · cambiar</button><button id="sUI">Personalizar interfaz</button></div>`;
+  <h4>CONTROLES</h4><div class="opts"><button id="sTouch">${touchMode ? 'Táctiles (joystick)' : 'Teclado y mouse'} · cambiar</button><button id="sUI">Personalizar interfaz</button></div>
+  <h4>DIRECCIÓN DEL AUTO (TÁCTIL)</h4><div class="opts" id="sSt"><button data-s="wheel" class="${S.steer !== 'joy' ? 'on' : ''}">Volante real (varias vueltas)</button><button data-s="joy" class="${S.steer === 'joy' ? 'on' : ''}">Joystick simple</button></div><p>Volante real: girás en círculos y vuelve solo al soltar. Joystick simple: deslizás el dedo a izquierda/derecha.</p>`;
+  $('sSt').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.steer = b.dataset.s; save(); joy.x = 0; wheel.a = 0; if (wheelEl) wheelEl.style.transform = ''; for (const x of $('sSt').children) x.classList.toggle('on', x === b); };
   const d = () => $('sLd').textContent = S.law === 'auto' ? 'El juego cumple las leyes por vos: pone el guiño en cada giro, la velocidad se limita al máximo de la calle y no podés subir a la vereda, ir a contramano ni invadir el carril contrario. No hay policía.' : 'Conducís libre, pero rige la ley: si superás la velocidad, vas a contramano, rebasás invadís el carril contrario, subís a la vereda o girás sin guiño, te persigue la policía desde la comisaría más cercana (25 % más rápida que cualquier auto). Si te atrapan, no podés usar autos por un tiempo.';
   d();
   $('sQ').onclick = e => { const b = e.target.closest('button'); if (b && +b.dataset.q !== QI) setQuality(+b.dataset.q); };
