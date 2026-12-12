@@ -4,36 +4,57 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Friveka — Provincia en 3D · Friveq Mapping</title>
-<meta name="theme-color" content="#13284a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg">
+<meta name="theme-color" content="#0b1f3f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg">
 <link rel="stylesheet" href="./src/style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
-<body>
+<body class="intro">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fd3ff"/><stop offset="1" stop-color="#2a6df0"/></linearGradient>
+  <symbol id="logo" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="17" fill="url(#lg)"/><path d="M21 47V17h23v7.5H30v5.5h12v7.5H30V47z" fill="#fff"/><circle cx="47" cy="45" r="4.2" fill="#ffd23f"/><path d="M12 53h40" stroke="#ffffff55" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6M7 19h10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-fs" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z" fill="currentColor"/><circle cx="12" cy="10" r="2.4" fill="#0b1f3f"/></symbol>
+</defs></svg>
 <canvas id="c"></canvas>
 <div id="hud">
-  <div id="pos"><b id="street">—</b><span id="coords"></span></div>
-  <canvas id="mini" width="220" height="220"></canvas>
+  <div id="loc"><svg class="ico"><use href="#logo"/></svg><div><small>UBICACIÓN</small><b id="place">Provincia de Friveka</b><span id="coords"></span></div></div>
+  <canvas id="compass" width="560" height="56"></canvas>
+  <div id="mapwrap"><div id="ring"></div><canvas id="mini" width="220" height="220"></canvas><i id="nmark">N</i></div>
   <div id="mode"></div>
 </div>
-<button id="fs" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+<button id="fs" title="Pantalla completa" aria-label="Pantalla completa"><svg class="ico"><use href="#i-fs"/></svg></button>
 <div id="touch" class="hidden">
   <div id="joy"><div id="knob"></div></div>
   <div id="btns">
-    <button id="bRun">Correr</button><button id="bUp">Saltar</button>
-    <button id="bDown">Agacharse</button>
+    <button id="bRun"><svg class="ico"><use href="#i-run"/></svg><span>Correr</span></button>
+    <button id="bUp"><svg class="ico"><use href="#i-up"/></svg><span>Saltar</span></button>
+    <button id="bDown"><svg class="ico"><use href="#i-down"/></svg><span>Agacharse</span></button>
   </div>
 </div>
 <div id="toast" class="hidden"></div>
 <div id="intro">
-  <h1>FRIVEKA</h1>
-  <p class="sub">La provincia, en 3D</p>
-  <button id="go">Explorar</button>
-  <button id="modeBtn" class="link"></button>
-  <p class="keys"><b>WASD</b> moverse · <b>Mouse</b> mirar (clic para capturar) · <b>Shift</b> correr<br>
-  <b>F</b> volar / caminar · <b>Espacio</b> subir · <b>C</b> bajar · <b>Rueda</b> velocidad de vuelo<br>
-  <b>1–5</b> ir a un lugar · <b>H</b> ocultar interfaz</p>
-  <p id="load">Cargando mapa…</p>
-  <p class="mark">Friveq Mapping · v0.5</p>
+  <div class="panel">
+    <svg class="badge"><use href="#logo"/></svg>
+    <h1>FRIVEKA</h1>
+    <p class="sub">La provincia ficticia, en tres dimensiones</p>
+    <button id="go"><span id="goTxt">Cargando…</span></button>
+    <button id="modeBtn" class="link"></button>
+    <div class="keys" id="keys">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>moverse</span></div>
+      <div><kbd>Shift</kbd><span>correr</span></div>
+      <div><kbd>Espacio</kbd><span>saltar</span></div>
+      <div><kbd>C</kbd><span>agacharse</span></div>
+      <div><kbd>F</kbd><span>volar</span></div>
+      <div><kbd>G</kbd><span>pantalla completa</span></div>
+    </div>
+    <p class="keys-touch">Joystick para moverte · arrastrá la pantalla para mirar</p>
+    <p id="load"></p>
+  </div>
+  <p class="mark">Friveq Mapping · v0.6</p>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

@@ -64,6 +64,30 @@ function dashes(pts, len, gap, w, y) {
     while (s < L) { const step = Math.min(rem, L - s); if (on) { const a = s, b = s + step; const seg = [x0 + dx * a / L, z0 + dz * a / L, x0 + dx * b / L, z0 + dz * b / L]; if (step > 0.3) out.push(ribbon(seg, w, y)); } s += step; rem -= step; if (rem <= 1e-6) { on = !on; rem = on ? len : gap; } } }
   return out;
 }
+// rejilla de ejes de calle del tesela (para cortar veredas en las esquinas)
+function roadGrid(roads) {
+  const G = 40, grid = new Map();
+  for (const [cls, w, , flat] of roads) { if (cls === 'river' || cls === 'footway' || cls === 'path' || cls === 'track') continue;
+    for (let i = 0; i < flat.length - 2; i += 2) { const ax = flat[i], az = flat[i + 1], bx = flat[i + 2], bz = flat[i + 3], L = Math.hypot(bx - ax, bz - az) || 1; const s = { ax, az, bx, bz, hw: w / 2, tx: (bx - ax) / L, tz: (bz - az) / L };
+      const r = w / 2 + 4; for (let gx = Math.floor((Math.min(ax, bx) - r) / G); gx <= Math.floor((Math.max(ax, bx) + r) / G); gx++) for (let gy = Math.floor((Math.min(az, bz) - r) / G); gy <= Math.floor((Math.max(az, bz) + r) / G); gy++) { const k = gx + ',' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(s); } } }
+  return { G, grid };
+}
+function blockedAt(rg, x, z, tx, tz) {
+  const list = rg.grid.get(Math.floor(x / rg.G) + ',' + Math.floor(z / rg.G)); if (!list) return false;
+  for (const s of list) { if (Math.abs(tx * s.tx + tz * s.tz) > 0.8) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u0 = L ? ((x - s.ax) * dx + (z - s.az) * dz) / L : 0; if (u0 <= 0.002 || u0 >= 0.998) continue; const u = u0; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw + 3.2) return true; }
+  return false;
+}
+function onRoadRG(rg, x, z) {
+  const list = rg.grid.get(Math.floor(x / rg.G) + ',' + Math.floor(z / rg.G)); if (!list) return false;
+  for (const s of list) { const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u = L ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L)) : 0; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw - 0.3) return true; }
+  return false;
+}
+function cutPieces(flat, w, rg) {
+  const out = []; let cur = []; const step = 2.5;
+  const push = (x, z, tx, tz) => { if (blockedAt(rg, x, z, tx, tz)) { if (cur.length >= 4) out.push(cur); cur = []; } else cur.push(x, z); };
+  for (let i = 0; i < flat.length - 2; i += 2) { const x0 = flat[i], z0 = flat[i + 1], dx = flat[i + 2] - x0, dz = flat[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 0.01) continue; const tx = dx / L, tz = dz / L; const n = Math.max(1, Math.ceil(L / step)); for (let k = 0; k < n; k++) push(x0 + dx * k / n, z0 + dz * k / n, tx, tz); if (i === flat.length - 4) push(flat[i + 2], flat[i + 3], tx, tz); }
+  if (cur.length >= 4) out.push(cur); return out;
+}
 function mkGeo(parts) { let off = 0; const P = [], I = [], U = []; for (const p of parts) { for (const v of p.pos) P.push(v); for (const k of p.idx) I.push(k + off); for (const v of p.uv) U.push(v); off += p.pos.length / 3; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; }
 function add(grp, parts, mat, order, shadow = false) { if (!parts.length) return; const m = new THREE.Mesh(mkGeo(parts), mat); m.receiveShadow = true; m.castShadow = shadow; m.renderOrder = order; grp.add(m); }
 
@@ -76,13 +100,26 @@ export function buildTile(data) {
   let order = 1; for (const k in byKind) add(grp, byKind[k], flatMats[k], order++);
   // calles
   const byRoad = {}, walks = [], curbs = [], lineWs = [], lineYs = [];
+  const rg = roadGrid(data.r);
   for (const [cls, w, , flat] of data.r) {
     (byRoad[cls] ||= []).push(ribbon(flat, w, 0.1));
-    if (SIDEWALK.has(cls)) { for (const sgn of [-1, 1]) { walks.push(ribbon(flat, 2.5, 0.2, sgn * (w / 2 + 1.25), 4.8)); curbs.push(wall(flat, sgn * (w / 2), 0.08, 0.2)); } }
+    if (SIDEWALK.has(cls)) { for (const piece of cutPieces(flat, w, rg)) for (const sgn of [-1, 1]) { walks.push(ribbon(piece, 2.5, 0.2, sgn * (w / 2 + 1.25), 4.8)); curbs.push(wall(piece, sgn * (w / 2), 0.08, 0.2)); } }
     if (cls === 'runway') lineWs.push(...dashes(flat, 30, 20, 1.4, 0.13));
     else if (w >= 10 && cls !== 'river') { lineYs.push(ribbon(flat, 0.18, 0.13, 0.25), ribbon(flat, 0.18, 0.13, -0.25)); }
     else if (w >= 6 && w < 10 && SIDEWALK.has(cls)) lineWs.push(...dashes(flat, 3, 5, 0.16, 0.13));
     if (w >= 8 && cls !== 'runway' && cls !== 'river') { lineWs.push(ribbon(flat, 0.14, 0.13, w / 2 - 0.5), ribbon(flat, 0.14, 0.13, -(w / 2 - 0.5))); }
+  }
+  // veredas de esquina (rellenan el hueco que dejan los cortes de las veredas)
+  for (const [x, z, st] of (data.x || [])) {
+    const [s1, s2] = st, d1 = [s1[1], s1[2]], d2 = [s2[1], s2[2]], w1 = s1[4], w2 = s2[4]; const sn = Math.abs(d1[0] * d2[1] - d1[1] * d2[0]); if (sn < 0.3) continue;
+    const u0 = w2 / (2 * sn), v0 = w1 / (2 * sn), Lu = 3.4 / sn, Lv = 3.4 / sn;
+    for (const a of [1, -1]) for (const b of [1, -1]) {
+      if (!onRoadRG(rg, x + a * d1[0] * (u0 + Lu * 0.6), z + a * d1[1] * (u0 + Lu * 0.6)) || !onRoadRG(rg, x + b * d2[0] * (v0 + Lv * 0.6), z + b * d2[1] * (v0 + Lv * 0.6))) continue;
+      const pt = (u, v) => [x + a * d1[0] * u + b * d2[0] * v, z + a * d1[1] * u + b * d2[1] * v];
+      const p0 = pt(u0, v0), p1 = pt(u0 + Lu, v0), p2 = pt(u0 + Lu, v0 + Lv), p3 = pt(u0, v0 + Lv);
+      walks.push({ pos: [p0[0], 0.2, p0[1], p1[0], 0.2, p1[1], p2[0], 0.2, p2[1], p3[0], 0.2, p3[1]], idx: [0, 1, 2, 0, 2, 3], uv: [p0[0] / 4.8, p0[1] / 4.8, p1[0] / 4.8, p1[1] / 4.8, p2[0] / 4.8, p2[1] / 4.8, p3[0] / 4.8, p3[1] / 4.8] });
+      curbs.push(wall([p0[0], p0[1], p1[0], p1[1]], 0, 0.08, 0.2), wall([p0[0], p0[1], p3[0], p3[1]], 0, 0.08, 0.2));
+    }
   }
   const roadOrder = { river: 9, track: 10, path: 10, footway: 10, service: 11, unclassified: 12, living_street: 12, residential: 13, tertiary: 14, secondary: 15, primary: 16, trunk: 17, motorway: 18, pedestrian: 12, runway: 18, taxiway: 17 };
   for (const k in byRoad) add(grp, byRoad[k], roadMats[k] || roadMats.residential, roadOrder[k] || 12);
@@ -125,45 +162,3 @@ export function buildTile(data) {
   grp.userData.cols = cols; return grp;
 }
 
-// ---- árboles, faroles y autos estacionados ----
-const paint = (g, c) => { g = g.index ? g.toNonIndexed() : g; const k = new THREE.Color(c), a = []; for (let i = 0; i < g.attributes.position.count; i++) a.push(k.r, k.g, k.b); g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
-const treeGeos = [
-  mergeGeometries([paint(new THREE.CylinderGeometry(0.1, 0.17, 2.8, 6).translate(0, 1.4, 0), 0x6b4a2f), paint(new THREE.IcosahedronGeometry(2.0, 1).scale(1, 1.1, 1).translate(0, 4.2, 0), 0x4a9a50), paint(new THREE.IcosahedronGeometry(1.4, 1).translate(1.0, 3.5, 0.5), 0x3f8a46), paint(new THREE.IcosahedronGeometry(1.3, 1).translate(-0.9, 3.7, -0.6), 0x55a55a)]),
-  mergeGeometries([paint(new THREE.CylinderGeometry(0.1, 0.15, 2.0, 6).translate(0, 1.0, 0), 0x5b3e28), paint(new THREE.ConeGeometry(1.9, 3.4, 8).translate(0, 3.3, 0), 0x2f6e3d), paint(new THREE.ConeGeometry(1.4, 2.8, 8).translate(0, 5.0, 0), 0x3a7f47), paint(new THREE.ConeGeometry(0.9, 2.2, 8).translate(0, 6.5, 0), 0x468e52)]),
-  mergeGeometries([paint(new THREE.CylinderGeometry(0.08, 0.12, 2.2, 6).translate(0, 1.1, 0), 0x7a5a3a), paint(new THREE.IcosahedronGeometry(1.5, 1).scale(1.2, 0.9, 1.2).translate(0, 3.3, 0), 0xb8c060)])
-];
-const lampGeo = mergeGeometries([paint(new THREE.CylinderGeometry(0.05, 0.08, 6.2, 6).translate(0, 3.1, 0), 0x4c5158), paint(new THREE.BoxGeometry(1.2, 0.08, 0.1).translate(0.55, 6.1, 0), 0x4c5158), paint(new THREE.BoxGeometry(0.55, 0.14, 0.3).translate(1.1, 6.02, 0), 0xfff1b8)]);
-const carGeo = mergeGeometries([
-  paint(new THREE.BoxGeometry(4.2, 0.62, 1.78).translate(0, 0.62, 0), 0xffffff), paint(new THREE.BoxGeometry(2.1, 0.58, 1.62).translate(-0.2, 1.2, 0), 0x2a3440),
-  paint(new THREE.BoxGeometry(2.05, 0.1, 1.55).translate(-0.2, 1.52, 0), 0xffffff),
-  ...[[1.35, 0.9], [1.35, -0.9], [-1.35, 0.9], [-1.35, -0.9]].map(([x, z]) => paint(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 10).rotateX(Math.PI / 2).translate(x, 0.32, z), 0x1b1d20))
-]);
-const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.35 });
-const CAR_COLS = [0xc43b3b, 0x2f5fb0, 0xe8e8e8, 0x2c2f33, 0xb9bcc0, 0xe4c13b, 0x3b8a55, 0x7a4b9a];
-export function buildProps(data, ox, oz) {
-  const trees = [], lamps = [], cars = []; const GS = 40, grid = new Map();
-  const put = (gx, gy, o) => { const k = gx + ',' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(o); };
-  for (const [cls, w, , flat] of data.r) { if (cls === 'river') continue; for (let i = 0; i < flat.length - 2; i += 2) { const a = [flat[i], flat[i + 1], flat[i + 2], flat[i + 3], w / 2 + 2.6];
-    for (let gx = Math.floor((Math.min(a[0], a[2]) - 4) / GS); gx <= Math.floor((Math.max(a[0], a[2]) + 4) / GS); gx++) for (let gy = Math.floor((Math.min(a[1], a[3]) - 4) / GS); gy <= Math.floor((Math.max(a[1], a[3]) + 4) / GS); gy++) put(gx, gy, a); } }
-  for (const b of data.b) { const f = b[3]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < f.length; i += 2) { x0 = Math.min(x0, f[i]); x1 = Math.max(x1, f[i]); y0 = Math.min(y0, f[i + 1]); y1 = Math.max(y1, f[i + 1]); }
-    for (let gx = Math.floor((x0 - 2) / GS); gx <= Math.floor((x1 + 2) / GS); gx++) for (let gy = Math.floor((y0 - 2) / GS); gy <= Math.floor((y1 + 2) / GS); gy++) put(gx, gy, [f, x0 - 2, x1 + 2, y0 - 2, y1 + 2]); }
-  const free = (x, z, self) => { const list = grid.get(Math.floor(x / GS) + ',' + Math.floor(z / GS)); if (!list) return true;
-    for (const o of list) { if (typeof o[0] === 'number') { const [ax, az, bx, bz, r] = o, dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz; const u = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0; if (Math.hypot(x - ax - u * dx, z - az - u * dz) < r - 0.01 && !(self && o === self)) return false; }
-      else { const [f, x0, x1, y0, y1] = o; if (x >= x0 && x <= x1 && z >= y0 && z <= y1 && inPoly(x, z, f, 1.5)) return false; } } return true; };
-  for (const [cls, w, , flat] of data.r) {
-    if (!PROP_CLS.has(cls)) continue; const off = w / 2 + 2.9; let acc = 0, sd = 1, n = 0, accC = 0;
-    for (let i = 0; i < flat.length - 2; i += 2) {
-      const x0 = flat[i], z0 = flat[i + 1], dx = flat[i + 2] - x0, dz = flat[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 1) continue; const nx = -dz / L, nz = dx / L, ang = Math.atan2(dx, dz);
-      let s = (26 - (acc % 26)) % 26; if (acc === 0) s = 8;
-      for (; s < L; s += 26) { const px = x0 + dx * s / L, pz = z0 + dz * s / L; const qx = px + nx * off * sd, qz = pz + nz * off * sd; if (free(qx, qz)) (n % 3 === 0 ? lamps : trees).push([qx, qz, Math.atan2(nx * sd, nz * sd)]); n++; sd = -sd; }
-      if (w >= 6) for (let c = (18 - (accC % 18)) % 18; c < L; c += 18) { const hsv = Math.abs(Math.sin((x0 + dx * c / L) * 12.9898 + (z0 + dz * c / L) * 78.233)); if (hsv * 10 % 1 > 0.34) continue; const side = hsv > 0.5 ? 1 : -1; const cx = x0 + dx * c / L + nx * (w / 2 - 1.15) * side, cz = z0 + dz * c / L + nz * (w / 2 - 1.15) * side; cars.push([cx, cz, ang + (side > 0 ? 0 : 0), CAR_COLS[Math.floor(hsv * 100) % CAR_COLS.length]]); }
-      acc += L; accC += L;
-    }
-  }
-  const out = new THREE.Group(), dummy = new THREE.Object3D(), tc = new THREE.Color();
-  const mk = (geo, list, mat, kind) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((p, k) => { dummy.position.set(p[0] + ox, 0, p[1] + oz); if (kind === 'tree') { dummy.rotation.set(0, p[0] * 7.1, 0); const s = 0.75 + 0.6 * ((Math.abs(p[0] * 13.7 + p[1] * 3.1) % 10) / 10); dummy.scale.set(s, s * (0.9 + (Math.abs(p[0]) % 3) * 0.1), s); } else if (kind === 'car') { dummy.rotation.set(0, p[2] + Math.PI / 2, 0); dummy.scale.set(1, 1, 1); } else { dummy.rotation.set(0, p[2], 0); dummy.scale.set(1, 1, 1); }
-      dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); if (kind === 'car') { tc.set(p[3]); im.setColorAt(k, tc); } else if (kind === 'tree') { tc.setHSL(0.27 + ((Math.abs(p[0] * 3.3) % 10) / 10) * 0.07, 0.35 + (Math.abs(p[1]) % 5) * 0.03, 0.5 + (Math.abs(p[0] + p[1]) % 7) * 0.03); im.setColorAt(k, tc); } }); im.castShadow = true; im.frustumCulled = false; out.add(im); };
-  const byT = [[], [], []]; trees.forEach((t, i) => byT[Math.floor(Math.abs(Math.sin(t[0] * 1.7 + t[1] * 2.3)) * 3) % 3].push(t));
-  byT.forEach((l, i) => mk(treeGeos[i], l, propMat, 'tree')); mk(lampGeo, lamps, propMat, 'lamp'); mk(carGeo, cars, carMat, 'car');
-  out.userData.trees = trees.map(p => [p[0] + ox, p[1] + oz]); return out;
-}

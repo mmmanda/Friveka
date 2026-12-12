@@ -24,7 +24,8 @@ const camera = new THREE.PerspectiveCamera(70, 1, 0.3, 40000);
 scene.add(camera);
 
 import { initGfx } from './gfx.js';
-import { T, buildTile, buildProps, inPoly } from './city.js';
+import { T, buildTile, inPoly } from './city.js';
+import { buildProps, updateSignals } from './props.js';
 const { sky, sun, ground, SUN_DIR, skyMat } = initGfx(scene, renderer, COARSE);
 
 // ---- carga de teselas ----
@@ -35,7 +36,7 @@ function wantTiles(px, pz, R) {
   for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
     const k = i + '_' + j; if (!manifest.tiles[k] || tiles.has(k) || pending.has(k)) continue; pending.add(k); queue.push([i, j, k]);
   }
-  for (const t of tiles.values()) { const near = Math.abs(t.i - ci) <= 1 && Math.abs(t.j - cj) <= 1; if (near && !t.props) { t.props = buildProps(t.data, t.i * T, t.j * T); scene.add(t.props); } else if (!near && t.props) { scene.remove(t.props); t.props.traverse(o => o.dispose?.()); t.props = null; } }
+  for (const t of tiles.values()) { const near = Math.abs(t.i - ci) <= 1 && Math.abs(t.j - cj) <= 1; if (near && !t.props) { t.props = buildProps(t.data, t.i * T, t.j * T, COARSE ? 0.6 : 1); scene.add(t.props); } else if (!near && t.props) { scene.remove(t.props); t.props.traverse(o => o.dispose?.()); t.props = null; } }
   for (const [k, t] of tiles) { if (Math.abs(t.i - ci) > R + 1 || Math.abs(t.j - cj) > R + 1) { if (t.props) { scene.remove(t.props); } scene.remove(t.grp); t.grp.traverse(o => o.geometry && o.geometry.dispose()); tiles.delete(k); } }
 }
 async function pump() {
@@ -50,6 +51,7 @@ function blocked(x, z, feet) {
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
     const t = tiles.get(i + '_' + j); if (!t) continue; const lx = x - i * T, lz = z - j * T;
     for (const [x0, x1, z0, z1, f, h] of t.cols) { if (lx < x0 - 0.3 || lx > x1 + 0.3 || lz < z0 - 0.3 || lz > z1 + 0.3 || feet > h - 0.2) continue; if (inPoly(lx, lz, f, 0.45)) return true; }
+    if (t.props) for (const c of t.props.userData.cars) { const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) return true; } }
     if (t.props) for (const p of t.props.userData.trees) { const dx = x - p[0], dz = z - p[1]; if (dx * dx + dz * dz < 0.55) return true; }
   }
   return false;
@@ -104,7 +106,6 @@ function toggleFS() {
   else toast('Este navegador no permite pantalla completa en páginas web. Tocá Compartir → «Agregar a pantalla de inicio» y abrilo desde ahí.');
 }
 $('fs').addEventListener('click', toggleFS);
-addEventListener('fullscreenchange', () => { $('fs').textContent = document.fullscreenElement ? '✕' : '⛶'; });
 addEventListener('keydown', e => { if (e.code === 'KeyG') toggleFS(); });
 // ---- minimapa ----
 const mini = $('mini'), mg = mini.getContext('2d'); let lastMini = [1e9, 1e9, 0], streetName = '—';
@@ -125,9 +126,27 @@ function drawMini() {
     mg.fillStyle = 'rgba(40,40,48,.9)'; for (const b of t.data.b) { const f = b[3]; mg.beginPath(); for (let i = 0; i < f.length; i += 2) mg[i ? 'lineTo' : 'moveTo'](f[i] + ox, f[i + 1] + oz); mg.closePath(); mg.fill(); }
   }
   mg.restore(); mg.fillStyle = '#ffd23f'; mg.strokeStyle = '#13284a'; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(S / 2, S / 2 - 11); mg.lineTo(S / 2 + 8, S / 2 + 8); mg.lineTo(S / 2, S / 2 + 4); mg.lineTo(S / 2 - 8, S / 2 + 8); mg.closePath(); mg.fill(); mg.stroke();
-  $('street').textContent = streetName;
 }
 
+// ---- HUD: lugar y brújula ----
+const DEBUG = /[?&]debug/.test(location.search); let PLACES2 = [], placeNow = '';
+fetch('./data/world/places.json').then(r => r.json()).then(p => PLACES2 = p).catch(() => {});
+function updatePlace() {
+  let best = null, bd = 1e12; const rank = { city: 0, town: 0, village: 0 };
+  for (const p of PLACES2) { if (!(p[3] in rank)) continue; const d = (p[1] - player.x) ** 2 + (p[2] - player.z) ** 2; if (d < bd) { bd = d; best = p; } }
+  let name = best && bd < 9000 * 9000 ? best[4] : '';
+  if (!name) { let b2 = null, d2 = 1e12; for (const p of PLACES2) { if (p[3] !== 'county') continue; const d = (p[1] - player.x) ** 2 + (p[2] - player.z) ** 2; if (d < d2) { d2 = d; b2 = p; } } name = b2 ? 'Dpto. ' + b2[4] : 'Provincia de Friveka'; }
+  if (name !== placeNow) { placeNow = name; $('place').textContent = name; }
+}
+const cc = $('compass'), cg = cc.getContext('2d'); const CARD = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SO', 270: 'O', 315: 'NO' };
+function drawCompass() {
+  const W = cc.width, H = cc.height; cg.clearRect(0, 0, W, H); const hdg = ((-player.yaw * 180 / Math.PI) % 360 + 360) % 360, ppd = W / 150;
+  cg.save(); cg.beginPath(); cg.roundRect(0, 6, W, H - 12, 14); cg.fillStyle = 'rgba(11,31,63,.58)'; cg.fill(); cg.strokeStyle = 'rgba(255,255,255,.2)'; cg.lineWidth = 2; cg.stroke(); cg.clip();
+  cg.textAlign = 'center'; cg.textBaseline = 'middle';
+  for (let a = Math.floor((hdg - 80) / 5) * 5; a <= hdg + 80; a += 5) { const x = W / 2 + (a - hdg) * ppd, k = ((a % 360) + 360) % 360; if (CARD[k] !== undefined) { cg.fillStyle = k === 0 ? '#ffd23f' : '#fff'; cg.font = '800 22px system-ui,sans-serif'; cg.fillText(CARD[k], x, H / 2 + 1); } else { cg.fillStyle = 'rgba(255,255,255,.55)'; cg.fillRect(x - 1, k % 15 === 0 ? H / 2 - 7 : H / 2 - 4, 2, k % 15 === 0 ? 14 : 8); } }
+  cg.restore(); cg.fillStyle = '#ffd23f'; cg.beginPath(); cg.moveTo(W / 2 - 8, 0); cg.lineTo(W / 2 + 8, 0); cg.lineTo(W / 2, 11); cg.fill();
+  $('nmark').style.transform = `translateX(-50%)`;
+}
 // ---- bucle ----
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -140,7 +159,7 @@ function loop() {
   } else {
     let fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
     fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st));
-    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); const sp = player.fly ? flySpeed * (run ? 4 : 1) : (crouch ? 2.2 : run ? 14 : 5.5);
+    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (crouch ? 2.2 : run ? 14 : 5.5);
     player.running = !player.fly && run && (fw || st) && !crouch; player.moving = !!(fw || st);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const L = Math.hypot(dx, dz) || 1;
     if (fw || st) { if (player.fly) { const cp = Math.cos(player.pitch); const fx = -sy * cp * fw, fz = -cy * cp * fw, fy = Math.sin(player.pitch) * fw; player.x += (fx + cy * st) * sp * dt; player.z += (fz - sy * st) * sp * dt; player.y += fy * sp * dt; } else { const feet = player.y - 1.7; const mx = dx / L * sp * dt, mz = dz / L * sp * dt; if (!blocked(player.x + mx, player.z, feet)) player.x += mx; if (!blocked(player.x, player.z + mz, feet)) player.z += mz; } }
@@ -150,18 +169,19 @@ function loop() {
   applyCam(dt);
   sun.position.set(player.x + SUN_DIR.x * 500, SUN_DIR.y * 500, player.z + SUN_DIR.z * 500); sun.target.position.set(player.x, 0, player.z);
   sky.position.set(player.x, 0, player.z); { const p = 80000 / 6500; ground.position.set(Math.round(player.x / p) * p, 0, Math.round(player.z / p) * p); skyMat.uniforms.time.value = t0; }
+  { const near = []; for (const t of tiles.values()) if (t.props) { near.push(t.props); t.props.userData.update?.(dt, player.x, player.z); } if (frame % 15 === 0) updateSignals(near, t0); }
   if (manifest && frame % 20 === 0) wantTiles(player.x, player.z, player.fly && player.y > 300 ? 3 : 2);
   if (frame % 2 === 0) pump();
-  if (!intro && !hideUI) { $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  ·  alt ${player.y.toFixed(0)} m`; $('mode').textContent = player.fly ? `Volando · vel ${flySpeed | 0} m/s (rueda) · F para caminar` : 'Caminando · F para volar · H oculta la interfaz'; }
+  if (!intro && !hideUI && frame % 6 === 0) { drawCompass(); $('mode').textContent = player.fly ? `Volando · ${flySpeed | 0} m/s` : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 30 === 0) updatePlace(); }
   if (!hideUI && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05)) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
   renderer.render(scene, camera);
 }
 $('go').disabled = true;
 loadManifest().then(async () => {
   wantTiles(965, 320, 2); while (queue.length || pending.size) { await pump(); await new Promise(r => setTimeout(r, 0)); }
-  $('load').textContent = `${tiles.size} teselas cargadas`; $('go').disabled = false;
+  $('load').textContent = `${tiles.size} sectores cargados`; $('goTxt').textContent = 'Explorar'; $('go').disabled = false; updatePlace();
 });
-$('go').onclick = () => { intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!touchMode) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
+$('go').onclick = () => { document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!touchMode) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
 $('modeBtn').onclick = () => setTouchMode(!touchMode);
 setTouchMode(touchMode);
 $('hud').classList.remove('hidden');
