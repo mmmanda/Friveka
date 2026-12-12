@@ -139,3 +139,4 @@ body.driving #btns .ped:active,body.driving #btns .ped.on{filter:brightness(1.25
 #edAutoL{display:flex;align-items:center;gap:8px;font-size:12.5px}#edAutoL small{color:var(--muted)}
 .sw.sub{margin-left:22px;opacity:.85;font-size:12.5px}
 #loc .ico{cursor:pointer}#loc .ico:active{transform:scale(.92)}
+#wheel{display:none;position:absolute;inset:12%;width:76%;height:76%;pointer-events:none;filter:drop-shadow(0 3px 6px #0006)}body.driving #wheel{display:block}body.driving #knob{display:none}

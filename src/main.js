@@ -96,9 +96,7 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   let pedalBrake = brkBtn; if (brkBtn && c.v < 0.4 && !accBtn) { thr = -0.7; pedalBrake = false; }
   const auto = S.law === 'auto', q0 = roadQuery(tiles, T, c.x, c.z);
   const boost = auto ? 1 : (keys.ShiftLeft || keys.ShiftRight || runBtn) ? 1.35 : 1, hb = keys.Space || upBtn; let v = c.v;
-  if (auto) { // automático: el auto regula solo su velocidad (límite de la calle); S / Frenar detienen y dan marcha atrás
-    const tgt = q0 && q0.e < 8 ? speedLimit(q0.cls) / 3.6 : 8; if (thr < 0 || pedalBrake) { if (v > 0) v = Math.max(0, v - 16 * dt); else if (thr < 0) v = Math.max(-6, v - 6 * dt); } else if (v < tgt) v = Math.min(tgt, v + 5 * dt); else v = Math.max(tgt, v - 8 * dt);
-  } else { // manual: al soltar el acelerador mantiene la velocidad; se frena de a poco
+  { // manual: al soltar el acelerador mantiene la velocidad; se frena de a poco
     if (thr > 0) v += (v < 0 ? 30 : 15) * thr * dt; else if (thr < 0) v -= (v > 0 ? 12 : 9) * -thr * dt;
     if (pedalBrake) v -= Math.sign(v) * Math.min(Math.abs(v), 12 * dt);
   }
@@ -123,7 +121,7 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   player.x = c.x; player.z = c.z; player.y = 1.7; player.moving = Math.abs(v) > 0.5; player.running = false; player.crouch = false; player.swim = false;
   if (blink) { blinkT += dt; const on = (blinkT * 2.5) % 1 < 0.5; if (on !== blinkOn) { blinkOn = on; blinkLights(c, on); setSignal(on); AU.sfx.tick(on); } let dh = c.h - blinkH; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); if (Math.abs(dh) > 1.0 && blinkT > 1) { blink = 0; blinkLights(c, 0); setSignal(0); } }
   if (S.law === 'manual') law.check(dt, c, { x: c.x, z: c.z, v, h: c.h });
-  AU.engine(true, v, thr);
+  AU.engine(true, v, thr); $('wheel').style.transform = `rotate(${joy.x * 100 + ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)) * 80}deg)`;
   $('speedo').textContent = Math.round(Math.abs(v) * 3.6) + ' km/h' + (q0 && S.law === 'auto' ? ` / ${speedLimit(q0.cls)}` : ''); }
 function crash(c, ho, v) { crashCd = 0.5; const k = Math.min(1, Math.abs(v) / 22); AU.sfx.crash(0.4 + k); shakeT = 0.5; shakeA = 0.15 + k * 0.5;
   if (ho) { if (ho.police) { ho.v = 0; ho.stuck = 0; } else if (ho.k !== undefined && !ho.mesh) { ho.stun = 4; } else if (ho.mesh) { ho.v = Math.sign(v) * Math.abs(v) * 0.5; } }
