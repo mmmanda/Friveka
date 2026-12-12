@@ -74,7 +74,7 @@ TG = [
  ('escuela8', 273, 2485, 'escuela', 'Escuela N8 "La Madrid"', None),
  ('salud1', 348, 2822, 'salud', 'Centro de Salud Sector 1', 'S'),
  ('escuela7', 574, 1692, 'escuela', 'Escuela Nacional N7 "Friveka"', None),
- ('paseo1', 650, 2373, 'paseo', 'Paseo Libertad Sector 1', 'W'),
+ ('paseo1', 650, 2373, 'paseo', 'Paseo Libertad Sector 1', 'S'),
  ('kfc1', 586, 2433, 'kfc', 'KFC Sector 1', 'E'),
  ('mcd1', 584, 2370, 'mcdonalds', "McDonald's Sector 1", 'E'),
  ('starbucks1', 582, 2305, 'starbucks', 'Starbucks Sector 1', 'E'),
@@ -91,6 +91,11 @@ TG = [
 for n, (x, z) in enumerate([(-1416, 2236), (-1140, 2867), (-570, 2325), (-570, 2923), (-1560, 2658), (30, 2779), (366, 2406), (542, 2841), (1000, 2841)]):
     TG.append((f'open25_{n+1}', x, z, 'open25', 'OPEN 25HS!', None))
 IDS = {'mckio1': 'w2182', 'muni1': 'w2188', 'cda1': 'w2185', 'dobles1': 'w2178', 'paseo1': 'w2068', 'tucuman': 'w2012'}
+# locales del Paseo: pegados entre sí y a las paredes; una sola puerta hacia el pasillo central (x 626-692)
+MALLRECT = {'starbucks1': (508.5, 2256.5, 626.0, 2339.0), 'mcd1': (508.5, 2339.0, 626.0, 2403.0), 'kfc1': (508.5, 2403.0, 626.0, 2465.5),
+            'carrefour1': (692.0, 2256.5, 759.0, 2371.6), 'muni1': (692.0, 2371.6, 744.0, 2395.5), 'cda1': (692.0, 2395.5, 744.0, 2419.0),
+            'mckio1': (692.0, 2419.0, 744.0, 2442.5), 'dobles1': (692.0, 2442.5, 744.5, 2466.0)}
+MALLN = {'kfc1': 1, 'dobles1': 2, 'mcd1': 3, 'mckio1': 4, 'starbucks1': 5, 'cda1': 6, 'muni1': 7, 'carrefour1': 8}
 MALL = {'starbucks1', 'mcd1', 'kfc1', 'carrefour1', 'mckio1', 'muni1', 'cda1', 'dobles1'}
 out = []
 for key, x, z, kind, name, pref in TG:
@@ -103,10 +108,12 @@ for key, x, z, kind, name, pref in TG:
     b = bs[0]
     f = b[3]; r = best_rect(f)
     if kind == 'salud': r = (r[0], r[1], r[2], 2822.0 - 0)  # el estacionamiento (calle interior) queda al sur
-    if kind == 'paseo': r = (508.0, 2256.0, 753.0, 2466.0)  # el estacionamiento (calle en anillo) queda afuera
+    if kind == 'paseo': r = (508.0, 2256.0, 759.5, 2466.0)  # el estacionamiento (calle en anillo) queda afuera
+    if key in MALLRECT: r = MALLRECT[key]
     d = door_side(t, r, pref)
     e = {'key': key, 'id': b[0], 'tile': [i, j], 'kind': kind, 'name': name, 'rect': [round(v, 1) for v in r], 'door': d, 'poly': f, 'h0': b[1]}
-    if key in MALL: e['mall'] = True
+    if key in MALL: e['mall'] = True; e['n'] = MALLN[key]
+    if kind == 'paseo': e['cut'] = [744.5, 2372.0]  # al sur de z=2372 la pared este retrocede a x=744.5
     if kind == 'rodriguez': e['doorU'] = round(2753 - r[1], 1)
     if kind in ('salud', 'almacen', 'rodriguez'): e['roads'] = inner_roads(t, r)
     out.append(e)

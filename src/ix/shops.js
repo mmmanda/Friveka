@@ -59,9 +59,9 @@ export function almacen(b, name, inner) {
 }
 
 // ---------- McKio ----------
-export function mckio(b) {
-  const W = b.W, D = b.D; const S = shell(b, { H: 3.8, wall: 0xdedad2, trim: 0x2b2d31, fascia: { h: 1.9, col: 0xe8402a }, floor: 'checkR', fpitch: 3.2, fwid: 2.6, doorW: 2.0, doorU: W * 0.62, sideWin: false });
-  const sw = Math.min(W - 0.6, 4 * 1.7); b.sign('out', -0.15, (W - sw) / 2, (W + sw) / 2, 4.2, 4.2 + sw / 4, 'mckio', SG.mckio());
+export function mckio(b, mall = false) {
+  const W = b.W, D = b.D; const S = shell(b, { H: 3.8, wall: 0xdedad2, trim: 0x2b2d31, fascia: { h: 1.9, col: 0xe8402a }, floor: 'checkR', fpitch: 3.2, fwid: 2.6, doorW: 2.0, doorU: mall ? W / 2 : W * 0.62, sideWin: false });
+  const sw = Math.min(W - 0.6, 4 * 1.7); if (!mall) b.sign('out', -0.15, (W - sw) / 2, (W + sw) / 2, 4.2, 4.2 + sw / 4, 'mckio', SG.mckio());
   b.solid(S.iu0 + 0.2, 2.2, 5.5, 3.0, 0.25, 1.1, 0x38342f); register(b, 3.2, 2.6);
   b.shelfRow(1, W - 1, D - 1, 0.5, 2.1, 0xdad5c8, CANDY);
   for (let r = 0; r < 2; r++) b.shelfRow(2, W - 7, 6 + r * 3.5, 0.5, 1.7, 0xdad5c8, CANDY);
@@ -97,14 +97,14 @@ export function laanonima(b) {
   checkouts(b, 2.2, Math.max(2, Math.floor((W - 6) / 4)), 2, W - 2);
   b.lights(S.iu0 + 1.5, S.iv0 + 1.5, S.iu1 - 1.5, S.iv1 - 1.5, S.H, 4, 4);
 }
-export function carrefour(b) {
+export function carrefour(b, mall = false) {
   const W = b.W, D = b.D;
-  const S = shell(b, { H: 7.0, wall: 0xf4f3f0, trim: 0x6a4630, floor: 'tile', fascia: { h: 1.2, col: 0xf4f3f0 }, roof: 0xe6e8ea, doorW: 3.6, doors: [W * 0.3, W * 0.7], fsill: 0.4, fhead: 3.6, fpitch: 5.5, fwid: 4.2, sideWin: false });
+  const S = shell(b, { H: 7.0, wall: 0xf4f3f0, trim: 0x6a4630, floor: 'tile', fascia: { h: 1.2, col: 0xf4f3f0 }, roof: 0xe6e8ea, doorW: 3.6, doors: mall ? [W / 2] : [W * 0.3, W * 0.7], fsill: 0.4, fhead: 3.6, fpitch: 5.5, fwid: 4.2, sideWin: false });
   // franja marrón y blanca (como la referencia) y letras sobre la cubierta
   b.box(-0.06, -0.14, W + 0.06, 0.3, 3.8, 5.6, 0x9a6140); b.box(-0.06, -0.15, W + 0.06, 0.3, 5.6, 7.0, 0xf7f6f4);
-  const sw = Math.min(W - 2, 9); b.sign('out', -0.2, (W - sw) / 2, (W + sw) / 2, 7.9, 7.9 + sw / 5.1, 'carrefour', SG.carrefour());
-  for (let k = 0; k < 4; k++) { b.box(2 + k * ((W - 4) / 3) - 0.1, -0.1, 2 + k * ((W - 4) / 3) + 0.1, 0.1, 7.35, 10.2, 0xd8dade); } // mástiles
-  b.box(1, -2.5, W - 1, 0.3, 6.6, 6.75, 0xe6e8ea); carts(b, 3, -2, 5); // cubierta de acceso
+  const sw = Math.min(W - 2, 9); if (!mall) b.sign('out', -0.2, (W - sw) / 2, (W + sw) / 2, 7.9, 7.9 + sw / 5.1, 'carrefour', SG.carrefour());
+  if (!mall) for (let k = 0; k < 4; k++) { b.box(2 + k * ((W - 4) / 3) - 0.1, -0.1, 2 + k * ((W - 4) / 3) + 0.1, 0.1, 7.35, 10.2, 0xd8dade); } // mástiles
+  if (!mall) { b.box(1, -2.5, W - 1, 0.3, 6.6, 6.75, 0xe6e8ea); carts(b, 3, -2, 5); } // cubierta de acceso
   for (let r = 0; r < Math.floor((D - 18) / 5); r++) b.shelfRow(3, W - 3, 12 + r * 5, 0.9, 2.4, 0xd8dce1, CANDY);
   b.shelfRow(0.8, W - 0.8, D - 1.3, 0.9, 3.0, 0xd8dce1, CANDY);
   checkouts(b, 2.4, Math.max(3, Math.floor((W - 6) / 4)), 3, W - 3);

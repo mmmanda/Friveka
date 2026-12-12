@@ -19,14 +19,15 @@ export function fastfood(b, kind, mall = false) {
     mcdonalds: { H: 5.0, wall: 0x35363a, trim: 0xf2f2f2, floor: 'tile', fascia: { h: 0 }, top: 0xe8dcc8, chair: 0xd4202b, doorW: 3.0 },
     starbucks: { H: 4.2, wall: 0x2d3b34, trim: 0x8a5f3c, floor: 'wood', fascia: { h: 0 }, top: 0x6b4a2f, chair: 0x2d6a4f, doorW: 2.4 },
   }[kind];
-  const S = shell(b, { H: cfg.H, wall: cfg.wall, trim: cfg.trim, floor: cfg.floor, fascia: cfg.fascia.h ? cfg.fascia : undefined, fsill: 0.2, fhead: kind === 'mostaza' ? 4.6 : 3.4, fpitch: 5, fwid: 4.2, sideWin: true, doorW: cfg.doorW, doorU: W * 0.5, roof: 0xcfd2d6, parapet: 0.7 });
-  const cu0 = 2.5, cu1 = W - 2.5, cv = Math.min(D * 0.58, D - 7);
+  const S = shell(b, { H: cfg.H, wall: cfg.wall, trim: cfg.trim, floor: cfg.floor, fascia: cfg.fascia.h ? cfg.fascia : undefined, fsill: 0.2, fhead: kind === 'mostaza' ? 4.6 : 3.4, fpitch: 5, fwid: 4.2, sideWin: !mall, doorW: cfg.doorW, doorU: W * 0.5, roof: 0xcfd2d6, parapet: 0.7 });
+  const cu0 = 2.5, cu1 = W - 2.5, cv = mall ? Math.min(30, D - 7) : Math.min(D * 0.58, D - 7);
   counter(b, cu0, cu1 - 1.5, cv, kind === 'starbucks' ? 0x3a2a1c : 0xbfc3c8); kitchen(b, cu0, cu1, cv + 1, D - 0.3);
   dining(b, 2, 2.2, W - 2, cv - 1.6, cfg.top, cfg.chair, kind === 'starbucks' ? 4.2 : 3.6);
   if (D > 18) wc(b, W - 4.5, D - 5.2, W - 0.3, D - 0.3);
   // luces y cartelería interior
   b.lights(S.iu0 + 1.5, S.iv0 + 1.5, S.iu1 - 1.5, S.iv1 - 1.5, S.H, 3.8, 3.6);
   menu(b, S, cu0 + 1, Math.min(cu1 - 1, cu0 + 8), D - 0.34, 2.4, 3.6, kind === 'kfc' ? '#d3202b' : kind === 'starbucks' ? '#00704a' : kind === 'mcdonalds' ? '#2b2b2e' : '#cd2a30');
+  if (mall) return S; // dentro del Paseo: sin torres ni carteles gigantes (solo la placa de entrada)
   // ---- fachada y exteriores por marca ----
   if (kind === 'mostaza') {
     const sw = Math.min(W - 3, 11); b.sign('out', -0.22, (W - sw) / 2, (W + sw) / 2, 4.8, 4.8 + sw / 4.65, 'mostaza', SG.mostaza());

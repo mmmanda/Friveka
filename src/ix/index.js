@@ -5,6 +5,7 @@ import * as SH from './shops.js';
 import * as FD from './food.js';
 import * as SC from './school.js';
 import * as CV from './civic.js';
+import * as ML from './mall.js';
 
 const BY_ID = new Map(), BY_TILE = new Map(); let LOADED = false;
 export async function loadInteriors(url = './data/interiors.json') {
@@ -12,11 +13,12 @@ export async function loadInteriors(url = './data/interiors.json') {
 }
 export const isCustom = (id) => BY_ID.has(id);
 const KINDS = {
-  open25: (b) => SH.open25(b), almacen: (b, s) => SH.almacen(b, s.name, s.roads), mckio: (b) => SH.mckio(b), tucuman: (b) => SH.tucuman(b),
-  laanonima: (b) => SH.laanonima(b), carrefour: (b) => SH.carrefour(b),
-  mostaza: (b) => FD.fastfood(b, 'mostaza'), kfc: (b) => FD.fastfood(b, 'kfc'), mcdonalds: (b) => FD.fastfood(b, 'mcdonalds'), starbucks: (b) => FD.fastfood(b, 'starbucks'),
+  open25: (b) => SH.open25(b), almacen: (b, s) => SH.almacen(b, s.name, s.roads), mckio: (b, s) => s.mall ? ML.local(b, s) : SH.mckio(b), tucuman: (b) => SH.tucuman(b),
+  laanonima: (b) => SH.laanonima(b), carrefour: (b, s) => s.mall ? ML.local(b, s) : SH.carrefour(b),
+  mostaza: (b) => FD.fastfood(b, 'mostaza'), kfc: (b, s) => s.mall ? ML.local(b, s) : FD.fastfood(b, 'kfc'), mcdonalds: (b, s) => s.mall ? ML.local(b, s) : FD.fastfood(b, 'mcdonalds'), starbucks: (b, s) => s.mall ? ML.local(b, s) : FD.fastfood(b, 'starbucks'),
+  municipalidad: (b, s) => ML.local(b, s), centro_atencion: (b, s) => ML.local(b, s), zapatillas: (b, s) => ML.local(b, s),
   escuela: (b, s) => SC.escuela(b, s), kinder: (b, s) => SC.kinder(b, s), comunitario: (b, s) => CV.comunitario(b, s), biblioteca: (b, s) => CV.biblioteca(b, s), salud: (b, s) => CV.salud(b, s),
-  comisaria: (b, s) => CV.comisaria(b, s), kiosco_mun: (b, s) => CV.kioscoMun(b, s), cef: (b, s) => CV.cef(b, s), paseo: (b, s) => CV.paseo(b, s), rodriguez: (b, s) => CV.rodriguez(b, s),
+  comisaria: (b, s) => CV.comisaria(b, s), kiosco_mun: (b, s) => CV.kioscoMun(b, s), cef: (b, s) => CV.cef(b, s), paseo: (b, s) => ML.paseo(b, s), rodriguez: (b, s) => CV.rodriguez(b, s),
 };
 const EXT = {}; export function register(kind, fn) { KINDS[kind] = fn; }
 function generic(b) { b.solid(0, 0, b.W, b.D, 0, 6, 0xcccccc); }

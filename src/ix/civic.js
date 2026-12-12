@@ -107,35 +107,6 @@ export function cef(b, s) {
   b.lights(S.iu0 + 4, lv + 2, S.iu1 - 4, S.iv1 - 2, H, 12, 10, 2);
 }
 
-// ---------- Paseo Libertad: atrio techado entre los locales ----------
-export function paseo(b, s) {
-  const x0 = b.x0, z0 = b.z0; const U = (z) => z - z0, V = (x) => x - x0; // puerta 'W': z=z0+u, x=x0+v
-  const ax0 = 626, ax1 = 693, az0 = 2262, az1 = 2470, H = 9.5;
-  const u0 = U(az0), u1 = U(az1), v0 = V(ax0), v1 = V(ax1);
-  b.flat(u0, v0, u1, v1, 0.25, 'tile', [1.02, 1, 0.96]); b.flat(u0, v0, u1, v1, H, 'ceil', [1, 1, 1], { down: true });
-  b.box(u0, v0, u1, v1, H, H + 0.4, 0xc8cbd0);
-  // claraboyas alargadas
-  for (let u = u0 + 8; u < u1 - 10; u += 16) b.box(u, v0 + 14, u + 8, v1 - 14, H - 0.04, H, 0xcfeaff);
-  // extremos: muros de vidrio con puerta (acceso norte y entrada principal sur)
-  for (const [uu, big] of [[u0, false], [u1, true]]) { b.wall('v', uu, v0, v1, H, 0.3, 0xdadde2, [[(v0 + v1) / 2 - 4, (v0 + v1) / 2 + 4, 0, 4, 'door'], [v0 + 4, (v0 + v1) / 2 - 7, 0.4, 5.5, 'glass'], [(v0 + v1) / 2 + 7, v1 - 4, 0.4, 5.5, 'glass']]); }
-  // marquesina roja con el cartel grande (ref.) sobre la entrada sur, mirando al sur
-  const eU = U(2470); b.box(eU - 0.3, V(634), eU + 7.2, V(686), 4.4, 5.6, 0x8c1a1f); b.box(eU + 6.6, V(634), eU + 7.2, V(686), 5.6, 10.0, 0x8c1a1f);
-  b.sign('sideR', eU + 7.22, V(636), V(684), 5.7, 9.9, 'paseoSign', SG.paseo()); b.solid(eU + 6.6, V(634), eU + 7.2, V(635), 0.25, 4.4, 0xd8d2c4); b.solid(eU + 6.6, V(685), eU + 7.2, V(686), 0.25, 4.4, 0xd8d2c4);
-  // mobiliario: fuente central, bancos, canteros, mesas de patio de comidas
-  const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2; b.solid(cu - 4, cv - 4, cu + 4, cv + 4, 0.25, 0.9, 0xc9c3b6); b.flat(cu - 3.4, cv - 3.4, cu + 3.4, cv + 3.4, 0.95, 'tile', [0.4, 0.7, 1.1]); b.solid(cu - 0.4, cv - 0.4, cu + 0.4, cv + 0.4, 0.95, 3.2, 0xd8d2c4);
-  for (let u = u0 + 12; u < u1 - 8; u += 18) { b.solid(u, v1 - 3.4, u + 3, v1 - 0.4, 0.25, 0.7, 0x6a4a2c); b.box(u + 0.2, v1 - 3.2, u + 2.8, v1 - 0.6, 0.7, 2.4, 0x3f8a52); b.box(u, v1 - 3.4 - 1.0, u + 2.2, v1 - 3.4 - 0.5, 0.45, 0.5, 0x9a6a3a); }
-  for (let u = u0 + 10; u < u1 - 10; u += 7.2) for (let v = v0 + 3; v < v0 + 12; v += 3.6) { b.table(u, v, 1.0, 0.9, 0.75, 0xe9e5dc, 0x303236, 4, 0xd3202b); }
-  b.lights(u0 + 4, v0 + 3, u1 - 4, v1 - 3, H, 8, 6, 1.8);
-  // Centro de atención (lado este, entre Carrefour y McKio)
-  const eu0 = U(2372), eu1 = U(2434), ev0 = V(693), ev1 = V(762);
-  b.flat(eu0, ev0, eu1, ev1, 0.25, 'tile', [1, 1, 1]); b.flat(eu0, ev0, eu1, ev1, 4.2, 'ceil', [1, 1, 1], { down: true }); b.box(eu0, ev0, eu1, ev1, 4.2, 4.6, 0xb8bbbe);
-  b.wall('u', eu0 + 0.15, ev0, ev1, 4.2, 0.3, 0xe6e2da); b.wall('u', eu1 - 0.15, ev0, ev1, 4.2, 0.3, 0xe6e2da); b.wall('v', ev1 - 0.15, eu0, eu1, 4.2, 0.3, 0xe6e2da);
-  b.wall('v', ev0 + 0.15, eu0, eu1, 4.2, 0.3, 0xe6e2da, [[(eu0 + eu1) / 2 - 1.6, (eu0 + eu1) / 2 + 1.6, 0, 2.7, 'door'], [eu0 + 2, (eu0 + eu1) / 2 - 3, 0.8, 3.0, 'glass'], [(eu0 + eu1) / 2 + 3, eu1 - 2, 0.8, 3.0, 'glass']]);
-  b.sign('sideL', ev0 - 0.1, (eu0 + eu1) / 2 - 5, (eu0 + eu1) / 2 + 5, 4.6, 5.8, 'catn', SG.textSign('CENTRO DE ATENCIÓN · PASEO LIBERTAD', '#8c1a1f', '#fff', { w: 1024, h: 120 }));
-  b.solid(eu0 + 4, ev0 + 6, eu1 - 4, ev0 + 7.2, 0.25, 1.1, 0x6a4a2c); for (let k = 0; k < 4; k++) b.chair((eu0 + eu1) / 2 - 3 + k * 2, ev0 + 3.5, 0x4a6fa5);
-  b.lights(eu0 + 2, ev0 + 2, eu1 - 2, ev1 - 2, 4.2, 4, 3.5);
-}
-
 // ---------- Almacén y Paseo Rodríguez (galería con locales) ----------
 export function rodriguez(b, s) {
   const W = b.W, D = b.D, H = 4.6; const du = s.doorU ?? W / 2;
