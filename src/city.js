@@ -88,6 +88,13 @@ function onRoadRG(rg, x, z) {
   for (const s of list) { const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u = L ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L)) : 0; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw - 0.3) return true; }
   return false;
 }
+function onOtherRoad(rg, x, z, nx, nz) { // el punto cae sobre la calzada de una calle que NO pasa por el cruce (p. ej. la otra calzada de una avenida de doble carril)
+  const list = rg.grid.get(Math.floor(x / rg.G) + ',' + Math.floor(z / rg.G)); if (!list) return false;
+  const cl = (u) => Math.max(0, Math.min(1, u));
+  for (const s of list) { const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u = L ? cl(((x - s.ax) * dx + (z - s.az) * dz) / L) : 0; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) >= s.hw - 0.5) continue;
+    const u1 = L ? cl(((nx - s.ax) * dx + (nz - s.az) * dz) / L) : 0; if (Math.hypot(nx - s.ax - u1 * dx, nz - s.az - u1 * dz) < 1.5) continue; return true; }
+  return false;
+}
 function cutPieces(flat, w, rg, id, off, par = false) { // trozos de vereda (a distancia off del eje) que no pisan otras calzadas
   const out = []; let cur = []; const step = par ? 2 : 1.2;
   const push = (x, z, tx, tz) => { if (blockedAt(rg, x - tz * off, z + tx * off, tx, tz, id, par)) { if (cur.length >= 4) out.push(cur); cur = []; } else cur.push(x, z); };
@@ -156,6 +163,7 @@ export function buildTile(data) {
       if (!onRoadRG(rg, x + a * d1[0] * (u0 + Lu * 0.6), z + a * d1[1] * (u0 + Lu * 0.6)) || !onRoadRG(rg, x + b * d2[0] * (v0 + Lv * 0.6), z + b * d2[1] * (v0 + Lv * 0.6))) continue;
       const pt = (u, v) => [x + a * d1[0] * u + b * d2[0] * v, z + a * d1[1] * u + b * d2[1] * v];
       const p0 = pt(u0, v0), p1 = pt(u0 + Lu, v0), p2 = pt(u0 + Lu, v0 + Lv), p3 = pt(u0, v0 + Lv);
+      { const cx = (p0[0] + p2[0]) / 2, cz = (p0[1] + p2[1]) / 2; if ([p0, p1, p2, p3, [cx, cz]].some(q => onOtherRoad(rg, q[0], q[1], x, z))) continue; }
       walks.push({ pos: [p0[0], 0.2, p0[1], p1[0], 0.2, p1[1], p2[0], 0.2, p2[1], p3[0], 0.2, p3[1]], idx: [0, 1, 2, 0, 2, 3], uv: [p0[0] / 4.8, p0[1] / 4.8, p1[0] / 4.8, p1[1] / 4.8, p2[0] / 4.8, p2[1] / 4.8, p3[0] / 4.8, p3[1] / 4.8] });
       curbs.push(wall([p0[0], p0[1], p1[0], p1[1]], 0, 0.08, 0.2), wall([p0[0], p0[1], p3[0], p3[1]], 0, 0.08, 0.2));
     }
