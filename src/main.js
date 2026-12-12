@@ -84,6 +84,7 @@ function toggleCar() { if (!started || intro) return; if (drive) exitCar(); else
 function carHit(c, x, z) { const fx = Math.cos(c.h), fz = -Math.sin(c.h), sx = Math.sin(c.h), sz = Math.cos(c.h), L = c.len * 0.95;
   for (const [a, b] of [[0, 0], [L, 0], [-L, 0], [L, 0.85], [L, -0.85], [-L, 0.85], [-L, -0.85]]) { const px = x + fx * a + sx * b, pz = z + fz * a + sz * b; if (blocked(px, pz, 0)) return true; if (waterAt(px, pz)) { hitObj = null; return true; } }
   return false; }
+let turnAcc = 0, turnT = 0; const blinkRecent = { '-1': 0, '1': 0 };
 let blink = 0, blinkH = 0, blinkT = 0, blinkOn = false, shakeT = 0, shakeA = 0, lawMsgT = 0, crashCd = 0;
 function blinkLights(car, on) { const b = car.mesh.userData.blk; if (!b) return; for (const m of b.L) m.visible = on && blink === -1; for (const m of b.R) m.visible = on && blink === 1; }
 function setSignal(on) { $('sigL').classList.toggle('on', !!on && blink === -1); $('sigR').classList.toggle('on', !!on && blink === 1); }
@@ -104,7 +105,13 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   if (c.cond === undefined) c.cond = 100; const wearK = (Math.max(...CAR_LEN) / c.len) ** 2; if (!c.broken) { c.cond = Math.max(0, c.cond - Math.abs(c.v) * dt / 1000 * 1.2 * wearK); if (c.cond <= 0) { c.broken = true; toast('🔧 El auto se rompió por el desgaste. Bajá y buscá otro.'); } }
   let vmax = 34 * boost * (c.broken ? 0 : 0.55 + 0.45 * c.cond / 100); if (auto && q0 && q0.e < 0.6) vmax = Math.min(vmax, speedLimit(q0.cls) / 3.6);
   if (v > vmax) v = Math.max(vmax, Math.min(v, c.v) - 14 * dt); v = Math.max(-9, v);
-  c.h -= st * Math.sign(v) * Math.min(1, Math.abs(v) / 3) * 1.6 / (1 + Math.abs(v) / 16) * dt;
+  const h0 = c.h; c.h -= st * Math.sign(v) * Math.min(1, Math.abs(v) / 3) * 1.6 / (1 + Math.abs(v) / 16) * dt;
+  { // ley: avisar los giros con el guiño
+    blinkRecent['-1'] = Math.max(0, blinkRecent['-1'] - dt); blinkRecent['1'] = Math.max(0, blinkRecent['1'] - dt); if (blink) blinkRecent[blink] = 3;
+    if (v > 3) { turnAcc += c.h - h0; turnT += dt; const side = turnAcc > 0 ? -1 : 1;
+      if (auto && Math.abs(turnAcc) > 0.12 && blink !== side) { blink = side; blinkH = h0 - turnAcc; blinkT = 0; blinkOn = false; blinkRecent[side] = 3; }
+      if (Math.abs(turnAcc) > 0.55) { if (!(blinkRecent[side] > 0)) law.infraction('Girar sin usar el guiño'); turnAcc = 0; turnT = 0; } }
+    if (turnT > 2.5 || v <= 3) { turnAcc = 0; turnT = 0; } }
   const fx = Math.cos(c.h), fz = -Math.sin(c.h), nx = c.x + fx * v * dt, nz = c.z + fz * v * dt;
   const lawOk = (x, z) => { // modo automático: la calzada, el sentido y el carril se respetan
     if (!auto) return true; const q = roadQuery(tiles, T, x, z); if (!q) return !!(q0 === null) ? true : (autoDeny('Solo se puede circular por la calle'), false);
@@ -292,7 +299,7 @@ function buildSet() {
   <p id="sLd"></p>
   <h4>SONIDO</h4><label>Música <input type="range" id="sMu" min="0" max="1" step="0.05" value="${S.music}"></label><label>Efectos <input type="range" id="sFx" min="0" max="1" step="0.05" value="${S.fx}"></label>
   <h4>CONTROLES</h4><div class="opts"><button id="sTouch">${touchMode ? 'Táctiles (joystick)' : 'Teclado y mouse'} · cambiar</button><button id="sUI">Personalizar interfaz</button></div>`;
-  const d = () => $('sLd').textContent = S.law === 'auto' ? 'El juego cumple las leyes por vos: la velocidad se limita al máximo de la calle y no podés subir a la vereda, ir a contramano ni invadir el carril contrario. No hay policía.' : 'Conducís libre, pero rige la ley: si superás la velocidad, vas a contramano, rebasás o invadís el carril contrario, o subís a la vereda, te persigue la policía desde la comisaría más cercana (25 % más rápida que cualquier auto). Si te atrapan, no podés usar autos por un tiempo.';
+  const d = () => $('sLd').textContent = S.law === 'auto' ? 'El juego cumple las leyes por vos: pone el guiño en cada giro, la velocidad se limita al máximo de la calle y no podés subir a la vereda, ir a contramano ni invadir el carril contrario. No hay policía.' : 'Conducís libre, pero rige la ley: si superás la velocidad, vas a contramano, rebasás invadís el carril contrario, subís a la vereda o girás sin guiño, te persigue la policía desde la comisaría más cercana (25 % más rápida que cualquier auto). Si te atrapan, no podés usar autos por un tiempo.';
   d();
   $('sQ').onclick = e => { const b = e.target.closest('button'); if (b && +b.dataset.q !== QI) setQuality(+b.dataset.q); };
   $('sL').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.law = b.dataset.l; save(); if (S.law === 'auto' && law.wanted) law.clear('Modo automático: la persecución terminó'); for (const x of $('sL').children) x.classList.toggle('on', x === b); d(); };
