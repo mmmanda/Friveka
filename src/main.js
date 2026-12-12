@@ -109,8 +109,8 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   { // ley: avisar los giros con el guiño
     blinkRecent['-1'] = Math.max(0, blinkRecent['-1'] - dt); blinkRecent['1'] = Math.max(0, blinkRecent['1'] - dt); if (blink) blinkRecent[blink] = 3;
     if (v > 3) { turnAcc += c.h - h0; turnT += dt; const side = turnAcc > 0 ? -1 : 1;
-      if (auto && Math.abs(turnAcc) > 0.12 && blink !== side) { blink = side; blinkH = h0 - turnAcc; blinkT = 0; blinkOn = false; blinkRecent[side] = 3; }
-      if (Math.abs(turnAcc) > 0.55) { if (!(blinkRecent[side] > 0)) law.infraction('Girar sin usar el guiño'); turnAcc = 0; turnT = 0; } }
+      if (auto && Math.abs(turnAcc) > 0.45 && blink !== side) { blink = side; blinkH = h0 - turnAcc; blinkT = 0; blinkOn = false; blinkRecent[side] = 3; }
+      if (Math.abs(turnAcc) > 0.6) { if (!(blinkRecent[side] > 0)) law.infraction('Girar sin usar el guiño'); turnAcc = 0; turnT = 0; } }
     if (turnT > 2.5 || v <= 3) { turnAcc = 0; turnT = 0; } }
   const fx = Math.cos(c.h), fz = -Math.sin(c.h), nx = c.x + fx * v * dt, nz = c.z + fz * v * dt;
   const viol = (q, x, z) => { // infracción en un punto (null = ninguna)
