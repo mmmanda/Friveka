@@ -190,10 +190,17 @@ function waterBed(x, z) {
 const FOG0 = scene.fog.density, FOGC = scene.fog.color.clone(); let uwNow = false;
 const joy = { x: 0, y: 0, id: null }; let look = { id: null, x: 0, y: 0 }; let runBtn = false, upBtn = false, downBtn = false, accBtn = false, brkBtn = false;
 const joyEl = $('joy'), knob = $('knob');
-function setJoy(e) { const r = joyEl.getBoundingClientRect(); let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } joy.x = dx; joy.y = -dy; knob.style.transform = `translate(${dx * 40}px,${dy * 40}px)`; }
-joyEl.addEventListener('pointerdown', e => { joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (_) {} setJoy(e); e.preventDefault(); });
-joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) setJoy(e); });
-const endJoy = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; } };
+// volante real: se agarra y se gira (como uno de verdad); al soltarlo vuelve solo al centro
+const wheel = { a: 0, last: 0 }, wheelEl = $('wheel'), LOCK = Math.PI * 2 * 1.5, FULL = LOCK; // tope a 1,5 vueltas por lado (3 de tope a tope, como un auto real)
+const wAng = e => { const r = joyEl.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
+function setWheel(a) { wheel.a = Math.max(-LOCK, Math.min(LOCK, a)); joy.x = Math.max(-1, Math.min(1, wheel.a / FULL)); joy.y = 0; if (wheelEl) wheelEl.style.transform = `rotate(${wheel.a}rad)`; }
+function setJoy(e, start) {
+  if (drive) { const a = wAng(e); if (start) wheel.last = a; let d = a - wheel.last; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); wheel.last = a; setWheel(wheel.a + d); return; }
+  const r = joyEl.getBoundingClientRect(); let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } joy.x = dx; joy.y = -dy; knob.style.transform = `translate(${dx * 40}px,${dy * 40}px)`; }
+joyEl.addEventListener('pointerdown', e => { joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (_) {} setJoy(e, true); e.preventDefault(); });
+joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) setJoy(e, false); });
+const endJoy = e => { if (e.pointerId === joy.id) { joy.id = null; if (!drive) { joy.x = joy.y = 0; knob.style.transform = ''; } } };
+function wheelStep(dt) { if (drive) { if (joy.id === null && wheel.a) { setWheel(Math.abs(wheel.a) < 0.02 ? 0 : wheel.a * Math.exp(-dt * 3.5)); } } else if (wheel.a) { wheel.a = 0; if (wheelEl) wheelEl.style.transform = ''; if (joy.id === null) joy.x = 0; } }
 joyEl.addEventListener('pointerup', endJoy); joyEl.addEventListener('pointercancel', endJoy);
 canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || !started || intro) return; look = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
 canvas.addEventListener('pointermove', e => { if (e.pointerId !== look.id) return; player.yaw -= (e.clientX - look.x) * 0.0055; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - (e.clientY - look.y) * 0.0055)); look.x = e.clientX; look.y = e.clientY; });
@@ -280,14 +287,21 @@ const CATS = [['Todos', null], ['Ciudades', ['city', 'village', 'county']], ['Co
 const TYPE_ES = { city: 'Ciudad', village: 'Pueblo', county: 'Departamento', police: 'Comisaría', clinic: 'Clínica', hospital: 'Hospital', pharmacy: 'Farmacia', optician: 'Óptica', school: 'Escuela', kindergarten: 'Jardín', university: 'Universidad', library: 'Biblioteca', convenience: 'Kiosco', supermarket: 'Supermercado', mall: 'Shopping', department_store: 'Tienda', shoes: 'Zapatería', electronics: 'Electrónica', sports: 'Deportes', bakery: 'Panadería', books: 'Librería', clothes: 'Ropa', hardware: 'Ferretería', garden_centre: 'Vivero', fast_food: 'Comida rápida', ice_cream: 'Heladería', cafe: 'Café', food_court: 'Patio de comidas', bank: 'Banco', atm: 'Cajero', townhall: 'Municipalidad', fire_station: 'Bomberos', fuel: 'Estación de servicio', bus_station: 'Terminal', courthouse: 'Tribunales', community_centre: 'Centro comunitario', place_of_worship: 'Templo', recycling: 'Reciclaje', cinema: 'Cine', theatre: 'Teatro', arts_centre: 'Centro cultural', lugar: 'Lugar' };
 let DEST = null, destLoad = null, phCat = 0, phSel = null, trip = null, beacon = null;
 const norm = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-// áreas con límites reales (barrios, sectores, departamentos): el viaje termina al ENTRAR en ellas
+// áreas con límites reales (cualquier área: barrios, sectores, municipios, parques, lagos, fincas, predios…): el viaje termina al ENTRAR en ellas
 const pipF = (x, z, f) => { let c = false; const n = f.length / 2; for (let a = 0, b = n - 1; a < n; b = a++) { const x1 = f[2 * a], z1 = f[2 * a + 1], x2 = f[2 * b], z2 = f[2 * b + 1]; if ((z1 > z) !== (z2 > z) && x < (x2 - x1) * (z - z1) / (z2 - z1) + x1) c = !c; } return c; };
-function nearEdge(x, z, f) { let best = null, bd = 1e30; const n = f.length / 2; for (let a = 0; a < n; a++) { const b = (a + 1) % n, ax = f[2 * a], az = f[2 * a + 1], dx = f[2 * b] - ax, dz = f[2 * b + 1] - az, L = dx * dx + dz * dz, u = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0, px = ax + dx * u, pz = az + dz * u, d = (px - x) ** 2 + (pz - z) ** 2; if (d < bd) { bd = d; best = [px, pz]; } } return best; }
+const pipA = (x, z, polys) => { for (const f of polys) if (pipF(x, z, f)) return true; return false; };
+function nearEdge(x, z, polys) { let best = null, bd = 1e30; for (const f of polys) { const n = f.length / 2; for (let a = 0; a < n; a++) { const b = (a + 1) % n, ax = f[2 * a], az = f[2 * a + 1], dx = f[2 * b] - ax, dz = f[2 * b + 1] - az, L = dx * dx + dz * dz, u = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0, px = ax + dx * u, pz = az + dz * u, d = (px - x) ** 2 + (pz - z) ** 2; if (d < bd) { bd = d; best = [px, pz]; } } } return best; }
 const cen = f => { let x = 0, z = 0; for (let i = 0; i < f.length; i += 2) { x += f[i]; z += f[i + 1]; } return [x / (f.length / 2), z / (f.length / 2)]; };
-function polyFor(name, x, z, areas) { const c = areas.get(name); if (!c) return null; let best = null, bd = 1e30; for (const f of c) { if (pipF(x, z, f)) return f; const m = cen(f), d = (m[0] - x) ** 2 + (m[1] - z) ** 2; if (d < bd) { bd = d; best = f; } } return best; }
-function loadDest() { if (destLoad) return destLoad; destLoad = Promise.all([fetch('./data/world/places.json').then(r => r.json()), fetch('./data/world/pois.json').then(r => r.json()), fetch('./data/world/areas.json').then(r => r.json()).catch(() => [])]).then(([pl, po, ar]) => { DEST = []; const areas = new Map(); for (const [n, f] of ar) (areas.get(n) || areas.set(n, []).get(n)).push(f);
-    for (const p of pl) DEST.push({ n: p[4], t: p[3], x: p[1], z: p[2], q: norm(p[4]), poly: p[3] === 'county' ? polyFor('Departamento ' + p[4], p[1], p[2], areas) : null });
-    for (const p of po) DEST.push({ n: p[0], t: p[1], x: p[2], z: p[3], q: norm(p[0]), poly: p[1] === 'lugar' && /^(Barrio|Sector) /.test(p[0]) ? polyFor(p[0], p[2], p[3], areas) : null }); }).catch(() => { DEST = []; }); return destLoad; }
+function polyFor(name, x, z, areas) { const c = areas.get(name); if (!c) return null; let best = null, bd = 1e30; for (const f of c) { if (pipF(x, z, f)) return [f]; const m = cen(f), d = (m[0] - x) ** 2 + (m[1] - z) ** 2; if (d < bd) { bd = d; best = f; } } return best ? [best] : null; }
+const A_ES = { barrio: 'Barrio', sector: 'Sector', dpto: 'Departamento', muni: 'Municipio', park: 'Parque / plaza', pitch: 'Cancha', cem: 'Cementerio', farm: 'Finca', predio: 'Predio', ind: 'Zona industrial', water: 'Laguna / lago', wood: 'Bosque', parking: 'Estacionamiento', natural: 'Zona natural', otros: 'Área' };
+for (const k in A_ES) TYPE_ES['a_' + k] = A_ES[k];
+CATS[1][1].push('a_barrio', 'a_sector', 'a_muni', 'a_dpto'); CATS.splice(CATS.length - 1, 0, ['Áreas', Object.keys(A_ES).map(k => 'a_' + k)]);
+function loadDest() { if (destLoad) return destLoad; destLoad = Promise.all([fetch('./data/world/places.json').then(r => r.json()), fetch('./data/world/pois.json').then(r => r.json()), fetch('./data/world/areas.json').then(r => r.json()).catch(() => [])]).then(([pl, po, ar]) => { DEST = []; const areas = new Map(); for (const [n, , f] of ar) (areas.get(n) || areas.set(n, []).get(n)).push(f);
+    const sectors = []; for (let i = 1; i <= 8; i++) for (const f of areas.get('Sector ' + i) || []) sectors.push(f); const cnames = new Set();
+    for (const p of pl) { let polys = null; if (p[3] === 'county') { polys = polyFor('Departamento ' + p[4], p[1], p[2], areas); cnames.add('Departamento ' + p[4]); } else if (p[3] === 'village') polys = polyFor('Municipio de ' + p[4], p[1], p[2], areas); else if (p[3] === 'city' && sectors.length) polys = sectors; DEST.push({ n: p[4], t: p[3], x: p[1], z: p[2], q: norm(p[4]), polys }); }
+    for (const p of po) { if (p[1] === 'lugar' && areas.has(p[0])) continue; DEST.push({ n: p[0], t: p[1], x: p[2], z: p[3], q: norm(p[0]), polys: null }); }
+    for (const [n, k, f] of ar) { if (cnames.has(n)) continue; const c = cen(f); DEST.push({ n, t: 'a_' + k, x: c[0], z: c[1], q: norm(n), polys: [f] }); }
+  }).catch(() => { DEST = []; }); return destLoad; }
 const fmtD = d => d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km';
 function phRender() {
   if (!DEST) return; const q = norm($('phQ').value.trim()), cats = CATS[phCat][1];
@@ -305,10 +319,10 @@ $('phChips').addEventListener('click', e => { const b = e.target.closest('button
 $('phList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) phSelect($('phList')._l[+b.dataset.i]); });
 const AREA_R = { city: 1800, village: 600 }; // áreas: el viaje termina al entrar (sin polígonos en los datos, se usa un radio)
 function inArea(tp) { if (tp.t === 'county') { let b = null, bd = 1e18; for (const p of PLACES2) if (p[3] === 'county') { const d = (p[1] - player.x) ** 2 + (p[2] - player.z) ** 2; if (d < bd) { bd = d; b = p; } } return !!b && b[4] === tp.n; } return Math.hypot(tp.x - player.x, tp.z - player.z) < tp.r; }
-function startTrip(d) { if (d.poly && pipF(player.x, player.z, d.poly)) { toast('📍 Ya estás en ' + d.n); return; } const ne = d.poly ? nearEdge(player.x, player.z, d.poly) : null; trip = { n: d.n, x: ne ? ne[0] : d.x, z: ne ? ne[1] : d.z, r: d.poly ? 0 : AREA_R[d.t] || 0, t: d.t, poly: d.poly }; d = { ...d, x: trip.x, z: trip.z }; $('gName').textContent = d.n; $('gps').classList.remove('hidden'); if (!beacon) { beacon = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 500, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.4, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); beacon.renderOrder = 50; scene.add(beacon); } beacon.position.set(d.x, 250, d.z); beacon.visible = true; lastMini = [1e9, 1e9, 0]; }
+function startTrip(d) { if (d.polys && pipA(player.x, player.z, d.polys)) { toast('📍 Ya estás en ' + d.n); return false; } const ne = d.polys ? nearEdge(player.x, player.z, d.polys) : null; trip = { n: d.n, x: ne ? ne[0] : d.x, z: ne ? ne[1] : d.z, r: d.polys ? 0 : AREA_R[d.t] || 0, t: d.t, polys: d.polys };  d = { ...d, x: trip.x, z: trip.z }; $('gName').textContent = d.n; $('gps').classList.remove('hidden'); if (!beacon) { beacon = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 500, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.4, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); beacon.renderOrder = 50; scene.add(beacon); } beacon.position.set(d.x, 250, d.z); beacon.visible = true; lastMini = [1e9, 1e9, 0];  return true; }
 function endTrip(msg) { trip = null; $('gps').classList.add('hidden'); if (beacon) beacon.visible = false; if (msg) { toast(msg); AU.sfx.arrive(); } lastMini = [1e9, 1e9, 0]; }
 $('gStop').onclick = () => endTrip();
-$('phGo').onclick = () => { if (!phSel) return; startTrip(phSel); togglePhone(false); toast('🧭 Viaje iniciado hacia ' + phSel.n + '. Seguí la flecha.'); };
+$('phGo').onclick = () => { if (!phSel) return; const ok = startTrip(phSel); togglePhone(false); if (ok) toast('🧭 Viaje iniciado hacia ' + phSel.n + '. Seguí la flecha.'); };
 // ---- configuración ----
 function buildSet() {
   const calidad = LEVELS.map((l, i) => `<button data-q="${i}" class="${i === QI ? 'on' : ''}">${l.name}</button>`).join('');
@@ -358,9 +372,10 @@ function loop() {
   }
   if (!drive) AU.engine(false);
   law.update(dt, player.x, player.z, drive ? drive.car.v : 0, !!drive); if (S.law === 'auto' && law.wanted) law.clear();
-  if (trip && trip.poly && frame % 5 === 0) { const ne = nearEdge(player.x, player.z, trip.poly); if (ne) { trip.x = ne[0]; trip.z = ne[1]; if (beacon) beacon.position.set(ne[0], 250, ne[1]); } }
-  if (trip) { const dx = trip.x - player.x, dz = trip.z - player.z, dd = Math.hypot(dx, dz), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(Math.max(0, dd - (trip.r || 0))); if (trip.poly ? pipF(player.x, player.z, trip.poly) : (trip.r || trip.t === 'county') ? inArea(trip) : dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
+  if (trip && trip.polys && frame % 5 === 0) { const ne = nearEdge(player.x, player.z, trip.polys); if (ne) { trip.x = ne[0]; trip.z = ne[1]; if (beacon) beacon.position.set(ne[0], 250, ne[1]); } }
+  if (trip) { const dx = trip.x - player.x, dz = trip.z - player.z, dd = Math.hypot(dx, dz), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(Math.max(0, dd - (trip.r || 0))); if (trip.polys ? pipA(player.x, player.z, trip.polys) : (trip.r || trip.t === 'county') ? inArea(trip) : dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
   FIGHT.update(dt, t0, player);
+  wheelStep(dt);
   applyCam(dt); if (vr) vr.update(dt, t0);
   { const uw = !player.fly && player.swim && player.y < 0.05; if (uw !== uwNow) { uwNow = uw; $('uw').classList.toggle('hidden', !uw); scene.fog.density = uw ? 0.03 : FOG0; scene.fog.color.set(uw ? 0x1f6f9a : FOGC); if (!uw) scene.fog.color.copy(FOGC); AU.muffle(uw); } }
   updateFish(dt); if (frame % 2 === 0 && (player.x - 951) ** 2 + (player.z - 558) ** 2 < 2500 * 2500) flagpole.update(t0);
@@ -384,7 +399,7 @@ $('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); in
 $('modeBtn').onclick = () => setTouchMode(!touchMode);
 setTouchMode(touchMode); initUI();
 $('hud').classList.remove('hidden');
-window.__friveka = { FIGHT, dbgCar: (x, z, h) => { const g = makeCar(0, 0xb02020); scene.add(g); const car = { x, z, h, k: 0, mesh: g, v: 0, len: CAR_LEN[0], cond: 100 }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); enterCar({ mine: true, c: car }); return car; }, player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
+window.__friveka = { FIGHT, wheel, joy, getTrip: () => trip, dbgCar: (x, z, h) => { const g = makeCar(0, 0xb02020); scene.add(g); const car = { x, z, h, k: 0, mesh: g, v: 0, len: CAR_LEN[0], cond: 100 }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); enterCar({ mine: true, c: car }); return car; }, player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
 if (IS_VR) {
   touchMode = true; setTouchMode(true); loadDest();
   vr = initVR({ renderer, scene, camera, player, joy, setBtn: (k, v) => { if (k === 'up') upBtn = v; else if (k === 'down') downBtn = v; else if (k === 'run') runBtn = v; else if (k === 'acc') accBtn = v; else if (k === 'brk') brkBtn = v; },
