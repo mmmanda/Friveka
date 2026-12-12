@@ -17,14 +17,19 @@ const WIDGETS = [
   { id: 'bRun', sel: '#bRun', name: 'Botón Correr', grp: 'Controles táctiles', def: true },
   { id: 'bUp', sel: '#bUp', name: 'Botón Saltar / freno de mano', grp: 'Controles táctiles', def: true },
   { id: 'bDown', sel: '#bDown', name: 'Botón Agacharse', grp: 'Controles táctiles', def: true },
+  { id: 'bBrk', sel: '#bBrk', name: 'Pedal de freno', grp: 'Controles táctiles', def: true },
+  { id: 'bAcc', sel: '#bAcc', name: 'Pedal de acelerador', grp: 'Controles táctiles', def: true },
   { id: 'bBlkL', sel: '#bBlkL', name: 'Botón guiño izquierdo', grp: 'Controles táctiles', def: true },
   { id: 'bHorn', sel: '#bHorn', name: 'Botón bocina', grp: 'Controles táctiles', def: true },
   { id: 'bBlkR', sel: '#bBlkR', name: 'Botón guiño derecho', grp: 'Controles táctiles', def: true },
   { id: 'bCar', sel: '#bCar', name: 'Botón Subir / Bajar del auto', grp: 'Controles táctiles', def: true }
 ];
-const blank = () => ({ on: Object.fromEntries(WIDGETS.map(w => [w.id, w.def])), pos: {}, sc: {}, op: {} });
+// widgets que pueden ser «emergentes»: solo aparecen cuando la situación lo pide
+const CTX = { bCar: s => s.near || s.drive, bBrk: s => s.drive, bAcc: s => s.drive, bBlkL: s => s.drive, bBlkR: s => s.drive, bHorn: s => s.drive, bDown: s => !s.drive, bUp: s => !s.drive, bRun: s => !s.drive, speedo: s => s.drive, signal: s => s.drive, phoneBtn: s => !s.drive };
+const AUTO_DEF = { bCar: true };
+const blank = () => ({ on: Object.fromEntries(WIDGETS.map(w => [w.id, w.def])), pos: {}, sc: {}, op: {}, auto: { ...AUTO_DEF } });
 let cfg = blank();
-try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) cfg = { ...cfg, ...s, on: { ...cfg.on, ...(s.on || {}) } }; } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) cfg = { ...cfg, ...s, on: { ...cfg.on, ...(s.on || {}) }, auto: { ...AUTO_DEF, ...(s.auto || {}) } }; } catch (e) {}
 const $ = id => document.getElementById(id);
 const el = w => document.querySelector(w.sel);
 let editing = false, sel = null;
@@ -35,11 +40,11 @@ function apply() {
 }
 function build() {
   let html = '', grp = '';
-  for (const w of WIDGETS) { if (w.grp !== grp) { grp = w.grp; html += `<h4>${grp}</h4>`; } html += `<label class="sw"><input type="checkbox" data-w="${w.id}" ${cfg.on[w.id] ? 'checked' : ''}><i></i><span>${w.name}</span></label>`; }
+  for (const w of WIDGETS) { if (w.grp !== grp) { grp = w.grp; html += `<h4>${grp}</h4>`; } html += `<label class="sw"><input type="checkbox" data-w="${w.id}" ${cfg.on[w.id] ? 'checked' : ''}><i></i><span>${w.name}</span></label>`; if (CTX[w.id]) html += `<label class="sw sub"><input type="checkbox" data-a="${w.id}" ${cfg.auto[w.id] ? 'checked' : ''}><i></i><span>↳ Emergente (solo aparece cuando hace falta)</span></label>`; }
   $('cfgList').innerHTML = html;
 }
 const SAMPLE = { sFps: '60 FPS', sPos: 'x 0 · z 0 · alt 2 m', sSpd: '0 km/h', sClk: '12:00' };
-function select(w) { sel = w; for (const x of WIDGETS) el(x)?.classList.toggle('sel', x === w); $('edName').textContent = w ? w.name : 'Tocá un elemento para moverlo'; if (w) { $('edSc').value = cfg.sc[w.id] || 1; $('edOp').value = cfg.op[w.id] || 1; } }
+function select(w) { sel = w; for (const x of WIDGETS) el(x)?.classList.toggle('sel', x === w); $('edName').textContent = w ? w.name : 'Tocá un elemento para moverlo'; if (w) { $('edSc').value = cfg.sc[w.id] || 1; $('edOp').value = cfg.op[w.id] || 1; $('edAutoL').style.display = CTX[w.id] ? '' : 'none'; $('edAuto').checked = !!cfg.auto[w.id]; } else $('edAutoL').style.display = 'none'; }
 function setEdit(v) {
   editing = v; document.body.classList.toggle('editing', v); $('editbar').classList.toggle('hidden', !v);
   for (const w of WIDGETS) { const e = el(w); if (!e) continue; e.classList.toggle('edw', v); if (!v) e.classList.remove('sel'); if (v && SAMPLE[e.id] && !e.textContent) e.textContent = SAMPLE[e.id]; }
@@ -52,7 +57,8 @@ export function initUI() {
   $('cfgBtn').addEventListener('click', () => open(true)); $('cfgClose').addEventListener('click', () => open(false));
   $('cfgIntro')?.addEventListener('click', () => open(true));
   $('cfg').addEventListener('pointerdown', e => { if (e.target === $('cfg')) open(false); });
-  $('cfgList').addEventListener('input', e => { const t = e.target; if (t.dataset.w) { cfg.on[t.dataset.w] = t.checked; apply(); } });
+  $('cfgList').addEventListener('input', e => { const t = e.target; if (t.dataset.w) { cfg.on[t.dataset.w] = t.checked; apply(); } if (t.dataset.a) { cfg.auto[t.dataset.a] = t.checked; apply(); } });
+  $('edAuto').addEventListener('change', e => { if (sel) { cfg.auto[sel.id] = e.target.checked; apply(); } });
   $('cfgReset').addEventListener('click', () => { cfg = blank(); build(); apply(); });
   $('cfgEdit').addEventListener('click', () => setEdit(true));
   $('edDone').addEventListener('click', () => setEdit(false));
@@ -77,4 +83,9 @@ export function updateStats(player, frame) {
   if (cfg.on.pos) $('sPos').textContent = `x ${player.x | 0} · z ${player.z | 0} · alt ${player.y.toFixed(0)} m`;
   if (cfg.on.spd) { const d = (now - lt) / 1000; if (d > 0.3) { const v = Math.hypot(player.x - lx, player.z - lz) / d; spd += (Math.min(v, 80) - spd) * 0.5; lx = player.x; lz = player.z; lt = now; } $('sSpd').textContent = (spd * 3.6).toFixed(0) + ' km/h'; }
   if (cfg.on.clk) $('sClk').textContent = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+}
+
+// aparición contextual: state = { near (hay un auto cerca), drive }
+export function updateCtx(state) {
+  for (const w of WIDGETS) { const f = CTX[w.id]; if (!f) continue; const e = el(w); if (!e) continue; e.classList.toggle('ctxhide', !editing && !!cfg.auto[w.id] && !f(state)); }
 }

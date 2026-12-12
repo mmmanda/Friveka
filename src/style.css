@@ -129,3 +129,13 @@ body.driving #btns button{height:54px}body.driving #btns .drv{height:44px!import
 #btns .drv .sym{font-size:18px}#btns .drv span:not(.sym){font-size:10.5px}
 body.driving #bCar{height:46px!important}
 #speedo{white-space:nowrap;width:auto!important;min-width:140px;padding:8px 14px!important;left:50%!important;transform:translateX(-50%);font-size:20px!important}#signal{left:50%!important;transform:translateX(-50%)}
+
+body.driving #bRun,body.driving #bUp,body.driving #bDown{display:none}
+body.driving #btns .ped{height:66px!important;flex-direction:column;gap:2px}body.driving #btns .ped .sym{font-size:24px}
+body.driving #bBrk{order:1;background:linear-gradient(145deg,#ff6b5e,#d52b1e)!important;border-color:#fff4!important}body.driving #bAcc{order:2;background:linear-gradient(145deg,#6be37f,#1f9d46)!important;border-color:#fff4!important}
+body.driving #bBlkL{order:3}body.driving #bBlkR{order:4}body.driving #bHorn{order:5;grid-column:auto}body.driving #bCar{order:6;grid-column:auto;width:78px!important}
+body.driving #btns .ped:active,body.driving #btns .ped.on{filter:brightness(1.25)}
+.ctxhide{display:none!important}
+#edAutoL{display:flex;align-items:center;gap:8px;font-size:12.5px}#edAutoL small{color:var(--muted)}
+.sw.sub{margin-left:22px;opacity:.85;font-size:12.5px}
+#loc .ico{cursor:pointer}#loc .ico:active{transform:scale(.92)}

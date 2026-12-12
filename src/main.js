@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { Q, QI, LEVELS, setQuality } from './quality.js';
-import { initUI, updateStats } from './ui.js';
+import { initUI, updateStats, updateCtx } from './ui.js';
 import { S, save } from './settings.js';
 import * as AU from './audio.js';
+import { buildFlagpole } from './plaza.js';
 import { roadQuery, speedLimit, createLaw } from './law.js';
 
 const $ = id => document.getElementById(id);
@@ -60,6 +61,7 @@ function blocked(x, z, feet, noPol) {
     for (const [x0, x1, z0, z1, f, h] of t.cols) { if (lx < x0 - 0.3 || lx > x1 + 0.3 || lz < z0 - 0.3 || lz > z1 + 0.3 || feet > h - 0.2) continue; if (inPoly(lx, lz, f, 0.45)) { hitObj = null; return true; } }
     if (t.props) for (const c of t.props.userData.cars) { if (c.gone) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) { hitObj = c; return true; } } }
     if (t.props) for (const p of t.props.userData.trees) { const dx = x - p[0], dz = z - p[1]; if (dx * dx + dz * dz < 0.55) { hitObj = null; return true; } }
+    if (t.props) for (const b of t.props.userData.balls) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz < 0.7) { hitObj = null; return true; } }
   }
   for (const c of myCars) { if (drive && c === drive.car) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) { hitObj = c; return true; } } }
   if (!noPol && law) for (const c of law.cars) { if (drive && c.police === 2) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) { hitObj = c; return true; } } }
@@ -84,17 +86,18 @@ function carHit(c, x, z) { const fx = Math.cos(c.h), fz = -Math.sin(c.h), sx = M
   return false; }
 let blink = 0, blinkH = 0, blinkT = 0, blinkOn = false, shakeT = 0, shakeA = 0, lawMsgT = 0, crashCd = 0;
 function blinkLights(car, on) { const b = car.mesh.userData.blk; if (!b) return; for (const m of b.L) m.visible = on && blink === -1; for (const m of b.R) m.visible = on && blink === 1; }
-function setSignal(on) { $('sL').classList.toggle('on', !!on && blink === -1); $('sR').classList.toggle('on', !!on && blink === 1); }
+function setSignal(on) { $('sigL').classList.toggle('on', !!on && blink === -1); $('sigR').classList.toggle('on', !!on && blink === 1); }
 function toggleBlink(d) { if (!drive) return; blink = blink === d ? 0 : d; blinkH = drive.car.h; blinkT = 0; blinkOn = false; if (!blink) { blinkLights(drive.car, 0); setSignal(0); } AU.sfx.tick(true); }
 function autoDeny(msg) { if (lawMsgT <= 0) { toast('🚦 ' + msg); lawMsgT = 3; } }
 function laneLat(q, x, z, h) { const hx = Math.cos(h), hz = -Math.sin(h); return (x - q.cx) * -hz + (z - q.cz) * hx; }
 function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
-  let thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+  let thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + (touchMode ? 0 : joy.y) + (accBtn ? 1 : 0), st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
   thr = Math.max(-1, Math.min(1, thr)); st = Math.max(-1, Math.min(1, st));
+  let pedalBrake = brkBtn; if (brkBtn && c.v < 0.4 && !accBtn) { thr = -0.7; pedalBrake = false; }
   const auto = S.law === 'auto', q0 = roadQuery(tiles, T, c.x, c.z);
   const boost = auto ? 1 : (keys.ShiftLeft || keys.ShiftRight || runBtn) ? 1.35 : 1, hb = keys.Space || upBtn; let v = c.v;
   if (thr > 0) v += (v < 0 ? 30 : 15) * thr * dt; else if (thr < 0) v -= (v > 0 ? 30 : 9) * -thr * dt; else v -= Math.sign(v) * Math.min(Math.abs(v), 5 * dt);
-  if (hb) v -= Math.sign(v) * Math.min(Math.abs(v), 38 * dt);
+  if (hb || pedalBrake) v -= Math.sign(v) * Math.min(Math.abs(v), (pedalBrake ? 30 : 38) * dt);
   let vmax = 34 * boost; if (auto && q0 && q0.e < 0.6) vmax = Math.min(vmax, speedLimit(q0.cls) / 3.6);
   if (v > vmax) v = Math.max(vmax, Math.min(v, c.v) - 14 * dt); v = Math.max(-9, v);
   c.h -= st * Math.sign(v) * Math.min(1, Math.abs(v) / 3) * 1.6 / (1 + Math.abs(v) / 16) * dt;
@@ -165,7 +168,7 @@ function waterBed(x, z) {
   return 0;
 }
 const FOG0 = scene.fog.density, FOGC = scene.fog.color.clone(); let uwNow = false;
-const joy = { x: 0, y: 0, id: null }; let look = { id: null, x: 0, y: 0 }; let runBtn = false, upBtn = false, downBtn = false;
+const joy = { x: 0, y: 0, id: null }; let look = { id: null, x: 0, y: 0 }; let runBtn = false, upBtn = false, downBtn = false, accBtn = false, brkBtn = false;
 const joyEl = $('joy'), knob = $('knob');
 function setJoy(e) { const r = joyEl.getBoundingClientRect(); let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } joy.x = dx; joy.y = -dy; knob.style.transform = `translate(${dx * 40}px,${dy * 40}px)`; }
 joyEl.addEventListener('pointerdown', e => { joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (_) {} setJoy(e); e.preventDefault(); });
@@ -177,6 +180,7 @@ canvas.addEventListener('pointermove', e => { if (e.pointerId !== look.id) retur
 const endLook = e => { if (e.pointerId === look.id) look.id = null; };
 canvas.addEventListener('pointerup', endLook); canvas.addEventListener('pointercancel', endLook);
 function hold(el, on, off) { el.addEventListener('pointerdown', e => { on(); e.preventDefault(); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, off); }
+hold($('bAcc'), () => accBtn = true, () => accBtn = false); hold($('bBrk'), () => brkBtn = true, () => brkBtn = false);
 hold($('bUp'), () => upBtn = true, () => upBtn = false); hold($('bDown'), () => downBtn = true, () => downBtn = false);
 $('bRun').addEventListener('pointerdown', e => { e.preventDefault(); runBtn = !runBtn; $('bRun').classList.toggle('on', runBtn); });
 $('bRun').addEventListener('click', e => e.preventDefault());
@@ -235,6 +239,7 @@ function drawCompass() {
   cg.restore(); cg.fillStyle = '#ffd23f'; cg.beginPath(); cg.moveTo(W / 2 - 8, 0); cg.lineTo(W / 2 + 8, 0); cg.lineTo(W / 2, 11); cg.fill();
   $('nmark').style.transform = `translateX(-50%)`;
 }
+const flagpole = buildFlagpole(scene, 951, 558);
 // ---- peces ----
 const FISH = []; let fishIM = null;
 { const body = new THREE.SphereGeometry(0.5, 8, 6); body.scale(0.5, 0.17, 0.12); const tail = new THREE.ConeGeometry(0.14, 0.3, 4); tail.rotateZ(Math.PI / 2); tail.translate(-0.33, 0, 0); tail.scale(1, 1, 0.35);
@@ -274,14 +279,6 @@ function startTrip(d) { trip = { n: d.n, x: d.x, z: d.z }; $('gName').textConten
 function endTrip(msg) { trip = null; $('gps').classList.add('hidden'); if (beacon) beacon.visible = false; if (msg) { toast(msg); AU.sfx.arrive(); } lastMini = [1e9, 1e9, 0]; }
 $('gStop').onclick = () => endTrip();
 $('phGo').onclick = () => { if (!phSel) return; startTrip(phSel); togglePhone(false); toast('🧭 Viaje iniciado hacia ' + phSel.n + '. Seguí la flecha.'); };
-let fadeTo = null;
-$('phTp').onclick = () => { if (!phSel) return; const d = phSel; togglePhone(false); const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#000;z-index:70;opacity:0;transition:opacity .45s;pointer-events:none'; document.body.appendChild(f); requestAnimationFrame(() => f.style.opacity = 1);
-  setTimeout(() => { if (drive) exitCar(); player.fly = false; player.swim = false; player.x = d.x; player.z = d.z; player.y = 1.7; player.vy = 0; fadeTo = { x: d.x, z: d.z, t: 0, r: 0 }; wantTiles(d.x, d.z, Q.R); if (trip) endTrip(); setTimeout(() => { f.style.opacity = 0; setTimeout(() => f.remove(), 600); }, 900); }, 500); };
-function settleTp(dt) { // tras un viaje rápido: esperar el sector y buscar un lugar libre cerca
-  const f = fadeTo; f.t += dt; if (f.t > 8) { fadeTo = null; return; } if (!tiles.has(Math.floor(f.x / T) + '_' + Math.floor(f.z / T))) return;
-  const bad = (x, z) => blocked(x, z, 0, true) || waterAt(x, z); if (!bad(f.x, f.z) && !bad(player.x, player.z)) { fadeTo = null; return; }
-  for (let r = 3 + f.r * 2; r < 90; r += 3) for (let a = 0; a < 6.28; a += 0.7) { const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; if (!bad(x, z) && roadQuery(tiles, T, x, z)?.e < 6) { player.x = x; player.z = z; fadeTo = null; return; } }
-  f.r++; }
 // ---- configuración ----
 function buildSet() {
   const calidad = LEVELS.map((l, i) => `<button data-q="${i}" class="${i === QI ? 'on' : ''}">${l.name}</button>`).join('');
@@ -299,6 +296,7 @@ function buildSet() {
 }
 function openSet(v) { $('set').classList.toggle('hidden', !v); if (v) { try { document.exitPointerLock?.(); } catch (e) {} AU.init(); buildSet(); } }
 $('setIntro').onclick = () => openSet(true); $('setClose').onclick = () => openSet(false); $('set').addEventListener('pointerdown', e => { if (e.target === $('set')) openSet(false); });
+$('loc').querySelector('.ico').addEventListener('click', () => { if (!document.body.classList.contains('editing')) openSet(true); });
 $('cfgSet').onclick = () => { $('cfg').classList.add('hidden'); openSet(true); };
 addEventListener('keydown', e => { if (e.code === 'Escape') { openSet(false); togglePhone(false); } });
 addEventListener('pointerdown', () => AU.init()); addEventListener('keydown', () => AU.init());
@@ -328,12 +326,11 @@ function loop() {
     if (!player.fly && !wat && player.moving && player.y < 2.2) { stepT -= dt; if (stepT <= 0) { stepT = player.running ? 0.27 : crouch ? 0.6 : 0.45; AU.sfx.step(player.running); } }
   }
   if (!drive) AU.engine(false);
-  if (fadeTo) settleTp(dt);
   law.update(dt, player.x, player.z, drive ? drive.car.v : 0, !!drive); if (S.law === 'auto' && law.wanted) law.clear();
   if (trip) { const dx = trip.x - player.x, dz = trip.z - player.z, dd = Math.hypot(dx, dz), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 6 === 0) $('gDist').textContent = fmtD(dd); if (dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
   applyCam(dt);
   { const uw = !player.fly && player.swim && player.y < 0.05; if (uw !== uwNow) { uwNow = uw; $('uw').classList.toggle('hidden', !uw); scene.fog.density = uw ? 0.03 : FOG0; scene.fog.color.set(uw ? 0x1f6f9a : FOGC); if (!uw) scene.fog.color.copy(FOGC); AU.muffle(uw); } }
-  updateFish(dt);
+  updateFish(dt); if (frame % 2 === 0 && (player.x - 951) ** 2 + (player.z - 558) ** 2 < 2500 * 2500) flagpole.update(t0);
   sun.position.set(player.x + SUN_DIR.x * 500, SUN_DIR.y * 500, player.z + SUN_DIR.z * 500); sun.target.position.set(player.x, 0, player.z);
   sky.position.set(player.x, 0, player.z); { const p = 80000 / 6500; ground.position.set(Math.round(player.x / p) * p, 0, Math.round(player.z / p) * p); skyMat.uniforms.time.value = t0; }
   { const near = []; for (const t of tiles.values()) if (t.props) { near.push(t.props); t.props.userData.update?.(dt, player.x, player.z); } if (frame % 15 === 0) updateSignals(near, t0); }
@@ -341,7 +338,7 @@ function loop() {
   if (frame % 2 === 0) pump();
   if (!intro && !hideUI && frame % 6 === 0) { drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 12 === 0) updatePlace(); }
   if (!hideUI && (drive ? frame % 3 === 0 && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 1 || Math.abs(player.yaw - lastMini[2]) > 0.02) : (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05))) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
-  if (frame % 6 === 0) { updateStats(player, frame); const hit = !drive && !player.fly && !intro ? carsNear(player.x, player.z, 4.5) : null; $('prompt').classList.toggle('hidden', !hit); if (hit) $('prompt').textContent = touchMode ? 'Tocá «Subir» para conducir' : 'E · subir al auto'; $('bCar').classList.toggle('on', !!hit || !!drive); $('bCarT').textContent = drive ? 'Bajar' : 'Subir'; }
+  if (frame % 6 === 0) { updateStats(player, frame); const hit = !drive && !player.fly && !intro ? carsNear(player.x, player.z, 4.5) : null; $('prompt').classList.toggle('hidden', !hit); if (hit) $('prompt').textContent = touchMode ? 'Tocá «Subir» para conducir' : 'E · subir al auto'; $('bCar').classList.toggle('on', !!hit || !!drive); $('bCarT').textContent = drive ? 'Bajar' : 'Subir'; updateCtx({ near: !!hit, drive: !!drive }); }
   renderer.render(scene, camera);
 }
 $('go').disabled = true;

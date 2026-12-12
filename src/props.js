@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeBalls } from './balls.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { inPoly } from './city.js';
 import { Q } from './quality.js';
@@ -145,6 +146,15 @@ export function buildProps(data, ox, oz, quality = 1) {
     if (major) for (const [a, b, cx, cz] of corners) { if (!free(cx, cz, 0.9, 0.7)) continue; sigPoles.push([cx, cz, 4.3]);
       for (const [grp, f] of [[0, [a * d1[0], a * d1[1]]], [1, [b * d2[0], b * d2[1]]]]) { heads.push({ x: cx + f[0] * 0.24, z: cz + f[1] * 0.24, ry: Math.atan2(f[0], f[1]), off: phase, group: grp }); } }
   }
+  // carteles a mitad de cuadra: calles con nombre que quedan lejos de un cruce (pueblos con pocos cruces mapeados)
+  { const xs = (data.x || []).map(q => [q[0], q[1]]);
+    for (const [cls, w, name, flat, ow] of data.r) { if (!name || !(PROP_CLS.has(cls) || cls === 'unclassified') || w < 5) continue; let acc = 0, next = 25;
+      for (let i = 0; i < flat.length - 2; i += 2) { const x0 = flat[i], z0 = flat[i + 1], dx = flat[i + 2] - x0, dz = flat[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 1) continue; const ux = dx / L, uz = dz / L;
+        while (next < acc + L) { const sd = next - acc, px = x0 + ux * sd, pz = z0 + uz * sd; next += 130;
+          if (xs.some(q => (q[0] - px) ** 2 + (q[1] - pz) ** 2 < 70 * 70)) continue;
+          const cx = px - uz * (w / 2 + 1.7), cz = pz + ux * (w / 2 + 1.7); if (!free(cx, cz, 0.9, 0.7)) continue;
+          poles2.push([cx, cz, 3.7]); plate(plates, null, [cx, cz], [ux, uz], 3.35, name, ow, [cx + ux * 10, cz + uz * 10]); }
+        acc += L; } } }
   // postes
   const mkI = (geo, mat, list, fn, shadow = true, color = false) => { if (!list.length) return null; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((p, k) => { fn(p, k); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); if (color) im.setColorAt(k, p.c || tc); }); im.castShadow = shadow; im.frustumCulled = false; out.add(im); return im; };
   const byT = [[], [], []]; trees.forEach(t => byT[Math.floor(Math.abs(Math.sin(t[0] * 1.7 + t[1] * 2.3)) * 3) % 3].push(t));
@@ -186,7 +196,8 @@ export function buildProps(data, ox, oz, quality = 1) {
   for (const c of parked) { c.hx = Math.sin(c.h - Math.PI / 2 + Math.PI) * 0; }
   out.userData.cars = all; out.userData.trees = trees.map(p => [p[0] + ox, p[1] + oz]);
   out.userData.take = c => { c.gone = true; setM(c); for (const im of c.im) im.instanceMatrix.needsUpdate = true; };
-  out.userData.update = (dt, px, pz) => { if (!moving.length) return;
+  const BL = makeBalls(data, ox, oz, quality, PROP_CLS); if (BL) out.add(BL.group); out.userData.balls = BL ? BL.balls : []; let bT = 0;
+  out.userData.update = (dt, px, pz) => { bT += dt; if (BL) BL.update(dt, px, pz, bT); if (!moving.length) return;
     bt += dt; const bon = Math.floor(bt * 2.5) % 2 === 0; let bch = false;
     for (const c of moving) { if (c.gone) continue; const P = c.path;
       if (c.stun > 0) { c.stun -= dt; c.v = 0; continue; }
