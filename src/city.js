@@ -135,7 +135,12 @@ export function buildTile(data) {
   // calles
   const byRoad = {}, walks = [], curbs = [], lineWs = [], lineYs = [];
   const rg = roadGrid(data.r);
-  let rid = 0; for (const [cls, w, , flat] of data.r) { rid++;
+  let rid = 0; for (const [cls, w, name, flat] of data.r) { rid++;
+    if (/^Estacionamiento/i.test(name || '')) { // playa de estacionamiento: asfalto ancho con cocheras marcadas, sin veredas
+      (byRoad.service ||= []).push(ribbon(flat, 17, 0.09)); (byRoad[cls] ||= []).push(ribbon(flat, w, 0.1));
+      for (let i = 0; i < flat.length - 2; i += 2) { const ax = flat[i], az = flat[i + 1], bx = flat[i + 2], bz = flat[i + 3], L = Math.hypot(bx - ax, bz - az); if (L < 3) continue; const tx = (bx - ax) / L, tz = (bz - az) / L, nx = -tz, nz = tx;
+        for (let s = 1.3; s < L; s += 2.6) { const px = ax + tx * s, pz = az + tz * s; for (const sg of [-1, 1]) lineWs.push(ribbon([px + nx * sg * 2.7, pz + nz * sg * 2.7, px + nx * sg * 8.2, pz + nz * sg * 8.2], 0.14, 0.12)); } }
+      continue; }
     (byRoad[cls] ||= []).push(ribbon(flat, w, 0.1));
     if (SIDEWALK.has(cls)) { for (const sgn of [-1, 1]) for (const piece of cutPieces(flat, w, rg, rid, sgn * (w / 2 + 1.25))) { walks.push(ribbon(piece, 2.5, 0.2, sgn * (w / 2 + 1.25), 4.8)); curbs.push(wall(piece, sgn * (w / 2), 0.08, 0.2)); } }
     if (cls === 'runway') lineWs.push(...dashes(flat, 30, 20, 1.4, 0.13));

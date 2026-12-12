@@ -76,12 +76,12 @@ function plate(acc, p, c, u, y, name, ow, tow) { // cartel tipo bandera: poste e
   const o = 0.08; const q = (x0, x1, rect, hh, back) => { const [ua, va, ub, vb] = rect; const f = back ? -1 : 1, oo = back ? o - 0.012 : o;
     const pt = (xx, yy) => [c[0] + rx * xx + nx * oo, yy, c[1] + rz * xx + nz * oo];
     A.P.push(...pt(x0, y - hh), ...pt(x1, y - hh), ...pt(x1, y + hh), ...pt(x0, y + hh)); for (let i = 0; i < 4; i++) A.N.push(nx * f, 0, nz * f);
-    if (back) { const mu = (ua + ub) / 2, mv = (va + vb) / 2; A.U.push(mu, mv, mu, mv, mu, mv, mu, mv); } else A.U.push(ua, va, ub, va, ub, vb, ua, vb);
+    if (back) A.U.push(ub, va, ua, va, ua, vb, ub, vb); else A.U.push(ua, va, ub, va, ub, vb, ua, vb); // por detrás el texto también se lee (espejado respecto del frente)
     const v = A.n; if (back) A.I.push(v, v + 2, v + 1, v, v + 3, v + 2); else A.I.push(v, v + 1, v + 2, v, v + 2, v + 3); A.n += 4; };
   const W = 1.3 * K, H = 0.2 * K, AW = 0.4 * K, left = ow !== 0 && sd < 0;
   const a0 = left ? -(W + AW) : 0, n0 = left ? -W : 0, n1 = left ? 0 : W, e0 = left ? -(W + AW) : W, e1 = left ? -W : W + AW;
   q(n0, n1, uvRect(s.i, SW, SHt), H); q(e0, e1, uvRect(ow === 0 ? 2 : sd > 0 ? 0 : 1, 64, 64), H);
-  const g3 = uvRect(3, 64, 64); q(a0, a0 + W + AW, g3, H, true);
+  q(n0, n1, uvRect(s.i, SW, SHt), H, true); q(e0, e1, uvRect(ow === 0 ? 2 : sd > 0 ? 1 : 0, 64, 64), H, true);
 }
 
 // ---------- semáforos ----------

@@ -79,6 +79,9 @@ TG = [
  ('mcd1', 584, 2370, 'mcdonalds', "McDonald's Sector 1", 'E'),
  ('starbucks1', 582, 2305, 'starbucks', 'Starbucks Sector 1', 'E'),
  ('mckio1', 720, 2426, 'mckio', 'McKio - Sector 1', 'W'),
+ ('muni1', 720, 2382, 'municipalidad', 'Municipalidad de Friveka Sector 1', 'W'),
+ ('cda1', 720, 2405, 'centro_atencion', 'Centro de Atención - Paseo Libertad 1', 'W'),
+ ('dobles1', 720, 2449, 'zapatillas', 'Zapatillas DobleM - Sector 1', 'W'),
  ('carrefour1', 741, 2320, 'carrefour', 'Carrefour Sector 1', 'W'),
  ('mostaza1', 71, 2778, 'mostaza', 'Mostaza', None),
  ('kiosco_mun1', 527, 1442, 'kiosco_mun', 'Kiosco Municipal 1', None),
@@ -87,21 +90,25 @@ TG = [
 ]
 for n, (x, z) in enumerate([(-1416, 2236), (-1140, 2867), (-570, 2325), (-570, 2923), (-1560, 2658), (30, 2779), (366, 2406), (542, 2841), (1000, 2841)]):
     TG.append((f'open25_{n+1}', x, z, 'open25', 'OPEN 25HS!', None))
+IDS = {'mckio1': 'w2182', 'muni1': 'w2188', 'cda1': 'w2185', 'dobles1': 'w2178', 'paseo1': 'w2068', 'tucuman': 'w2012'}
+MALL = {'starbucks1', 'mcd1', 'kfc1', 'carrefour1', 'mckio1', 'muni1', 'cda1', 'dobles1'}
 out = []
 for key, x, z, kind, name, pref in TG:
     i, j = math.floor(x / T), math.floor(z / T); t = tile(i, j); X, Z = x - T * i, z - T * j
     poi = [q for q in t['p'] if abs(q[1] - X) < 25 and abs(q[2] - Z) < 25]; ids = [q[0] for q in poi]
     bs = [b for b in t['b'] if b[0] in ids and (b[0].startswith('w') or b[0].startswith('wc'))] or [b for b in t['b'] if inside(b[3], X, Z)]
-    if kind == 'tucuman': bs = [b for b in t['b'] if b[0] == 'w2012']
+    if key in IDS: bs = [b for b in t['b'] if b[0] == IDS[key]]
     if kind in ('kfc', 'mcdonalds', 'starbucks', 'carrefour', 'mckio'): bs = [b for b in bs if b[0] != 'w2068'] or bs
     if not bs: print('SIN EDIFICIO', key); continue
-    b = bs[0] if kind != 'paseo' else [b for b in t['b'] if b[0] == 'w2068'][0]
+    b = bs[0]
     f = b[3]; r = best_rect(f)
     if kind == 'salud': r = (r[0], r[1], r[2], 2822.0 - 0)  # el estacionamiento (calle interior) queda al sur
+    if kind == 'paseo': r = (508.0, 2256.0, 753.0, 2466.0)  # el estacionamiento (calle en anillo) queda afuera
     d = door_side(t, r, pref)
     e = {'key': key, 'id': b[0], 'tile': [i, j], 'kind': kind, 'name': name, 'rect': [round(v, 1) for v in r], 'door': d, 'poly': f, 'h0': b[1]}
+    if key in MALL: e['mall'] = True
     if kind == 'rodriguez': e['doorU'] = round(2753 - r[1], 1)
-    if kind in ('paseo', 'salud', 'almacen', 'rodriguez'): e['roads'] = inner_roads(t, r)
+    if kind in ('salud', 'almacen', 'rodriguez'): e['roads'] = inner_roads(t, r)
     out.append(e)
 # CEF Municipal 1: es un 'pitch' sin edificio; se le construye uno techado con entrada única
 out.append({'key': 'cef1', 'id': 'cef1', 'tile': [-1, 0], 'kind': 'cef', 'name': 'CEF Municipal 1', 'rect': [4000 - 254.0, 1767.9, 4000 + 47.1, 2070.4], 'door': 'S', 'poly': [], 'h0': 12})

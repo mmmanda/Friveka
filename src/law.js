@@ -16,7 +16,7 @@ export function roadQuery(tiles, T, x, z) {
   for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const t = tiles.get((ci + di) + '_' + (cj + dj)); if (!t) continue; const lx = x - t.i * T, lz = z - t.j * T; if (lx < -80 || lx > T + 80 || lz < -80 || lz > T + 80) continue;
     const g = grid(t); const list = g.m.get(Math.floor(lx / g.G) + ',' + Math.floor(lz / g.G)); if (!list) continue;
     for (const s of list) { const dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz; if (!L2) continue; const u = Math.max(0, Math.min(1, ((lx - s.ax) * dx + (lz - s.az) * dz) / L2)); const px = s.ax + u * dx, pz = s.az + u * dz; const e = Math.hypot(lx - px, lz - pz) - s.w / 2;
-      if (e < 4) ids.add(t.i + ',' + t.j + ',' + s.id); if (!best || e < best.e) { const L = Math.sqrt(L2); best = { cls: s.cls, w: s.w, name: s.name, ow: s.ow, dx: dx / L, dz: dz / L, e, cx: px + t.i * T, cz: pz + t.j * T }; } } }
+      if (e < 4) ids.add(t.i + ',' + t.j + ',' + s.id); if (!best || e < best.e) { const L = Math.sqrt(L2); best = { park: /^Estacionamiento/i.test(s.name || ''), cls: s.cls, w: s.w, name: s.name, ow: s.ow, dx: dx / L, dz: dz / L, e, cx: px + t.i * T, cz: pz + t.j * T }; } } }
   if (best) best.n = ids.size; return best;
 }
 export function createLaw(G) {
@@ -32,7 +32,7 @@ export function createLaw(G) {
   L.infraction = (why) => { if (G.mode() !== 'manual' || L.cool > 0) return; L.cool = 6; L.last = why; if (!L.wanted) { L.wanted = true; L.tw = 0; L.bust = 0; L.away = 0; L.spawned = 0; G.sfx.alert(); G.toast('⚠ ' + why + ' — la policía te persigue'); G.hud('🚨 Te persigue la policía'); } else G.toast('⚠ ' + why); };
   L.clear = (msg) => { L.wanted = false; for (const c of L.cars) G.scene.remove(c.mesh); L.cars.length = 0; G.siren(0); G.hud(''); if (msg) G.toast(msg); };
   L.check = (dt, car, p) => { // p: {x,z,v (m/s con signo),h}
-    L.cool = Math.max(0, L.cool - dt); if (G.mode() !== 'manual') return; const q = roadQuery(G.tiles, G.T, p.x, p.z); if (!q) return; const kmh = Math.abs(p.v) * 3.6, tm = L.tm;
+    L.cool = Math.max(0, L.cool - dt); if (G.mode() !== 'manual') return; const q = roadQuery(G.tiles, G.T, p.x, p.z); if (!q || q.park) return; const kmh = Math.abs(p.v) * 3.6, tm = L.tm;
     const hx = Math.cos(p.h), hz = -Math.sin(p.h), dot = hx * q.dx + hz * q.dz, onRoad = q.e < 0.4;
     const lim = speedLimit(q.cls); tm.sp = onRoad && kmh > lim * 1.12 + 3 ? tm.sp + dt : Math.max(0, tm.sp - dt); if (tm.sp > 1.6) { L.infraction(`Exceso de velocidad (máx. ${lim} km/h)`); tm.sp = 0; }
     tm.ww = onRoad && q.n === 1 && q.ow !== 0 && dot * q.ow < -0.8 && kmh > 8 && p.v > 0 ? tm.ww + dt : 0; if (tm.ww > 1) { L.infraction('Circular a contramano'); tm.ww = 0; }

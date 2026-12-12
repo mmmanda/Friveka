@@ -117,6 +117,7 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   const fx = Math.cos(c.h), fz = -Math.sin(c.h), nx = c.x + fx * v * dt, nz = c.z + fz * v * dt;
   const viol = (q, x, z) => { // infracción en un punto: [mensaje, gravedad] (null = en regla)
     if (!q) return ['Solo se puede circular por la calle', 99];
+    if (q.park && q.e < 6) return null; // estacionamiento: se puede circular y estacionar en toda la playa
     if (q.n >= 2) return null; // cruces y calzadas anchas: sin restricciones
     if (q.e > 1.5) return ['No se puede subir a la vereda (modo automático)', q.e];
     const dot = (Math.cos(c.h) * q.dx - Math.sin(c.h) * q.dz) * Math.sign(v || 1);
