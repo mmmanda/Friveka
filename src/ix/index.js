@@ -7,8 +7,7 @@ import * as SC from './school.js';
 import * as CV from './civic.js';
 import * as ML from './mall.js';
 import * as BR from './brands.js';
-import { buildStaff, staffGroup, staffUpdate } from './staff.js';
-export { staffUpdate };
+import { buildStaff, staffGroup, staffUpdate as staffAnim } from './staff.js';
 
 const BY_ID = new Map(), BY_TILE = new Map(); let LOADED = false;
 export async function loadInteriors(url = './data/interiors.json') {
@@ -27,9 +26,34 @@ for (const k of BR.BRAND_KINDS) if (k !== 'mcpostres') KINDS[k] = (b, s) => s.ma
 KINDS.mcpostres = (b, s) => BR.mcpostres(b, s); KINDS.shopping = (b, s) => BR.shopping(b, s, KINDS); KINDS.void = () => {};
 const EXT = {}; export function register(kind, fn) { KINDS[kind] = fn; }
 function generic(b) { b.solid(0, 0, b.W, b.D, 0, 6, 0xcccccc); }
-// construye los interiores de la tesela i,j; devuelve { group, cols }
-export function buildTileInteriors(i, j) {
-  const list = BY_TILE.get(i + '_' + j); if (!list) return null; const store = new Store(); const grp = new THREE.Group(); const staff = [];
-  for (const s of list) { const b = new B(s, store); try { (KINDS[s.kind] || generic)(b, s); } catch (e) { console.warn('interior', s.key, e); } try { buildStaff(b, s, staff); for (const q of b.sub || []) buildStaff(q.b, q.s, staff); } catch (e) { console.warn('staff', s.key, e); } }
-  store.meshes(grp); if (staff.length) grp.add(staffGroup(staff, i, j)); return { group: grp, cols: store.cols, stairs: store.stairs };
+// ---- Interiores por demanda: solo se construyen los edificios cercanos al jugador (el resto es una caja liviana) ----
+const NEAR = 190, FAR = 300; const CTRL = new Set(); let acc = 0;
+const PH = { paseo: 12.4, shopping: 7.6, mostaza: 7.4, carrefour: 8, laanonima: 7, tucuman: 6, escuela: 4.5, kinder: 4, cef: 12, salud: 5, comisaria: 5 };
+const proxyMat = new THREE.MeshStandardMaterial({ color: 0xd9d5cb, roughness: 0.9 });
+function placeholder(s) { const [x0, z0, x1, z1] = s.rect; const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, PH[s.kind] || 5, z1 - z0), proxyMat); m.position.set((x0 + x1) / 2, (PH[s.kind] || 5) / 2, (z0 + z1) / 2); return m; }
+function buildSlot(sl, i, j, cols) {
+  const s = sl.s, store = new Store(), g = new THREE.Group(), staff = []; const b = new B(s, store);
+  try { (KINDS[s.kind] || generic)(b, s); } catch (e) { console.warn('interior', s.key, e); }
+  try { buildStaff(b, s, staff); for (const q of b.sub || []) buildStaff(q.b, q.s, staff); } catch (e) { console.warn('staff', s.key, e); }
+  store.meshes(g); if (staff.length) g.add(staffGroup(staff, i, j));
+  sl.g = g; sl.cols = store.cols; for (const c of store.cols) cols.push(c); sl.ph.visible = false; return g;
 }
+function dropSlot(sl, cols) {
+  if (!sl.g) return; sl.g.parent?.remove(sl.g); sl.g.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+  const set = new Set(sl.cols); for (let k = cols.length - 1; k >= 0; k--) if (set.has(cols[k])) cols.splice(k, 1);
+  sl.g = null; sl.cols = null; sl.ph.visible = !sl.s.kind.startsWith('void');
+}
+// devuelve { group }: las colisiones van entrando y saliendo del arreglo `cols` de la tesela
+export function buildTileInteriors(i, j, cols) {
+  const list = BY_TILE.get(i + '_' + j); if (!list) return null; const group = new THREE.Group(), slots = [];
+  for (const s of list) { const ph = placeholder(s); ph.visible = s.kind !== 'void'; group.add(ph); slots.push({ s, ph, g: null, cols: null }); }
+  const ox = i * 4000, oz = j * 4000;
+  const ctrl = { group, update(px, pz, force) {
+    if (!group.parent) { for (const sl of slots) dropSlot(sl, cols); CTRL.delete(ctrl); return; }
+    const lx = px - ox, lz = pz - oz; let built = 0;
+    for (const sl of slots) { const [x0, z0, x1, z1] = sl.s.rect, dx = Math.max(x0 - lx, 0, lx - x1), dz = Math.max(z0 - lz, 0, lz - z1), d = Math.hypot(dx, dz);
+      if (!sl.g && d < NEAR && (built < 1 || force)) { group.add(buildSlot(sl, i, j, cols)); built++; } else if (sl.g && d > FAR) dropSlot(sl, cols); } } };
+  CTRL.add(ctrl); return ctrl;
+}
+export function staffUpdate(dt, px, pz, t) { staffAnim(dt, px, pz, t); acc += dt; if (acc > 0.2) { acc = 0; for (const c of CTRL) c.update(px, pz); } }
+export function forceInteriors(px, pz) { for (const c of CTRL) c.update(px, pz, true); } // (pruebas / teletransporte)

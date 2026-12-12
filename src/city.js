@@ -206,7 +206,7 @@ export function buildTile(data) {
   WA.forEach((A, i) => { const m = A.mesh(wallMats[i]); if (m) { m.renderOrder = 30; grp.add(m); } }); SH.forEach((A, i) => { const m = A.mesh(shopMats[i]); if (m) { m.renderOrder = 30; grp.add(m); } });
   { const m = ROOF.mesh(roofMat); if (m) { m.renderOrder = 30; grp.add(m); } } { const m = TRIM.mesh(trimMat); if (m) { m.renderOrder = 30; grp.add(m); } }
   if (aoParts.length) { const m = new THREE.Mesh(mkGeo(aoParts), aoMat); m.renderOrder = 21; grp.add(m); }
-  { const ix = buildTileInteriors(data.i | 0, data.j | 0); if (ix) { grp.add(ix.group); for (const c of ix.cols) cols.push(c); } }
+  { const ix = buildTileInteriors(data.i | 0, data.j | 0, cols); if (ix) grp.add(ix.group); }
   grp.userData.cols = cols; return grp;
 }
 
