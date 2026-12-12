@@ -127,7 +127,7 @@ function buildTile(data) {
   if (walks.length) { const m = new THREE.Mesh(mkGeo(walks), walkMat); m.receiveShadow = true; m.renderOrder = 9.5; grp.add(m); }
   if (lines.length) { const m = new THREE.Mesh(mkGeo(lines), lineMat); m.renderOrder = 19; grp.add(m); }
   // edificios
-  const geos = [];
+  const geos = []; const cols = [];
   for (const [id, h, type, flat] of data.b) {
     const n = flat.length / 2; if (n < 3) continue;
     const c = []; for (let i = 0; i < n; i++) c.push(new THREE.Vector2(flat[2 * i], flat[2 * i + 1]));
@@ -137,6 +137,7 @@ function buildTile(data) {
     col.set(pal[Math.floor(hs * pal.length) % pal.length]); const shade = 0.9 + 0.2 * hash(id + 'x'); const wr = col.r * shade, wg = col.g * shade, wb = col.b * shade;
     const P = [], N = [], C = [], U = [], I = []; let vi = 0;
     const hh = Math.max(h * (1 + Math.min(Math.sqrt(Math.abs(area) / 2) / 70, 2.2)), 3);
+    { let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const v of c) { if (v.x < a0) a0 = v.x; if (v.x > a1) a1 = v.x; if (v.y < b0) b0 = v.y; if (v.y > b1) b1 = v.y; } cols.push([a0 - 0.6, a1 + 0.6, b0 - 0.6, b1 + 0.6, flat, hh]); }
     for (let i = 0; i < n; i++) {
       const a = c[i], b = c[(i + 1) % n]; const dx = b.x - a.x, dz = b.y - a.y, L = Math.hypot(dx, dz); if (L < 0.2) continue;
       let nx = dz / L, nz = -dx / L; if (area < 0) { nx = -nx; nz = -nz; }
@@ -163,10 +164,19 @@ function buildTile(data) {
     geos.push(g);
   }
   if (geos.length) { const m = new THREE.Mesh(mergeGeometries(geos), bMat); m.castShadow = true; m.receiveShadow = true; m.renderOrder = 30; grp.add(m); geos.forEach(g => g.dispose()); }
+  grp.userData.cols = cols;
   return grp;
 }
 
 
+function inPoly(x, z, f, margin = 0) {
+  const n = f.length / 2; let c = false, j = n - 1, near = false;
+  for (let i = 0; i < n; i++) { const xi = f[2 * i], zi = f[2 * i + 1], xj = f[2 * j], zj = f[2 * j + 1];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;
+    if (margin) { const dx = xj - xi, dz = zj - zi, L = dx * dx + dz * dz; const u = L ? Math.max(0, Math.min(1, ((x - xi) * dx + (z - zi) * dz) / L)) : 0; if (Math.hypot(x - xi - u * dx, z - zi - u * dz) < margin) near = true; }
+    j = i; }
+  return c || near;
+}
 // ---- árboles y faroles (referencia de escala humana) ----
 const treeGeo = (() => {
   const trunk = new THREE.CylinderGeometry(0.12, 0.18, 2.6, 6).translate(0, 1.3, 0);
@@ -183,18 +193,28 @@ const propMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const PROP_CLS = new Set(['residential', 'tertiary', 'secondary', 'primary', 'living_street', 'pedestrian']);
 function buildProps(data, ox, oz) {
   const trees = [], lamps = [];
+  const GS = 40, grid = new Map();
+  const put = (gx, gy, o) => { const k = gx + ',' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(o); };
+  for (const [cls, w, , flat] of data.r) { if (cls === 'river') continue; for (let i = 0; i < flat.length - 2; i += 2) { const a = [flat[i], flat[i + 1], flat[i + 2], flat[i + 3], w / 2 + 2.0];
+    for (let gx = Math.floor((Math.min(a[0], a[2]) - 4) / GS); gx <= Math.floor((Math.max(a[0], a[2]) + 4) / GS); gx++) for (let gy = Math.floor((Math.min(a[1], a[3]) - 4) / GS); gy <= Math.floor((Math.max(a[1], a[3]) + 4) / GS); gy++) put(gx, gy, a); } }
+  for (const b of data.b) { const f = b[3]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < f.length; i += 2) { x0 = Math.min(x0, f[i]); x1 = Math.max(x1, f[i]); y0 = Math.min(y0, f[i + 1]); y1 = Math.max(y1, f[i + 1]); }
+    for (let gx = Math.floor((x0 - 2) / GS); gx <= Math.floor((x1 + 2) / GS); gx++) for (let gy = Math.floor((y0 - 2) / GS); gy <= Math.floor((y1 + 2) / GS); gy++) put(gx, gy, [f, x0 - 2, x1 + 2, y0 - 2, y1 + 2]); }
+  const free = (x, z) => { const list = grid.get(Math.floor(x / GS) + ',' + Math.floor(z / GS)); if (!list) return true;
+    for (const o of list) { if (o.length === 5 && typeof o[0] === 'number') { const [ax, az, bx, bz, r] = o, dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz; const u = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0; if (Math.hypot(x - ax - u * dx, z - az - u * dz) < r) return false; }
+      else { const [f, x0, x1, y0, y1] = o; if (x >= x0 && x <= x1 && z >= y0 && z <= y1 && inPoly(x, z, f, 1.5)) return false; } }
+    return true; };
   for (const [cls, w, , flat] of data.r) {
     if (!PROP_CLS.has(cls)) continue; const off = w / 2 + 2.6; let acc = 0, side = 1, n = 0;
     for (let i = 0; i < flat.length - 2; i += 2) {
       const x0 = flat[i], z0 = flat[i + 1], dx = flat[i + 2] - x0, dz = flat[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 1) continue; const nx = -dz / L, nz = dx / L;
       let s = (28 - (acc % 28)) % 28; if (acc === 0) s = 8;
-      for (; s < L; s += 28) { const px = x0 + dx * s / L, pz = z0 + dz * s / L; (n++ % 2 === 0 ? lamps : trees).push([px + nx * off * side, pz + nz * off * side, Math.atan2(nx * side, nz * side)]); side = -side; }
+      for (; s < L; s += 28) { const px = x0 + dx * s / L, pz = z0 + dz * s / L; const qx = px + nx * off * side, qz = pz + nz * off * side; if (free(qx, qz)) (n % 2 === 0 ? lamps : trees).push([qx, qz, Math.atan2(nx * side, nz * side)]); n++; side = -side; }
       acc += L;
     }
   }
   const out = new THREE.Group(); const dummy = new THREE.Object3D();
   const mk = (geo, list, scl) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, propMat, list.length); list.forEach((p, k) => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, scl ? p[0] * 7.1 : p[2], 0); const s = scl ? 0.75 + 0.6 * ((Math.abs(p[0] * 13.7 + p[1] * 3.1) % 10) / 10) : 1; dummy.scale.set(s, s, s); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); }); im.castShadow = true; im.frustumCulled = false; out.add(im); };
-  mk(treeGeo, trees, true); mk(lampGeo, lamps, false); return out;
+  mk(treeGeo, trees, true); mk(lampGeo, lamps, false); out.userData.trees = trees.map(p => [p[0] + ox, p[1] + oz]); return out;
 }
 
 // ---- carga de teselas ----
@@ -210,10 +230,20 @@ function wantTiles(px, pz, R) {
 }
 async function pump() {
   if (!queue.length) return; const [i, j, k] = queue.shift();
-  try { const data = await (await fetch(`./data/world/tiles/${k}.json`)).json(); const grp = buildTile(data); grp.position.set(i * T, 0, j * T); scene.add(grp); tiles.set(k, { i, j, grp, data }); } catch (e) { console.warn('tesela', k, e); }
+  try { const data = await (await fetch(`./data/world/tiles/${k}.json`)).json(); const grp = buildTile(data); grp.position.set(i * T, 0, j * T); scene.add(grp); tiles.set(k, { i, j, grp, data, cols: grp.userData.cols }); } catch (e) { console.warn('tesela', k, e); }
   pending.delete(k);
 }
 
+// ---- colisiones (edificios y árboles) ----
+function blocked(x, z, feet) {
+  const ci = Math.floor(x / T), cj = Math.floor(z / T);
+  for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+    const t = tiles.get(i + '_' + j); if (!t) continue; const lx = x - i * T, lz = z - j * T;
+    for (const [x0, x1, z0, z1, f, h] of t.cols) { if (lx < x0 - 0.3 || lx > x1 + 0.3 || lz < z0 - 0.3 || lz > z1 + 0.3 || feet > h - 0.2) continue; if (inPoly(lx, lz, f, 0.45)) return true; }
+    if (t.props) for (const p of t.props.userData.trees) { const dx = x - p[0], dz = z - p[1]; if (dx * dx + dz * dz < 0.55) return true; }
+  }
+  return false;
+}
 // ---- jugador ----
 const player = { x: 300, y: 1.7, z: 200, yaw: 0.6, pitch: 0, fly: false, flyH: 120, vy: 0 };
 let flySpeed = 90; const keys = {}; let intro = true; let hideUI = false;
@@ -252,7 +282,8 @@ const endLook = e => { if (e.pointerId === look.id) look.id = null; };
 canvas.addEventListener('pointerup', endLook); canvas.addEventListener('pointercancel', endLook);
 function hold(el, on, off) { el.addEventListener('pointerdown', e => { on(); e.preventDefault(); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, off); }
 hold($('bUp'), () => upBtn = true, () => upBtn = false); hold($('bDown'), () => downBtn = true, () => downBtn = false);
-$('bRun').addEventListener('click', () => { runBtn = !runBtn; $('bRun').classList.toggle('on', runBtn); });
+$('bRun').addEventListener('pointerdown', e => { e.preventDefault(); runBtn = !runBtn; $('bRun').classList.toggle('on', runBtn); });
+$('bRun').addEventListener('click', e => e.preventDefault());
 function toggleFly() { player.fly = !player.fly; if (player.fly) player.y = Math.max(player.y, 60); }
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.remove('hidden'); setTimeout(() => e.classList.add('hidden'), 6000); }
 function toggleFS() {
@@ -302,9 +333,9 @@ function loop() {
     const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); const sp = player.fly ? flySpeed * (run ? 4 : 1) : (crouch ? 2.2 : run ? 14 : 5.5);
     player.running = !player.fly && run && (fw || st) && !crouch; player.moving = !!(fw || st);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const L = Math.hypot(dx, dz) || 1;
-    if (fw || st) { if (player.fly) { const cp = Math.cos(player.pitch); const fx = -sy * cp * fw, fz = -cy * cp * fw, fy = Math.sin(player.pitch) * fw; player.x += (fx + cy * st) * sp * dt; player.z += (fz - sy * st) * sp * dt; player.y += fy * sp * dt; } else { player.x += dx / L * sp * dt; player.z += dz / L * sp * dt; } }
+    if (fw || st) { if (player.fly) { const cp = Math.cos(player.pitch); const fx = -sy * cp * fw, fz = -cy * cp * fw, fy = Math.sin(player.pitch) * fw; player.x += (fx + cy * st) * sp * dt; player.z += (fz - sy * st) * sp * dt; player.y += fy * sp * dt; } else { const feet = player.y - 1.7; const mx = dx / L * sp * dt, mz = dz / L * sp * dt; if (!blocked(player.x + mx, player.z, feet)) player.x += mx; if (!blocked(player.x, player.z + mz, feet)) player.z += mz; } }
     if (player.fly) { if (keys.Space || upBtn) player.y += sp * 0.6 * dt; if (keys.KeyC || downBtn) player.y -= sp * 0.6 * dt; player.y = Math.max(2, Math.min(8000, player.y)); }
-    else { const eye = crouch ? 1.0 : 1.7; if ((keys.Space || upBtn) && !crouch && player.y <= eye + 0.05) player.vy = 5.2; player.vy -= 14 * dt; player.y += player.vy * dt; if (player.y < eye) { if (player.vy < 0 && player.y > eye - 0.5) { player.y += (eye - player.y) * Math.min(1, dt * 12); player.vy = 0; } else { player.y = eye; player.vy = 0; } } }
+    else { const eye = crouch ? 1.0 : 1.7; if ((keys.Space || upBtn) && !crouch && player.y <= eye + 0.05) player.vy = 7.6; player.vy -= 17 * dt; player.y += player.vy * dt; if (player.y < eye) { if (player.vy < 0 && player.y > eye - 0.5) { player.y += (eye - player.y) * Math.min(1, dt * 12); player.vy = 0; } else { player.y = eye; player.vy = 0; } } }
   }
   applyCam(dt);
   sun.position.set(player.x + SUN_DIR.x * 500, SUN_DIR.y * 500, player.z + SUN_DIR.z * 500); sun.target.position.set(player.x, 0, player.z);

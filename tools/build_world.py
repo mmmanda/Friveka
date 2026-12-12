@@ -47,6 +47,32 @@ def densify(pts, step=600):
         for i in range(1,n+1): out.append((a[0]+(b[0]-a[0])*i/n, a[1]+(b[1]-a[1])*i/n))
     return out
 cnt = collections.Counter()
+# rejilla de calles (para separar los edificios de las calzadas)
+G = 120.0; rgrid = collections.defaultdict(list)
+for wid, w in W.items():
+    t = w.get('tags', {}); hw = t.get('highway')
+    if hw in ROAD and hw not in ('footway', 'path', 'track') and len(w['nodes']) >= 2 and all(i in N for i in w['nodes']):
+        pp = [P(i) for i in w['nodes']]
+        for a, b in zip(pp, pp[1:]):
+            seg = (a[0], a[1], b[0], b[1], ROAD[hw] / 2 + 3.6)
+            for gx in range(int(min(a[0], b[0]) // G), int(max(a[0], b[0]) // G) + 1):
+                for gy in range(int(min(a[1], b[1]) // G), int(max(a[1], b[1]) // G) + 1): rgrid[(gx, gy)].append(seg)
+def clear_ok(x, y):
+    for seg in rgrid.get((int(x // G), int(y // G)), ()):
+        ax, ay, bx, by, r = seg; dx, dy = bx - ax, by - ay; L = dx*dx + dy*dy
+        u = 0 if L == 0 else max(0, min(1, ((x-ax)*dx + (y-ay)*dy) / L))
+        if math.hypot(x - (ax + u*dx), y - (ay + u*dy)) < r: return False
+    return True
+def setback(pp):
+    cx = sum(p[0] for p in pp)/len(pp); cy = sum(p[1] for p in pp)/len(pp); out = []
+    for (x, y) in pp:
+        best = (x + (cx-x)*0.8, y + (cy-y)*0.8)
+        for k in range(0, 41):
+            u = k/50; q = (x + (cx-x)*u, y + (cy-y)*u)
+            if clear_ok(*q): best = q; break
+        out.append(best)
+    return out
+def poly_area(pp): return abs(sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(pp, pp[1:]+pp[:1])))/2
 for wid, w in W.items():
     t = w.get('tags', {}); ids = w['nodes']
     if len(ids) < 2 or any(i not in N for i in ids): continue
@@ -54,6 +80,8 @@ for wid, w in W.items():
     if 'building' in t and len(pts) >= 3:
         cx = sum(p[0] for p in pts)/len(pts); cy = sum(p[1] for p in pts)/len(pts)
         k = tk(cx,cy); pp = pts[:-1] if pts[0]==pts[-1] else pts
+        pp = setback(pp)
+        if poly_area(pp) < 12: cnt['b_descartado'] += 1; continue
         tiles[k]['b'].append([wid, bh(wid,t), t.get('building','yes'), [c for p in pp for c in local(k,*p)]])
         cnt['b'] += 1
         if t.get('amenity') or t.get('shop'): tiles[k]['p'].append([wid, *local(k,cx,cy), t.get('amenity') or t.get('shop'), t.get('name',''), t.get('brand','')])
