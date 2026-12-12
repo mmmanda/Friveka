@@ -74,13 +74,13 @@ function carsNear(x, z, r) { let best = null, bd = r * r;
   for (const m of myCars) { if (drive && m === drive.car) continue; const d = (m.x - x) ** 2 + (m.z - z) ** 2; if (d < bd) { bd = d; best = { c: m, mine: true }; } }
   return best; }
 function enterCar(hit) { let car;
-  if (hit.mine) car = hit.c; else { const c = hit.c; hit.t.props.userData.take(c); const g = makeCar(c.k, c.col); scene.add(g); car = { x: c.x, z: c.z, h: c.h, k: c.k, mesh: g, v: 0, len: CAR_LEN[c.k] }; g.position.set(car.x, 0, car.z); g.rotation.y = car.h; myCars.push(car); if (myCars.length > 6) { const o = myCars.shift(); scene.remove(o.mesh); } }
+  if (hit.mine) car = hit.c; else { const c = hit.c; hit.t.props.userData.take(c); const g = makeCar(c.k, c.col); scene.add(g); car = { x: c.x, z: c.z, h: c.h, k: c.k, mesh: g, v: 0, len: CAR_LEN[c.k], cond: 100 }; g.position.set(car.x, 0, car.z); g.rotation.y = car.h; myCars.push(car); if (myCars.length > 6) { const o = myCars.shift(); scene.remove(o.mesh); } }
   drive = { car, camH: car.h }; player.fly = false; player.swim = false; player.vy = 0; blink = 0; blinkLights(car, 0); document.body.classList.add('driving'); $('speedo').classList.remove('hidden'); }
 function exitCar() { const c = drive.car; const sx = Math.sin(c.h), sz = Math.cos(c.h); let ok = false;
   for (const k of [2.9, -2.9, 4.2, -4.2]) { const x = c.x + sx * k, z = c.z + sz * k; if (!blocked(x, z, 0) && !waterAt(x, z)) { player.x = x; player.z = z; ok = true; break; } }
   if (!ok) { player.x = c.x + sx * 3; player.z = c.z + sz * 3; }
   player.y = 1.7; player.vy = 0; player.yaw = c.h - Math.PI / 2; player.pitch = 0; c.v = 0; blink = 0; blinkLights(c, 0); setSignal(0); AU.engine(false); drive = null; document.body.classList.remove('driving'); $('speedo').classList.add('hidden'); }
-function toggleCar() { if (!started || intro) return; if (drive) exitCar(); else if (S.banUntil > Date.now()) { const r = Math.ceil((S.banUntil - Date.now()) / 1000); toast(`🚫 Estás inhabilitado para usar autos: faltan ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`); } else { const hit = carsNear(player.x, player.z, 4.5); if (hit) enterCar(hit); else toast('No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
+function toggleCar() { if (!started || intro) return; if (drive) exitCar(); else if (S.banUntil > Date.now()) { const r = Math.ceil((S.banUntil - Date.now()) / 1000); toast(`🚫 Estás inhabilitado para usar autos: faltan ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`); } else { const hit = carsNear(player.x, player.z, 4.5); if (hit && hit.mine && hit.c.broken) toast('🔧 Ese auto está roto por el desgaste.'); else if (hit) enterCar(hit); else toast('No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
 function carHit(c, x, z) { const fx = Math.cos(c.h), fz = -Math.sin(c.h), sx = Math.sin(c.h), sz = Math.cos(c.h), L = c.len * 0.95;
   for (const [a, b] of [[0, 0], [L, 0], [-L, 0], [L, 0.85], [L, -0.85], [-L, 0.85], [-L, -0.85]]) { const px = x + fx * a + sx * b, pz = z + fz * a + sz * b; if (blocked(px, pz, 0)) return true; if (waterAt(px, pz)) { hitObj = null; return true; } }
   return false; }
@@ -101,7 +101,8 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
     if (pedalBrake) v -= Math.sign(v) * Math.min(Math.abs(v), 12 * dt);
   }
   if (hb) v -= Math.sign(v) * Math.min(Math.abs(v), 38 * dt);
-  let vmax = 34 * boost; if (auto && q0 && q0.e < 0.6) vmax = Math.min(vmax, speedLimit(q0.cls) / 3.6);
+  if (c.cond === undefined) c.cond = 100; const wearK = (Math.max(...CAR_LEN) / c.len) ** 2; if (!c.broken) { c.cond = Math.max(0, c.cond - Math.abs(c.v) * dt / 1000 * 1.2 * wearK); if (c.cond <= 0) { c.broken = true; toast('🔧 El auto se rompió por el desgaste. Bajá y buscá otro.'); } }
+  let vmax = 34 * boost * (c.broken ? 0 : 0.55 + 0.45 * c.cond / 100); if (auto && q0 && q0.e < 0.6) vmax = Math.min(vmax, speedLimit(q0.cls) / 3.6);
   if (v > vmax) v = Math.max(vmax, Math.min(v, c.v) - 14 * dt); v = Math.max(-9, v);
   c.h -= st * Math.sign(v) * Math.min(1, Math.abs(v) / 3) * 1.6 / (1 + Math.abs(v) / 16) * dt;
   const fx = Math.cos(c.h), fz = -Math.sin(c.h), nx = c.x + fx * v * dt, nz = c.z + fz * v * dt;
@@ -109,7 +110,7 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
     if (!auto) return true; const q = roadQuery(tiles, T, x, z); if (!q) return !!(q0 === null) ? true : (autoDeny('Solo se puede circular por la calle'), false);
     if (q.e > 0.3 && !(q0 && q.e < q0.e)) { autoDeny('No se puede subir a la vereda (modo automático)'); return false; }
     const dot = (Math.cos(c.h) * q.dx - Math.sin(c.h) * q.dz) * Math.sign(v || 1);
-    if (q.e < 0.4 && q.ow !== 0 && dot * q.ow < -0.5 && Math.abs(v) > 0.5) { autoDeny('Calle de sentido único: no se puede ir a contramano'); return false; }
+    if (q.e < 0.4 && q.n === 1 && q.ow !== 0 && dot * q.ow < -0.8 && Math.abs(v) > 0.5) { autoDeny('Calle de sentido único: no se puede ir a contramano'); return false; }
     if (q.e < 0.4 && q.n === 1 && q.ow === 0 && q.w >= 10 && v > 0.5 && Math.abs(dot) > 0.7) { const lat = laneLat(q, x, z, c.h), lat0 = q0 ? laneLat(q0, c.x, c.z, c.h) : 0; if (lat < -0.4 && lat < lat0 + 0.0) { autoDeny('Mantenete en tu carril (modo automático)'); return false; } }
     return true; };
   const free = (x, z) => !carHit(c, x, z) && lawOk(x, z);
@@ -122,8 +123,8 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   if (blink) { blinkT += dt; const on = (blinkT * 2.5) % 1 < 0.5; if (on !== blinkOn) { blinkOn = on; blinkLights(c, on); setSignal(on); AU.sfx.tick(on); } let dh = c.h - blinkH; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); if (Math.abs(dh) > 1.0 && blinkT > 1) { blink = 0; blinkLights(c, 0); setSignal(0); } }
   if (S.law === 'manual') law.check(dt, c, { x: c.x, z: c.z, v, h: c.h });
   AU.engine(true, v, thr); $('wheel').style.transform = `rotate(${joy.x * 100 + ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)) * 80}deg)`;
-  $('speedo').textContent = Math.round(Math.abs(v) * 3.6) + ' km/h' + (q0 && S.law === 'auto' ? ` / ${speedLimit(q0.cls)}` : ''); }
-function crash(c, ho, v) { crashCd = 0.5; const k = Math.min(1, Math.abs(v) / 22); AU.sfx.crash(0.4 + k); shakeT = 0.5; shakeA = 0.15 + k * 0.5;
+  $('speedo').textContent = Math.round(Math.abs(v) * 3.6) + ' km/h' + (q0 && S.law === 'auto' ? ` / ${speedLimit(q0.cls)}` : '') + ` · 🔧${Math.round(c.cond)}%`; }
+function crash(c, ho, v) { crashCd = 0.5; { const wk = (Math.max(...CAR_LEN) / c.len) ** 2; c.cond = Math.max(0, (c.cond ?? 100) - (3 + Math.min(1, Math.abs(v) / 22) * 14) * wk); } const k = Math.min(1, Math.abs(v) / 22); AU.sfx.crash(0.4 + k); shakeT = 0.5; shakeA = 0.15 + k * 0.5;
   if (ho) { if (ho.police) { ho.v = 0; ho.stuck = 0; } else if (ho.k !== undefined && !ho.mesh) { ho.stun = 4; } else if (ho.mesh) { ho.v = Math.sign(v) * Math.abs(v) * 0.5; } }
   if (Math.abs(v) > 16) toast('💥 ¡Choque!'); }
 function driveCam(dt) { const c = drive.car; let dh = c.h - drive.camH; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); drive.camH += dh * Math.min(1, dt * 3.2);

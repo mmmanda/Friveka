@@ -35,7 +35,7 @@ export function createLaw(G) {
     L.cool = Math.max(0, L.cool - dt); if (G.mode() !== 'manual') return; const q = roadQuery(G.tiles, G.T, p.x, p.z); if (!q) return; const kmh = Math.abs(p.v) * 3.6, tm = L.tm;
     const hx = Math.cos(p.h), hz = -Math.sin(p.h), dot = hx * q.dx + hz * q.dz, onRoad = q.e < 0.4;
     const lim = speedLimit(q.cls); tm.sp = onRoad && kmh > lim * 1.12 + 3 ? tm.sp + dt : Math.max(0, tm.sp - dt); if (tm.sp > 1.6) { L.infraction(`Exceso de velocidad (máx. ${lim} km/h)`); tm.sp = 0; }
-    tm.ww = onRoad && q.ow !== 0 && dot * q.ow < -0.4 && kmh > 8 && p.v > 0 ? tm.ww + dt : 0; if (tm.ww > 1) { L.infraction('Circular a contramano'); tm.ww = 0; }
+    tm.ww = onRoad && q.n === 1 && q.ow !== 0 && dot * q.ow < -0.8 && kmh > 8 && p.v > 0 ? tm.ww + dt : 0; if (tm.ww > 1) { L.infraction('Circular a contramano'); tm.ww = 0; }
     tm.off = q.e > 0.4 && kmh > 8 ? tm.off + dt : 0; if (tm.off > 1.2) { L.infraction('Circular fuera de la calzada'); tm.off = 0; }
     if (onRoad && q.n === 1 && q.ow === 0 && Math.abs(dot) > 0.7 && kmh > 8 && p.v > 0) { const rx = -hz, rz = hx, lat = (p.x - q.cx) * rx + (p.z - q.cz) * rz; if (lat < -0.4) { tm.ln += dt; const lim2 = q.w >= 10 ? 1.2 : 5; if (tm.ln > lim2) { L.infraction(q.w >= 10 ? 'Invadir el carril contrario' : 'Rebase indebido'); tm.ln = 0; } } else tm.ln = Math.max(0, tm.ln - dt); } else tm.ln = 0;
   };
