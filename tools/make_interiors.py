@@ -98,6 +98,9 @@ for key, x, z, kind, name, pref in [
     TG.append((key, x, z, kind, name, pref))
 for n, (x, z) in enumerate([(1294.6, 2236.0), (1445.2, 1631.0), (1445.2, 2689.7), (1837.3, 2113.3), (2040.1, 1479.7), (2291.6, 2778.8), (2442.2, 1659.6), (2442.2, 2113.3)]):
     TG.append((f'open25_s2_{n+1}', x, z, 'open25', 'OPEN 25HS!', None))
+for key, x, z, kind, name in [('escuela10', 1915.5, 1595.9, 'escuela', 'Escuela N10 La Madrid'), ('colegio11', 1176.6, 1692.2, 'escuela', 'Colegio Privado N11 "Pequeña Gran Enseñanza"'), ('escuela12', 1106.0, 1994.7, 'escuela', 'Escuela N12 "Los Anchos"'),
+    ('escuela13', 2117.3, 2448.5, 'escuela', 'Escuela N13 "Escolaridad Los Arroyos"'), ('escuela17', 2531.9, 1809.4, 'escuela', 'Escuela N17 "Andenes del Futuro"'), ('jardin18', 2565.8, 1885.1, 'kinder', 'Jardín de Infantes N18 "La Jirafa Azul"')]:
+    TG.append((key, x, z, kind, name, None))
 IDS = {'mckio1': 'w2182', 'muni1': 'w2188', 'cda1': 'w2185', 'dobles1': 'w2178', 'paseo1': 'w2068', 'tucuman': 'w2012'}
 # locales del Paseo: pegados entre sí y a las paredes; una sola puerta hacia el pasillo central (x 626-692)
 MALLRECT = {'starbucks1': (508.5, 2256.5, 626.0, 2339.0), 'mcd1': (508.5, 2339.0, 626.0, 2403.0), 'kfc1': (508.5, 2403.0, 626.0, 2465.5),
