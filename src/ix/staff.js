@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { FLAGS, flagTexture } from '../flags.js';
 const R = 0.7;
-const sphereGeo = new THREE.SphereGeometry(R, 20, 14), eyeGeo = new THREE.SphereGeometry(0.2, 10, 8), pupGeo = new THREE.SphereGeometry(0.085, 8, 6);
-const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }), pupMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+const sphereGeo = new THREE.SphereGeometry(R, 20, 14), eyeGeo = new THREE.SphereGeometry(0.2, 10, 8);
+const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
 const flagMats = new Map(), std = new Map(), tagMats = new Map();
 const flagMat = i => { let m = flagMats.get(i); if (!m) { m = new THREE.MeshStandardMaterial({ map: flagTexture(i), roughness: 0.55, metalness: 0.05 }); flagMats.set(i, m); } return m; };
 const col = c => { let m = std.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }); std.set(c, m); } return m; };
@@ -25,7 +25,7 @@ const ROLE = {
 function ball(role) {
   const [label, hat, band, hc] = role; const g = new THREE.Group(); const fi = Math.floor(Math.random() * FLAGS.length);
   const body = new THREE.Mesh(sphereGeo, flagMat(fi)); body.position.y = R; body.castShadow = true; g.add(body);
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(R * 0.8, R * 1.3, s * 0.24); e.scale.set(0.6, 1, 1); g.add(e); const p = new THREE.Mesh(pupGeo, pupMat); p.position.set(R * 0.8 + 0.12, R * 1.3, s * 0.24); g.add(p); }
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(R * 0.8, R * 1.3, s * 0.24); e.scale.set(0.6, 1, 1); g.add(e); }
   // uniforme: faja alrededor del cuerpo
   const bm = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.015, R * 1.015, 0.3, 24, 1, true), col(band)); bm.position.y = R * 0.55; g.add(bm);
   const top = R * 2, add = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, col(c)); m.position.set(x, y, z); g.add(m); return m; };

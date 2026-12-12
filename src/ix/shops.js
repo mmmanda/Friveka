@@ -41,7 +41,7 @@ export function open25(b) {
   // góndolas de snacks entre la isla y el fondo
   b.shelfRow(2.6, W / 2 - 1.2, D * 0.72, 0.5, 1.7, 0xe9e5dc, CANDY); b.shelfRow(W / 2 + 1.2, W - 2.6, D * 0.72, 0.5, 1.7, 0xe9e5dc, CANDY);
   b.lights(S.iu0 + 1, S.iv0 + 1, S.iu1 - 1, S.iv1 - 1, S.H, 3.4, 3.2);
-  b.sign('in', S.iv0 + 0.02, W / 2 - 2.5, W / 2 + 2.5, 2.8, 3.4, 'neon', SG.textSign('OPEN 25HS!', '#e3202a', '#fff', { w: 512, h: 128 }));
+  b.sign('in', S.iv0 + 0.02, W / 2 - 2.0, W / 2 + 2.0, 2.75, 3.75, 'open25', SG.open25()); // mismo logo que afuera
 }
 
 // ---------- almacén de barrio ----------
