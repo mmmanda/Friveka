@@ -54,8 +54,10 @@ export function buildTileInteriors(i, j, cols) {
   const ctrl = { group, update(px, pz, force) {
     if (!group.parent) { for (const sl of slots) dropSlot(sl, cols); CTRL.delete(ctrl); return; }
     const lx = px - ox, lz = pz - oz; let built = 0;
+    let best = null, bd = NEAR;
     for (const sl of slots) { const [x0, z0, x1, z1] = sl.s.rect, dx = Math.max(x0 - lx, 0, lx - x1), dz = Math.max(z0 - lz, 0, lz - z1), d = Math.hypot(dx, dz);
-      if (!sl.g && d < NEAR && (built < 1 || force)) { group.add(buildSlot(sl, i, j, cols)); built++; } else if (sl.g && d > FAR) dropSlot(sl, cols); } } };
+      if (!sl.g && d < bd) { if (force) { group.add(buildSlot(sl, i, j, cols)); } else { best = sl; bd = d; } } else if (sl.g && d > FAR) dropSlot(sl, cols); }
+    if (best) group.add(buildSlot(best, i, j, cols)); } };
   CTRL.add(ctrl); return ctrl;
 }
 export function staffUpdate(dt, px, pz, t) { staffAnim(dt, px, pz, t); acc += dt; if (acc > 0.2) { acc = 0; for (const c of CTRL) c.update(px, pz); } }

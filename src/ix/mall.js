@@ -68,7 +68,7 @@ function directory(key, locals) {
     g.fillStyle = '#fff'; g.font = 'bold 54px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DIRECTORIO · PASEO LIBERTAD', w / 2, 44);
     const order = locals.map(([k, n]) => ({ ...LOGOS[k], n })).sort((a, b) => a.n - b.n);
     order.forEach((L, i) => {
-      const col = i % 4, row = Math.floor(i / 4), cw = w / 4, ch = (h - 84) / 2, x = col * cw, y = 84 + row * ch;
+      const col = i % 4, row = Math.floor(i / 4), cw = w / 4, ch = (h - 84) / Math.ceil(order.length / 4), x = col * cw, y = 84 + row * ch;
       g.fillStyle = '#f4f2ec'; g.fillRect(x + 10, y + 10, cw - 20, ch - 20);
       const img = L.mat().map.image, bw = 230, bh = 130, sc = Math.min(bw / img.width, bh / img.height); const dw = img.width * sc, dh = img.height * sc;
       g.drawImage(img, x + cw / 2 + 20 - dw / 2, y + 24 + (bh - dh) / 2, dw, dh);

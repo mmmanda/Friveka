@@ -186,7 +186,10 @@ for key, wid, kind, d, n, name in P3:
     b = [q for q in t00['b'] if q[0] == wid][0]; f = b[3]; r = (min(f[0::2]), min(f[1::2]), max(f[0::2]), max(f[1::2]))
     out.append({'key': key, 'id': wid, 'tile': [0, 0], 'kind': kind, 'name': name, 'rect': [round(v, 1) for v in r], 'door': d, 'poly': f, 'h0': b[1], 'mall': True, 'n': n})
 b = [q for q in t00['b'] if q[0] == 'w2618'][0]; out.append({'key': 'void_w2618', 'id': 'w2618', 'tile': [0, 0], 'kind': 'void', 'name': '', 'rect': [min(b[3][0::2]), min(b[3][1::2]), max(b[3][0::2]), max(b[3][1::2])], 'door': 'S', 'poly': b[3], 'h0': b[1]})
-out.append({'key': 'plaza3', 'id': 'plaza3', 'tile': [0, 0], 'kind': 'plaza', 'name': 'Paseo Libertad Sector 3', 'rect': [2262.0, 824.0, 2350.0, 945.0], 'door': 'N', 'poly': [], 'h0': 0.3})
+_st = [e for e in out if e['key'] in ('subway3','mostaza3','musimundo3','cda3','muni3','marathon3','mckio3','havanna3','dobles3')]
+_kk = {e['key']: e for e in out}
+out.append({'key': 'paseo3', 'id': 'paseo3', 'tile': [0, 0], 'kind': 'paseo', 'name': 'Paseo Libertad Sector 3', 'rect': [2215.7, 769.6, 2396.4, 995.0], 'door': 'S', 'poly': [], 'h0': 12,
+    'stores': [[*e['rect'], e['door'], e['kind']] for e in _st], 'locals': [[e['kind'], e['n']] for e in sorted([_kk[k] for k in ('dia3','subway3','mostaza3','musimundo3','cda3','muni3','marathon3','mckio3','havanna3','dobles3','tucu3')], key=lambda e: e['n'])]})
 # CEF Municipal 1: es un 'pitch' sin edificio; se le construye uno techado con entrada única
 out.append({'key': 'cef1', 'id': 'cef1', 'tile': [-1, 0], 'kind': 'cef', 'name': 'CEF Municipal 1', 'rect': [4000 - 254.0, 1767.9, 4000 + 47.1, 2070.4], 'door': 'S', 'poly': [], 'h0': 12})
 json.dump(out, open(os.path.join(ROOT, 'data/interiors.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
