@@ -90,7 +90,7 @@ export function laanonima(b) {
   const W = b.W, D = b.D;
   const S = shell(b, { H: 6.0, wall: 0xf1f3f5, trim: 0x1d47a3, floor: 'tile', floorCol: [0.96, 0.97, 1], fascia: { h: 0.9, col: 0x1d47a3 }, roof: 0xdfe3e7, doorW: 3.2, doorU: W * 0.5, fsill: 0.5, fhead: 3.4, fpitch: 5, fwid: 4, sideWin: false, doors: [W * 0.35, W * 0.65] });
   b.box(0, -3.4, W, 0.3, 5.4, 5.6, 0xdfe3e7); b.box(0, -3.4, W, -3.2, 3.2, 5.6, 0xf1f3f5); // marquesina de entrada
-  b.sign('out', -3.42, 0.6, W - 0.6, 3.5, 5.4, 'laan', SG.laanonima()); b.box(W - 0.5, -3.4, W, -0.0, 0, 5.6, 0x1d47a3);
+  b.sign('out', -3.42, (W - 9.7) / 2, (W + 9.7) / 2, 3.5, 5.4, 'laan', SG.laanonima()); b.box(W - 0.5, -3.4, W, -0.0, 0, 5.6, 0x1d47a3);
   carts(b, 2, -2.5, 4); carts(b, W - 4, -2.5, 4);
   for (let r = 0; r < Math.floor((D - 14) / 4.5); r++) b.shelfRow(2.5, W - 2.5, 9 + r * 4.5, 0.8, 2.2, 0xd6dce2, CANDY);
   b.shelfRow(0.6, W - 0.6, D - 1.2, 0.8, 2.6, 0xd6dce2, CANDY);
