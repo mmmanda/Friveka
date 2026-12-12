@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { Q, QI, LEVELS, setQuality } from './quality.js';
+import { initUI, updateStats } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('c');
@@ -26,7 +27,7 @@ scene.add(camera);
 
 import { initGfx } from './gfx.js';
 import { T, buildTile, inPoly } from './city.js';
-import { buildProps, updateSignals } from './props.js';
+import { buildProps, updateSignals, makeCar, CAR_LEN } from './props.js';
 const { sky, sun, ground, SUN_DIR, skyMat } = initGfx(scene, renderer, COARSE);
 
 // ---- carga de teselas ----
@@ -52,11 +53,46 @@ function blocked(x, z, feet) {
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
     const t = tiles.get(i + '_' + j); if (!t) continue; const lx = x - i * T, lz = z - j * T;
     for (const [x0, x1, z0, z1, f, h] of t.cols) { if (lx < x0 - 0.3 || lx > x1 + 0.3 || lz < z0 - 0.3 || lz > z1 + 0.3 || feet > h - 0.2) continue; if (inPoly(lx, lz, f, 0.45)) return true; }
-    if (t.props) for (const c of t.props.userData.cars) { const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) return true; } }
+    if (t.props) for (const c of t.props.userData.cars) { if (c.gone) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) return true; } }
     if (t.props) for (const p of t.props.userData.trees) { const dx = x - p[0], dz = z - p[1]; if (dx * dx + dz * dz < 0.55) return true; }
   }
+  for (const c of myCars) { if (drive && c === drive.car) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) return true; } }
   return false;
 }
+// ---- autos conducibles ----
+const myCars = []; let drive = null;
+function carsNear(x, z, r) { let best = null, bd = r * r;
+  for (const t of tiles.values()) if (t.props) for (const c of t.props.userData.cars) { if (c.gone) continue; const d = (c.x - x) ** 2 + (c.z - z) ** 2; if (d < bd) { bd = d; best = { c, t, mine: false }; } }
+  for (const m of myCars) { if (drive && m === drive.car) continue; const d = (m.x - x) ** 2 + (m.z - z) ** 2; if (d < bd) { bd = d; best = { c: m, mine: true }; } }
+  return best; }
+function enterCar(hit) { let car;
+  if (hit.mine) car = hit.c; else { const c = hit.c; hit.t.props.userData.take(c); const g = makeCar(c.k, c.col); scene.add(g); car = { x: c.x, z: c.z, h: c.h, k: c.k, mesh: g, v: 0, len: CAR_LEN[c.k] }; g.position.set(car.x, 0, car.z); g.rotation.y = car.h; myCars.push(car); if (myCars.length > 6) { const o = myCars.shift(); scene.remove(o.mesh); } }
+  drive = { car, camH: car.h }; player.fly = false; player.swim = false; player.vy = 0; document.body.classList.add('driving'); $('speedo').classList.remove('hidden'); }
+function exitCar() { const c = drive.car; const sx = Math.sin(c.h), sz = Math.cos(c.h); let ok = false;
+  for (const k of [2.9, -2.9, 4.2, -4.2]) { const x = c.x + sx * k, z = c.z + sz * k; if (!blocked(x, z, 0) && !waterAt(x, z)) { player.x = x; player.z = z; ok = true; break; } }
+  if (!ok) { player.x = c.x + sx * 3; player.z = c.z + sz * 3; }
+  player.y = 1.7; player.vy = 0; player.yaw = c.h - Math.PI / 2; player.pitch = 0; c.v = 0; drive = null; document.body.classList.remove('driving'); $('speedo').classList.add('hidden'); }
+function toggleCar() { if (!started || intro) return; if (drive) exitCar(); else { const hit = carsNear(player.x, player.z, 4.5); if (hit) enterCar(hit); else toast('No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
+function carHit(c, x, z) { const fx = Math.cos(c.h), fz = -Math.sin(c.h), sx = Math.sin(c.h), sz = Math.cos(c.h), L = c.len * 0.95;
+  for (const [a, b] of [[0, 0], [L, 0], [-L, 0], [L, 0.85], [L, -0.85], [-L, 0.85], [-L, -0.85]]) { const px = x + fx * a + sx * b, pz = z + fz * a + sz * b; if (blocked(px, pz, 0) || waterAt(px, pz)) return true; }
+  return false; }
+function driveStep(dt) { const c = drive.car;
+  let thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+  thr = Math.max(-1, Math.min(1, thr)); st = Math.max(-1, Math.min(1, st));
+  const boost = (keys.ShiftLeft || keys.ShiftRight || runBtn) ? 1.35 : 1, hb = keys.Space || upBtn; let v = c.v;
+  if (thr > 0) v += (v < 0 ? 30 : 15) * thr * dt; else if (thr < 0) v -= (v > 0 ? 30 : 9) * -thr * dt; else v -= Math.sign(v) * Math.min(Math.abs(v), 5 * dt);
+  if (hb) v -= Math.sign(v) * Math.min(Math.abs(v), 38 * dt);
+  v = Math.max(-9, Math.min(34 * boost, v));
+  c.h -= st * Math.sign(v) * Math.min(1, Math.abs(v) / 3) * 1.6 / (1 + Math.abs(v) / 16) * dt;
+  const fx = Math.cos(c.h), fz = -Math.sin(c.h), nx = c.x + fx * v * dt, nz = c.z + fz * v * dt;
+  if (!carHit(c, nx, nz)) { c.x = nx; c.z = nz; } else if (!carHit(c, nx, c.z)) c.x = nx; else if (!carHit(c, c.x, nz)) c.z = nz; else v = -v * 0.25;
+  c.v = v; c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.h; c.mesh.rotation.z = -st * Math.min(1, Math.abs(v) / 30) * 0.03;
+  player.x = c.x; player.z = c.z; player.y = 1.7; player.moving = Math.abs(v) > 0.5; player.running = false; player.crouch = false; player.swim = false;
+  $('speedo').textContent = Math.round(Math.abs(v) * 3.6) + ' km/h'; }
+function driveCam(dt) { const c = drive.car; let dh = c.h - drive.camH; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); drive.camH += dh * Math.min(1, dt * 3.2);
+  const d = 7.2 + Math.abs(c.v) * 0.07, fx = Math.cos(drive.camH), fz = -Math.sin(drive.camH);
+  camera.position.set(c.x - fx * d, 2.9 + Math.abs(c.v) * 0.015, c.z - fz * d); camera.up.set(0, 1, 0); camera.lookAt(c.x + fx * 7, 1.3, c.z + fz * 7);
+  const tf = 70 + Math.abs(c.v) * 0.7; fovNow += (tf - fovNow) * Math.min(1, dt * 4); if (Math.abs(camera.fov - fovNow) > 0.05) { camera.fov = fovNow; camera.updateProjectionMatrix(); } }
 // ---- jugador ----
 const player = { x: 300, y: 1.7, z: 200, yaw: 0.6, pitch: 0, fly: false, flyH: 120, vy: 0 };
 let flySpeed = 90; const keys = {}; let intro = true; let hideUI = false;
@@ -65,6 +101,7 @@ const HOME = [{ n: 'Capital (centro)', x: 965, z: 320, yaw: 0.6 }];
 
 let bobT = 0, fovNow = 70;
 function applyCam(dt = 0.016) {
+  if (drive) { driveCam(dt); return; }
   const walking = !player.fly && !intro && player.moving && player.y < 2;
   bobT += dt * (walking ? (player.running ? 12 : 7.5) : 0);
   const amp = walking ? (player.running ? 0.11 : 0.04) : 0;
@@ -78,10 +115,20 @@ addEventListener('keydown', e => { keys[e.code] = true; if (!started) return;
   const m = /^Digit([1-9])$/.exec(e.code); if (m && HOME[m[1] - 1]) tp(HOME[m[1] - 1]);
 });
 addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('keydown', e => { if (e.code === 'KeyE') toggleCar(); });
 addEventListener('wheel', e => { flySpeed = Math.min(2000, Math.max(10, flySpeed * (e.deltaY < 0 ? 1.15 : 0.87))); });
 function tp(p) { player.x = p.x; player.z = p.z; player.yaw = p.yaw ?? player.yaw; if (!player.fly) player.y = 1.7; }
 canvas.addEventListener('click', () => { if (!touchMode && started && !intro && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
 addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { player.yaw -= e.movementX * 0.0022; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.0022)); } });
+function waterAt(x, z) {
+  const ci = Math.floor(x / T), cj = Math.floor(z / T); const t = tiles.get(ci + '_' + cj); if (!t) return false;
+  if (!t.water) { t.water = []; for (const a of t.data.a) if (a[1] === 'water') t.water.push(a[2]); t.rivers = t.data.r.filter(r => r[0] === 'river'); }
+  const lx = x - ci * T, lz = z - cj * T;
+  for (const f of t.water) if (inPoly(lx, lz, f, 0)) return true;
+  for (const [, w, , f] of t.rivers) for (let i = 0; i < f.length - 2; i += 2) { const ax = f[i], az = f[i + 1], dx = f[i + 2] - ax, dz = f[i + 3] - az, L = dx * dx + dz * dz; const u = L ? Math.max(0, Math.min(1, ((lx - ax) * dx + (lz - az) * dz) / L)) : 0; if (Math.hypot(lx - ax - u * dx, lz - az - u * dz) < w / 2) return true; }
+  return false;
+}
+const FOG0 = scene.fog.density, FOGC = scene.fog.color.clone(); let uwNow = false;
 const joy = { x: 0, y: 0, id: null }; let look = { id: null, x: 0, y: 0 }; let runBtn = false, upBtn = false, downBtn = false;
 const joyEl = $('joy'), knob = $('knob');
 function setJoy(e) { const r = joyEl.getBoundingClientRect(); let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } joy.x = dx; joy.y = -dy; knob.style.transform = `translate(${dx * 40}px,${dy * 40}px)`; }
@@ -97,7 +144,8 @@ function hold(el, on, off) { el.addEventListener('pointerdown', e => { on(); e.p
 hold($('bUp'), () => upBtn = true, () => upBtn = false); hold($('bDown'), () => downBtn = true, () => downBtn = false);
 $('bRun').addEventListener('pointerdown', e => { e.preventDefault(); runBtn = !runBtn; $('bRun').classList.toggle('on', runBtn); });
 $('bRun').addEventListener('click', e => e.preventDefault());
-function toggleFly() { player.fly = !player.fly; if (player.fly) player.y = Math.max(player.y, 60); }
+$('bCar').addEventListener('pointerdown', e => { e.preventDefault(); toggleCar(); });
+function toggleFly() { if (drive) return; player.fly = !player.fly; if (player.fly) player.y = Math.max(player.y, 60); }
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.remove('hidden'); setTimeout(() => e.classList.add('hidden'), 6000); }
 function toggleFS() {
   const d = document, el = d.documentElement;
@@ -157,24 +205,26 @@ function loop() {
   const dt = Math.min(clock.getDelta(), 0.1); t0 += dt; frame++;
   if (intro) { // órbita cinematográfica sobre la Capital
     const a = t0 * 0.07; player.x = 965 + Math.sin(a) * 500; player.z = 320 + Math.cos(a) * 500; player.y = 190; player.yaw = a + Math.PI; player.pitch = -0.38;
-  } else {
+  } else if (drive) { driveStep(dt); } else {
     let fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
     fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st));
-    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (crouch ? 2.2 : run ? 14 : 5.5);
-    player.running = !player.fly && run && (fw || st) && !crouch; player.moving = !!(fw || st);
+    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const wat = !player.fly && waterAt(player.x, player.z); player.swim = wat; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (wat ? (crouch ? 1.8 : run ? 5 : 2.8) : crouch ? 2.2 : run ? 14 : 5.5);
+    player.running = !player.fly && run && (fw || st) && !crouch && !wat; player.moving = !!(fw || st);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const L = Math.hypot(dx, dz) || 1;
     if (fw || st) { if (player.fly) { const cp = Math.cos(player.pitch); const fx = -sy * cp * fw, fz = -cy * cp * fw, fy = Math.sin(player.pitch) * fw; player.x += (fx + cy * st) * sp * dt; player.z += (fz - sy * st) * sp * dt; player.y += fy * sp * dt; } else { const feet = player.y - 1.7; const mx = dx / L * sp * dt, mz = dz / L * sp * dt; if (!blocked(player.x + mx, player.z, feet)) player.x += mx; if (!blocked(player.x, player.z + mz, feet)) player.z += mz; } }
     if (player.fly) { if (keys.Space || upBtn) player.y += sp * 0.6 * dt; if (keys.KeyC || downBtn) player.y -= sp * 0.6 * dt; player.y = Math.max(2, Math.min(8000, player.y)); }
-    else { const eye = crouch ? 1.0 : 1.7; if ((keys.Space || upBtn) && !crouch && player.y <= eye + 0.05) player.vy = 7.6; player.vy -= 17 * dt; player.y += player.vy * dt; if (player.y < eye) { if (player.vy < 0 && player.y > eye - 0.5) { player.y += (eye - player.y) * Math.min(1, dt * 12); player.vy = 0; } else { player.y = eye; player.vy = 0; } } }
+    else { const eye = wat ? (crouch ? -0.7 : 0.85) : crouch ? 1.0 : 1.7; if ((keys.Space || upBtn) && !crouch && (wat ? player.y <= eye + 0.6 : player.y <= eye + 0.05)) player.vy = wat ? 3.2 : 7.6; if (wat) { player.vy -= 6 * dt; if (player.y < eye) { player.y += (eye - player.y) * Math.min(1, dt * 8); player.vy = Math.max(player.vy, 0); } else if (player.y > eye + 1.6) player.vy -= 10 * dt; } else player.vy -= 17 * dt; player.y += player.vy * dt; if (player.y < eye) { if (player.vy < 0 && player.y > eye - 0.5) { player.y += (eye - player.y) * Math.min(1, dt * 12); player.vy = 0; } else { player.y = eye; player.vy = 0; } } }
   }
   applyCam(dt);
+  { const uw = !player.fly && player.swim && player.y < 0.05; if (uw !== uwNow) { uwNow = uw; $('uw').classList.toggle('hidden', !uw); scene.fog.density = uw ? 0.03 : FOG0; scene.fog.color.set(uw ? 0x1f6f9a : FOGC); if (!uw) scene.fog.color.copy(FOGC); } }
   sun.position.set(player.x + SUN_DIR.x * 500, SUN_DIR.y * 500, player.z + SUN_DIR.z * 500); sun.target.position.set(player.x, 0, player.z);
   sky.position.set(player.x, 0, player.z); { const p = 80000 / 6500; ground.position.set(Math.round(player.x / p) * p, 0, Math.round(player.z / p) * p); skyMat.uniforms.time.value = t0; }
   { const near = []; for (const t of tiles.values()) if (t.props) { near.push(t.props); t.props.userData.update?.(dt, player.x, player.z); } if (frame % 15 === 0) updateSignals(near, t0); }
   if (manifest && frame % 20 === 0) wantTiles(player.x, player.z, player.fly && player.y > 300 ? Q.R + 1 : Q.R);
   if (frame % 2 === 0) pump();
-  if (!intro && !hideUI && frame % 6 === 0) { drawCompass(); $('mode').textContent = player.fly ? `Volando · ${flySpeed | 0} m/s` : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 30 === 0) updatePlace(); }
+  if (!intro && !hideUI && frame % 6 === 0) { drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 30 === 0) updatePlace(); }
   if (!hideUI && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05)) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
+  if (frame % 6 === 0) { updateStats(player, frame); const hit = !drive && !player.fly && !intro ? carsNear(player.x, player.z, 4.5) : null; $('prompt').classList.toggle('hidden', !hit); if (hit) $('prompt').textContent = touchMode ? 'Tocá «Subir» para conducir' : 'E · subir al auto'; $('bCar').classList.toggle('on', !!hit || !!drive); $('bCarT').textContent = drive ? 'Bajar' : 'Subir'; }
   renderer.render(scene, camera);
 }
 $('go').disabled = true;
@@ -185,7 +235,7 @@ loadManifest().then(async () => {
 $('go').onclick = () => { document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!touchMode) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
 { const qb = $('qual'); qb.innerHTML = LEVELS.map((l, i) => `<button data-q="${i}" class="${i === QI ? 'on' : ''}">${l.name}</button>`).join(''); qb.onclick = e => { const b = e.target.closest('button'); if (b && +b.dataset.q !== QI) setQuality(+b.dataset.q); }; }
 $('modeBtn').onclick = () => setTouchMode(!touchMode);
-setTouchMode(touchMode);
+setTouchMode(touchMode); initUI();
 $('hud').classList.remove('hidden');
 window.__friveka = { player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
 loop();

@@ -76,9 +76,9 @@ function roadGrid(roads) {
       const r = w / 2 + 4; for (let gx = Math.floor((Math.min(ax, bx) - r) / G); gx <= Math.floor((Math.max(ax, bx) + r) / G); gx++) for (let gy = Math.floor((Math.min(az, bz) - r) / G); gy <= Math.floor((Math.max(az, bz) + r) / G); gy++) { const k = gx + ',' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(s); } } }
   return { G, grid };
 }
-function blockedAt(rg, x, z, tx, tz, id) { // x,z: punto de la vereda; bloquea si cae dentro de la calzada de OTRA calle
+function blockedAt(rg, x, z, tx, tz, id, par) { // x,z: punto de la vereda/línea; bloquea si cae dentro de la calzada de OTRA calle
   const list = rg.grid.get(Math.floor(x / rg.G) + ',' + Math.floor(z / rg.G)); if (!list) return false;
-  for (const s of list) { if (s.id === id || Math.abs(tx * s.tx + tz * s.tz) > 0.8) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u = L ? ((x - s.ax) * dx + (z - s.az) * dz) / L : 0; if (u < 0 || u > 1) continue; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw + 0.35) return true; }
+  for (const s of list) { if (s.id === id || (!par && Math.abs(tx * s.tx + tz * s.tz) > 0.8)) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u = L ? ((x - s.ax) * dx + (z - s.az) * dz) / L : 0; if (u < 0 || u > 1) continue; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw + (par ? -0.2 : 0.35)) return true; }
   return false;
 }
 function onRoadRG(rg, x, z) {
@@ -86,9 +86,9 @@ function onRoadRG(rg, x, z) {
   for (const s of list) { const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u = L ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L)) : 0; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw - 0.3) return true; }
   return false;
 }
-function cutPieces(flat, w, rg, id, off) { // trozos de vereda (a distancia off del eje) que no pisan otras calzadas
-  const out = []; let cur = []; const step = 1.2;
-  const push = (x, z, tx, tz) => { if (blockedAt(rg, x - tz * off, z + tx * off, tx, tz, id)) { if (cur.length >= 4) out.push(cur); cur = []; } else cur.push(x, z); };
+function cutPieces(flat, w, rg, id, off, par = false) { // trozos de vereda (a distancia off del eje) que no pisan otras calzadas
+  const out = []; let cur = []; const step = par ? 2 : 1.2;
+  const push = (x, z, tx, tz) => { if (blockedAt(rg, x - tz * off, z + tx * off, tx, tz, id, par)) { if (cur.length >= 4) out.push(cur); cur = []; } else cur.push(x, z); };
   for (let i = 0; i < flat.length - 2; i += 2) { const x0 = flat[i], z0 = flat[i + 1], dx = flat[i + 2] - x0, dz = flat[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 0.01) continue; const tx = dx / L, tz = dz / L; const n = Math.max(1, Math.ceil(L / step)); for (let k = 0; k < n; k++) push(x0 + dx * k / n, z0 + dz * k / n, tx, tz); if (i === flat.length - 4) push(flat[i + 2], flat[i + 3], tx, tz); }
   if (cur.length >= 4) out.push(cur); return out;
 }
@@ -127,9 +127,9 @@ export function buildTile(data) {
     (byRoad[cls] ||= []).push(ribbon(flat, w, 0.1));
     if (SIDEWALK.has(cls)) { for (const sgn of [-1, 1]) for (const piece of cutPieces(flat, w, rg, rid, sgn * (w / 2 + 1.25))) { walks.push(ribbon(piece, 2.5, 0.2, sgn * (w / 2 + 1.25), 4.8)); curbs.push(wall(piece, sgn * (w / 2), 0.08, 0.2)); } }
     if (cls === 'runway') lineWs.push(...dashes(flat, 30, 20, 1.4, 0.13));
-    else if (w >= 10 && cls !== 'river') { lineYs.push(ribbon(flat, 0.18, 0.13, 0.25), ribbon(flat, 0.18, 0.13, -0.25)); }
-    else if (w >= 6 && w < 10 && SIDEWALK.has(cls)) lineWs.push(...dashes(flat, 3, 5, 0.16, 0.13));
-    if (w >= 8 && cls !== 'runway' && cls !== 'river') { lineWs.push(ribbon(flat, 0.14, 0.13, w / 2 - 0.5), ribbon(flat, 0.14, 0.13, -(w / 2 - 0.5))); }
+    else if (w >= 10 && cls !== 'river') { for (const off of [0.25, -0.25]) for (const pc of cutPieces(flat, w, rg, rid, off, true)) lineYs.push(ribbon(pc, 0.18, 0.13, off)); }
+    else if (w >= 6 && w < 10 && SIDEWALK.has(cls)) { for (const pc of cutPieces(flat, w, rg, rid, 0, true)) lineWs.push(...dashes(pc, 3, 5, 0.16, 0.13)); }
+    if (w >= 8 && cls !== 'runway' && cls !== 'river') { for (const off of [w / 2 - 0.5, -(w / 2 - 0.5)]) for (const pc of cutPieces(flat, w, rg, rid, off, true)) lineWs.push(ribbon(pc, 0.14, 0.13, off)); }
   }
   // veredas de esquina (rellenan el hueco que dejan los cortes de las veredas)
   for (const [x, z, st] of (data.x || [])) {

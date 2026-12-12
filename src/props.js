@@ -37,6 +37,8 @@ function carModel(kind) {
   return { body: merge([body.index ? body.toNonIndexed() : body]), det: merge([glass, ...wheels, ...lights]), len: L };
 }
 const CARS = ['sedan', 'hatch', 'suv'].map(carModel);
+export const CAR_LEN = CARS.map(c => c.len);
+export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d); return g; }
 const CAR_COLS = [0xc43b3b, 0x2f5fb0, 0xe8e8e8, 0x2c2f33, 0xb9bcc0, 0xe4c13b, 0x3b8a55, 0x7a4b9a, 0xf2f2f2, 0x8a1f1f, 0x1f3a6b];
 
 // ---------- carteles de calle (atlas de nombres) ----------
@@ -45,12 +47,12 @@ const pages = [], nameSlot = new Map();
 function newPage() {
   const c = document.createElement('canvas'); c.width = c.height = PG; const g = c.getContext('2d');
   const arrow = (i, dir) => { const x = (i % 4) * SW, y = Math.floor(i / 4) * SHt; g.fillStyle = '#0f4c97'; g.fillRect(x, y, 64, 64); g.fillStyle = '#fff'; g.beginPath(); const cx = x + 32, cy = y + 32; if (dir > 0) { g.moveTo(cx + 22, cy); g.lineTo(cx, cy - 20); g.lineTo(cx, cy - 8); g.lineTo(cx - 22, cy - 8); g.lineTo(cx - 22, cy + 8); g.lineTo(cx, cy + 8); g.lineTo(cx, cy + 20); } else { g.moveTo(cx - 22, cy); g.lineTo(cx, cy - 20); g.lineTo(cx, cy - 8); g.lineTo(cx + 22, cy - 8); g.lineTo(cx + 22, cy + 8); g.lineTo(cx, cy + 8); g.lineTo(cx, cy + 20); } g.fill(); };
-  arrow(0, 1); arrow(1, -1);
+  arrow(0, 1); arrow(1, -1); g.fillStyle = '#5d6b7c'; g.fillRect(3 * SW, 0, 64, 64);
   { const x = 2 * SW + 0, y = 0; g.fillStyle = '#0f4c97'; g.fillRect(x, y, 64, 64); g.fillStyle = '#fff';
     g.beginPath(); g.moveTo(x + 54, y + 20); g.lineTo(x + 40, y + 8); g.lineTo(x + 40, y + 16); g.lineTo(x + 10, y + 16); g.lineTo(x + 10, y + 24); g.lineTo(x + 40, y + 24); g.lineTo(x + 40, y + 32); g.fill();
     g.beginPath(); g.moveTo(x + 10, y + 44); g.lineTo(x + 24, y + 32); g.lineTo(x + 24, y + 40); g.lineTo(x + 54, y + 40); g.lineTo(x + 54, y + 48); g.lineTo(x + 24, y + 48); g.lineTo(x + 24, y + 56); g.fill(); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const p = { c, g, tex, next: 3, mat: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.25, side: THREE.FrontSide }), dirty: false }; pages.push(p); return p;
+  const p = { c, g, tex, next: 4, mat: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.25, side: THREE.FrontSide }), dirty: false }; pages.push(p); return p;
 }
 function slotFor(name) {
   let s = nameSlot.get(name); if (s) return s; let p = pages[pages.length - 1] || newPage(); if (p.next >= PER) p = newPage();
@@ -62,18 +64,20 @@ function slotFor(name) {
 }
 const uvRect = (i, w, h) => { const x = (i % 4) * SW, y = Math.floor(i / 4) * SHt; return [x / PG, 1 - (y + h) / PG, (x + w) / PG, 1 - y / PG]; };
 const K = 1.5;
-function plate(acc, p, c, u, y, name, ow, tow) { // cartel tipo bandera: poste en el borde, una sola cara paralela a la calle, una sola caja de flecha
+function plate(acc, p, c, u, y, name, ow, tow) { // cartel tipo bandera: poste en un borde; sale hacia el sentido de la calle; flecha del lado del sentido
   const s = slotFor(name); const A = acc.get(s.p) || acc.set(s.p, { P: [], N: [], U: [], I: [], n: 0 }).get(s.p);
   let nx = -u[1], nz = u[0]; if ((tow[0] - c[0]) * nx + (tow[1] - c[1]) * nz < 0) { nx = -nx; nz = -nz; }
   const rx = nz, rz = -nx; // derecha del lector
   const sd = ow * (u[0] * rx + u[1] * rz);
-  const o = 0.08; const q = (x0, x1, rect, hh) => { const [ua, va, ub, vb] = rect;
-    const pt = (xx, yy) => [c[0] + rx * xx + nx * o, yy, c[1] + rz * xx + nz * o];
-    A.P.push(...pt(x0, y - hh), ...pt(x1, y - hh), ...pt(x1, y + hh), ...pt(x0, y + hh)); for (let i = 0; i < 4; i++) A.N.push(nx, 0, nz);
-    A.U.push(ua, va, ub, va, ub, vb, ua, vb); const v = A.n; A.I.push(v, v + 1, v + 2, v, v + 2, v + 3); A.n += 4; };
-  const W = 1.3 * K, H = 0.2 * K, AW = 0.4 * K;
-  q(0, W, uvRect(s.i, SW, SHt), H);
-  q(W, W + AW, uvRect(ow === 0 ? 2 : sd > 0 ? 0 : 1, 64, 64), H);
+  const o = 0.08; const q = (x0, x1, rect, hh, back) => { const [ua, va, ub, vb] = rect; const f = back ? -1 : 1, oo = back ? o - 0.012 : o;
+    const pt = (xx, yy) => [c[0] + rx * xx + nx * oo, yy, c[1] + rz * xx + nz * oo];
+    A.P.push(...pt(x0, y - hh), ...pt(x1, y - hh), ...pt(x1, y + hh), ...pt(x0, y + hh)); for (let i = 0; i < 4; i++) A.N.push(nx * f, 0, nz * f);
+    if (back) { const mu = (ua + ub) / 2, mv = (va + vb) / 2; A.U.push(mu, mv, mu, mv, mu, mv, mu, mv); } else A.U.push(ua, va, ub, va, ub, vb, ua, vb);
+    const v = A.n; if (back) A.I.push(v, v + 2, v + 1, v, v + 3, v + 2); else A.I.push(v, v + 1, v + 2, v, v + 2, v + 3); A.n += 4; };
+  const W = 1.3 * K, H = 0.2 * K, AW = 0.4 * K, left = ow !== 0 && sd < 0;
+  const a0 = left ? -(W + AW) : 0, n0 = left ? -W : 0, n1 = left ? 0 : W, e0 = left ? -(W + AW) : W, e1 = left ? -W : W + AW;
+  q(n0, n1, uvRect(s.i, SW, SHt), H); q(e0, e1, uvRect(ow === 0 ? 2 : sd > 0 ? 0 : 1, 64, 64), H);
+  const g3 = uvRect(3, 64, 64); q(a0, a0 + W + AW, g3, H, true);
 }
 
 // ---------- semáforos ----------
@@ -92,7 +96,7 @@ const MOVE_CLS = new Set(['residential', 'tertiary', 'secondary', 'primary', 'un
 const crossMat = new THREE.MeshStandardMaterial({ color: 0xf6f4ea, roughness: 0.8, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
 export function buildProps(data, ox, oz, quality = 1) {
-  const trees = [], lamps = [], parked = [], moving = []; const GS = 40, grid = new Map();
+  const trees = [], lamps = [], parked = [], moving = [], paths = []; const GS = 40, grid = new Map();
   const put = (gx, gy, o) => { const k = gx + ',' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(o); };
   for (const [cls, w, , flat] of data.r) { if (cls === 'river') continue; for (let i = 0; i < flat.length - 2; i += 2) { const a = [flat[i], flat[i + 1], flat[i + 2], flat[i + 3], w / 2]; for (let gx = Math.floor((Math.min(a[0], a[2]) - 5) / GS); gx <= Math.floor((Math.max(a[0], a[2]) + 5) / GS); gx++) for (let gy = Math.floor((Math.min(a[1], a[3]) - 5) / GS); gy <= Math.floor((Math.max(a[1], a[3]) + 5) / GS); gy++) put(gx, gy, a); } }
   for (const b of data.b) { const f = b[3]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < f.length; i += 2) { x0 = Math.min(x0, f[i]); x1 = Math.max(x1, f[i]); y0 = Math.min(y0, f[i + 1]); y1 = Math.max(y1, f[i + 1]); }
@@ -114,7 +118,7 @@ export function buildProps(data, ox, oz, quality = 1) {
     }
     // autos en movimiento
     if (MOVE_CLS.has(cls) && len > 30 && w >= 6 && quality > 0) { const cum = [0]; for (let i = 0; i < flat.length - 2; i += 2) cum.push(cum[cum.length - 1] + Math.hypot(flat[i + 2] - flat[i], flat[i + 3] - flat[i + 1]));
-      const nC = Math.min(5, Math.max(1, Math.floor(len / 85 * quality))); const path = { pts: flat, cum, len, w, ow };
+      const nC = Math.min(5, Math.max(1, Math.floor(len / 85 * quality))); const path = { pts: flat, cum, len, w, ow }; paths.push(path);
       for (let k = 0; k < nC; k++) { const h = hash01(flat[0] + k * 13.7, flat[1] + len); const dir = ow > 0 ? 1 : ow < 0 ? -1 : (k % 2 ? 1 : -1); const sp = (cls === 'residential' || cls === 'unclassified' ? 6 : 9) + 4 * h; moving.push({ path, s: (k + 0.3 + 0.4 * h) / nC * len, dir, v: sp, v0: sp, col: CAR_COLS[Math.floor(h * 991) % CAR_COLS.length], k: Math.floor(h * 777) % 3, mv: true, x: 0, z: 0, h: 0, wait: 0 }); }
     }
   }
@@ -163,22 +167,29 @@ export function buildProps(data, ox, oz, quality = 1) {
   for (let k = 0; k < 3; k++) { const list = all.filter(c => c.k === k); if (!list.length) continue; const body = new THREE.InstancedMesh(CARS[k].body, carBodyMat, list.length), det = new THREE.InstancedMesh(CARS[k].det, carDetMat, list.length);
     list.forEach((c, i) => { c.i = i; c.im = [body, det]; tc.set(c.col); body.setColorAt(i, tc); }); body.castShadow = det.castShadow = true; body.frustumCulled = det.frustumCulled = false; out.add(body, det); ims.push(body, det);
     list.forEach(c => { c.len = CARS[k].len; }); }
-  const setM = c => { dummy.position.set(c.x, 0, c.z); dummy.rotation.set(0, c.h, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); c.im[0].setMatrixAt(c.i, dummy.matrix); c.im[1].setMatrixAt(c.i, dummy.matrix); };
+  const endOpts = (P, endI) => { P.eo = P.eo || [null, null]; if (P.eo[endI]) return P.eo[endI]; const pts = P.pts, ex = endI ? pts[pts.length - 2] : pts[0], ez = endI ? pts[pts.length - 1] : pts[1]; const res = [];
+    for (const Q of paths) { if (Q === P) continue; const q = Q.pts; for (let i = 0; i < q.length - 2; i += 2) { const ax = q[i], az = q[i + 1], dx = q[i + 2] - ax, dz = q[i + 3] - az, L2 = dx * dx + dz * dz; if (!L2) continue; const u = Math.max(0, Math.min(1, ((ex - ax) * dx + (ez - az) * dz) / L2)); if (Math.hypot(ex - ax - u * dx, ez - az - u * dz) < 2.5) { const s = Q.cum[i / 2] + u * Math.sqrt(L2); for (const dir of Q.ow > 0 ? [1] : Q.ow < 0 ? [-1] : [1, -1]) if (dir > 0 ? s < Q.len - 3 : s > 3) res.push({ Q, s, dir }); break; } } }
+    return P.eo[endI] = res; };
+  const setM = c => { dummy.position.set(c.x, 0, c.z); dummy.rotation.set(0, c.h, 0); dummy.scale.setScalar(c.gone ? 0.0001 : 1); dummy.updateMatrix(); c.im[0].setMatrixAt(c.i, dummy.matrix); c.im[1].setMatrixAt(c.i, dummy.matrix); };
   for (const c of parked) { c.x += ox; c.z += oz; setM(c); }
   const locate = c => { const P = c.path, pts = P.pts; let i = 0; while (i < P.cum.length - 2 && P.cum[i + 1] < c.s) i++; const seg = P.cum[i + 1] - P.cum[i] || 1, u = (c.s - P.cum[i]) / seg; const dx = pts[2 * i + 2] - pts[2 * i], dz = pts[2 * i + 3] - pts[2 * i + 1], L = Math.hypot(dx, dz) || 1; const hx = dx / L * c.dir, hz = dz / L * c.dir; const lane = P.w / 4 + 0.15;
     c.x = pts[2 * i] + dx * u - hz * lane + ox; c.z = pts[2 * i + 1] + dz * u + hx * lane + oz; c.h = Math.atan2(hx, hz) - Math.PI / 2 + Math.PI; c.hx = hx; c.hz = hz; };
   for (const c of moving) { locate(c); c.h = Math.atan2(c.hx, c.hz) - Math.PI / 2; setM(c); } 
   for (const c of parked) { c.hx = Math.sin(c.h - Math.PI / 2 + Math.PI) * 0; }
   out.userData.cars = all; out.userData.trees = trees.map(p => [p[0] + ox, p[1] + oz]);
+  out.userData.take = c => { c.gone = true; setM(c); for (const im of c.im) im.instanceMatrix.needsUpdate = true; };
   out.userData.update = (dt, px, pz) => { if (!moving.length) return;
-    for (const c of moving) { const P = c.path;
+    for (const c of moving) { if (c.gone) continue; const P = c.path;
       // distancia al jugador y frenado
       const dxp = px - c.x, dzp = pz - c.z, dp = Math.hypot(dxp, dzp); let target = c.v0;
       if (dp < 9) { const ahead = dxp * c.hx + dzp * c.hz, lat = Math.abs(-dxp * c.hz + dzp * c.hx); if (ahead > 0 && lat < 2.4) target = Math.min(target, Math.max(0, (ahead - 4.2) * 1.2)); }
-      for (const o of moving) { if (o === c || o.path !== P || o.dir !== c.dir) continue; const gap = (o.s - c.s) * c.dir - 4.9; if (gap > -2 && gap < 9) target = Math.min(target, Math.max(0, gap) * 1.2); }
+      for (const o of moving) { if (o === c || o.gone || o.path !== P || o.dir !== c.dir) continue; const gap = (o.s - c.s) * c.dir - 4.9; if (gap > -2 && gap < 9) target = Math.min(target, Math.max(0, gap) * 1.2); }
       c.v += (target - c.v) * Math.min(1, dt * 3); c.s += c.dir * c.v * dt;
-      if (c.s > P.len || c.s < 0) { c.s = Math.min(P.len, Math.max(0, c.s)); c.v = 0; c.wait += dt; if (dp > 90 || c.wait > 8) { c.s = c.dir > 0 ? 0 : P.len; c.wait = 0; c.v = c.v0 * .5; } }
-      locate(c); c.h = Math.atan2(c.hx, c.hz) - Math.PI / 2; setM(c); }
+      if (c.s > P.len || c.s < 0) { const endI = c.s > P.len ? 1 : 0; c.s = endI ? P.len : 0; const opts = endOpts(P, endI);
+        if (opts.length) { const ox0 = c.x, oz0 = c.z, h0 = c.ha; const o = opts[Math.floor(hash01(c.s + c.x, c.z + opts.length) * opts.length) % opts.length]; c.path = o.Q; c.s = o.s; c.dir = o.dir; c.v *= 0.55; locate(c); c.bx = ox0 - c.x; c.bz = oz0 - c.z; continue; }
+        c.v = 0; c.wait += dt; if (dp > 90 || c.wait > 8) { c.s = c.dir > 0 ? 0 : P.len; c.wait = 0; c.v = c.v0 * .5; } }
+      locate(c); if (c.bx) { const k = Math.exp(-dt * 2.2); c.bx *= k; c.bz *= k; if (Math.abs(c.bx) + Math.abs(c.bz) < 0.02) c.bx = c.bz = 0; c.x += c.bx; c.z += c.bz; }
+      const th = Math.atan2(c.hx, c.hz) - Math.PI / 2; if (c.ha === undefined) c.ha = th; let dh = th - c.ha; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); c.ha += dh * Math.min(1, dt * 6); c.h = c.ha; setM(c); }
     for (const im of ims) im.instanceMatrix.needsUpdate = true; };
   return out;
 }
