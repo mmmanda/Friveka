@@ -1,0 +1,64 @@
+// Empleados NPC (countryballs con uniforme) dentro de cada local: 1 a 3 por lugar, bandera al azar en cada carga
+import * as THREE from 'three';
+import { FLAGS, flagTexture } from '../flags.js';
+const R = 0.7;
+const sphereGeo = new THREE.SphereGeometry(R, 20, 14), eyeGeo = new THREE.SphereGeometry(0.2, 10, 8), pupGeo = new THREE.SphereGeometry(0.085, 8, 6);
+const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }), pupMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+const flagMats = new Map(), std = new Map(), tagMats = new Map();
+const flagMat = i => { let m = flagMats.get(i); if (!m) { m = new THREE.MeshStandardMaterial({ map: flagTexture(i), roughness: 0.55, metalness: 0.05 }); flagMats.set(i, m); } return m; };
+const col = c => { let m = std.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }); std.set(c, m); } return m; };
+function tagMat(text) { let m = tagMats.get(text); if (m) return m; const c = document.createElement('canvas'); c.width = 320; c.height = 64; const g = c.getContext('2d'); g.fillStyle = 'rgba(11,31,63,.82)'; g.beginPath(); g.roundRect(4, 8, 312, 48, 20); g.fill(); g.fillStyle = '#fff'; g.font = '700 28px system-ui,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 160, 33, 296);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; m = new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true }); tagMats.set(text, m); return m; }
+
+// oficio de cada tipo de lugar: banda del uniforme, sombrero, colores
+const ROLE = {
+  open25: ['Cajero', 'cap', 0xe8402a, 0xe8402a], almacen: ['Almacenero', 'cap', 0x2f6b4f, 0x2f6b4f], mckio: ['Cajero', 'cap', 0xe8402a, 0x222222], tucuman: ['Vendedor', 'cap', 0x2b2478, 0x2b2478],
+  laanonima: ['Cajero', 'cap', 0x1f7a3a, 0x1f7a3a], carrefour: ['Cajero', 'cap', 0x1a4f9c, 0x1a4f9c], mostaza: ['Cocinero', 'chef', 0xcd2a30, 0xffffff], kfc: ['Cocinero', 'chef', 0xd3202b, 0xffffff],
+  mcdonalds: ['Empleado', 'cap', 0xd4202b, 0xd4202b], starbucks: ['Barista', 'cap', 0x00704a, 0x00704a], escuela: ['Docente', 'mortar', 0x2a4a80, 0x111111], kinder: ['Maestra jardinera', 'bow', 0xf08fb2, 0xffe36a],
+  comunitario: ['Asistente', 'none', 0x8a5f3c, 0], biblioteca: ['Bibliotecario', 'glasses', 0x7a5a3a, 0], salud: ['Enfermero', 'nurse', 0xf2f2f2, 0xffffff], comisaria: ['Policía', 'police', 0x14213d, 0x14213d],
+  kiosco_mun: ['Kiosquero', 'cap', 0x2a6bd6, 0x2a6bd6], cef: ['Entrenador', 'cap', 0x2c9e50, 0x2c9e50], paseo: ['Seguridad', 'police', 0x1b1b1f, 0x1b1b1f], rodriguez: ['Comerciante', 'cap', 0x2f6b4f, 0x2f6b4f],
+  municipalidad: ['Empleado municipal', 'none', 0x74c3ec, 0], centro_atencion: ['Atención al público', 'none', 0x8c1a1f, 0], zapatillas: ['Vendedor', 'cap', 0xffd400, 0x111214],
+};
+function ball(role) {
+  const [label, hat, band, hc] = role; const g = new THREE.Group(); const fi = Math.floor(Math.random() * FLAGS.length);
+  const body = new THREE.Mesh(sphereGeo, flagMat(fi)); body.position.y = R; body.castShadow = true; g.add(body);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(R * 0.8, R * 1.3, s * 0.24); e.scale.set(0.6, 1, 1); g.add(e); const p = new THREE.Mesh(pupGeo, pupMat); p.position.set(R * 0.8 + 0.12, R * 1.3, s * 0.24); g.add(p); }
+  // uniforme: faja alrededor del cuerpo
+  const bm = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.015, R * 1.015, 0.3, 24, 1, true), col(band)); bm.position.y = R * 0.55; g.add(bm);
+  const top = R * 2, add = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, col(c)); m.position.set(x, y, z); g.add(m); return m; };
+  if (hat === 'cap') { add(new THREE.SphereGeometry(R * 0.62, 14, 8, 0, 6.283, 0, 1.45), hc, 0, top - 0.12, 0); add(new THREE.BoxGeometry(0.4, 0.05, 0.5), hc, R * 0.62, top - 0.15, 0); }
+  else if (hat === 'chef') { add(new THREE.CylinderGeometry(0.3, 0.26, 0.5, 12), hc, 0, top + 0.15, 0); add(new THREE.SphereGeometry(0.34, 10, 8), hc, 0, top + 0.5, 0); }
+  else if (hat === 'police') { add(new THREE.CylinderGeometry(R * 0.55, R * 0.62, 0.3, 14), hc, 0, top - 0.02, 0); add(new THREE.BoxGeometry(0.42, 0.04, 0.5), 0x111111, R * 0.6, top - 0.12, 0); add(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 10), 0xf2c230, R * 0.56, top + 0.02, 0).rotation.z = Math.PI / 2; }
+  else if (hat === 'mortar') { add(new THREE.BoxGeometry(0.9, 0.06, 0.9), hc, 0, top + 0.08, 0); add(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12), hc, 0, top - 0.04, 0); }
+  else if (hat === 'nurse') { add(new THREE.BoxGeometry(0.6, 0.3, 0.6), 0xffffff, 0, top + 0.02, 0); add(new THREE.BoxGeometry(0.02, 0.2, 0.08), 0xd23b34, 0.31, top + 0.02, 0); add(new THREE.BoxGeometry(0.02, 0.08, 0.2), 0xd23b34, 0.31, top + 0.02, 0); }
+  else if (hat === 'bow') { add(new THREE.BoxGeometry(0.2, 0.28, 0.4), hc, R * 0.9, R * 0.62, 0); add(new THREE.SphereGeometry(0.12, 8, 6), hc, R * 1.0, R * 0.62, 0); }
+  else if (hat === 'glasses') { for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 6, 14), col(0x222222)); r.position.set(R * 0.83, R * 1.3, s * 0.24); r.rotation.y = Math.PI / 2; g.add(r); } }
+  const tag = new THREE.Sprite(tagMat(label)); tag.scale.set(2.4, 0.6, 1); tag.position.y = R * 2 + 0.9; tag.visible = false; g.add(tag);
+  return { g, body, tag, ph: Math.random() * 9 };
+}
+
+// posiciones (u,v canónicas) según el tipo de local
+function spots(b, s, n) {
+  const W = b.W, D = b.D, k = s.kind, out = [];
+  if (k === 'kfc' || k === 'mcdonalds' || k === 'starbucks' || k === 'mostaza') { const cv = (s.mall ? Math.min(30, D - 7) : Math.min(D * 0.58, D - 7)) + 1.9; for (let i = 0; i < n; i++) out.push([Math.min(W - 6, 8 + i * 6 + b.R('s' + i) * 3), cv]); }
+  else { const du = s.doorU ?? W / 2; for (let i = 0; i < n; i++) out.push([Math.max(2, Math.min(W - 2, du + (i % 2 ? 1 : -1) * (3.6 + Math.floor(i / 2) * 2.6))), 2.4]); }
+  if (k === 'paseo') { out.length = 0; for (let i = 0; i < n; i++) out.push([i % 2 ? 128 : 174, 8 + i * 9]); } // vigilantes cerca de la entrada, a los costados del carril central
+  return out;
+}
+
+const REG = new Set();
+export function buildStaff(b, s, list) {
+  const role = ROLE[s.kind]; if (!role) return; const n = 1 + Math.floor(Math.random() * 3);
+  const fx = b.X(0, 0) - b.X(0, 1), fz = b.Z(0, 0) - b.Z(0, 1); const hd = Math.atan2(-fz, fx); // mirando hacia la puerta
+  for (const [u, v] of spots(b, s, n)) { const o = ball(role); o.x = b.X(u, v); o.z = b.Z(u, v); o.hd = hd; o.g.position.set(o.x, 0.25, o.z); o.g.rotation.y = hd; list.push(o); }
+}
+export function staffGroup(list, i, j) {
+  const g = new THREE.Group(); for (const o of list) g.add(o.g); const rec = { g, list, ox: i * 4000, oz: j * 4000 }; REG.add(rec); return g;
+}
+// anima solo a los cercanos; saluda mirando al jugador
+export function staffUpdate(dt, px, pz, t) {
+  for (const r of REG) { if (!r.g.parent) { REG.delete(r); continue; }
+    for (const o of r.list) { const dx = px - (o.x + r.ox), dz = pz - (o.z + r.oz), d2 = dx * dx + dz * dz, vis = d2 < 90 * 90; if (o.g.visible !== vis) o.g.visible = vis; if (!vis) continue;
+      o.tag.visible = d2 < 12 * 12; let tgt = o.hd; if (d2 < 6 * 6) tgt = Math.atan2(-dz, dx); let dh = tgt - o.g.rotation.y; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); o.g.rotation.y += dh * Math.min(1, dt * 5);
+      const sq = 1 + Math.sin(t * 2 + o.ph) * 0.02; o.body.scale.set(1 / sq, sq, 1 / sq); } }
+}

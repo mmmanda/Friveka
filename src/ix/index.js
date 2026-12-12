@@ -6,6 +6,8 @@ import * as FD from './food.js';
 import * as SC from './school.js';
 import * as CV from './civic.js';
 import * as ML from './mall.js';
+import { buildStaff, staffGroup, staffUpdate } from './staff.js';
+export { staffUpdate };
 
 const BY_ID = new Map(), BY_TILE = new Map(); let LOADED = false;
 export async function loadInteriors(url = './data/interiors.json') {
@@ -24,7 +26,7 @@ const EXT = {}; export function register(kind, fn) { KINDS[kind] = fn; }
 function generic(b) { b.solid(0, 0, b.W, b.D, 0, 6, 0xcccccc); }
 // construye los interiores de la tesela i,j; devuelve { group, cols }
 export function buildTileInteriors(i, j) {
-  const list = BY_TILE.get(i + '_' + j); if (!list) return null; const store = new Store(); const grp = new THREE.Group();
-  for (const s of list) { const b = new B(s, store); try { (KINDS[s.kind] || generic)(b, s); } catch (e) { console.warn('interior', s.key, e); } }
-  store.meshes(grp); return { group: grp, cols: store.cols, stairs: store.stairs };
+  const list = BY_TILE.get(i + '_' + j); if (!list) return null; const store = new Store(); const grp = new THREE.Group(); const staff = [];
+  for (const s of list) { const b = new B(s, store); try { (KINDS[s.kind] || generic)(b, s); } catch (e) { console.warn('interior', s.key, e); } try { buildStaff(b, s, staff); } catch (e) { console.warn('staff', s.key, e); } }
+  store.meshes(grp); if (staff.length) grp.add(staffGroup(staff, i, j)); return { group: grp, cols: store.cols, stairs: store.stairs };
 }

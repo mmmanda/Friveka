@@ -13,12 +13,12 @@ export function makeBalls(data, ox, oz, quality, roads) {
   const group = new THREE.Group(), balls = []; if (quality <= 0) return null;
   for (const [cls, w, , flat] of data.r) { if (!roads.has(cls) || w < 6) continue; const cum = [0]; for (let i = 0; i < flat.length - 2; i += 2) cum.push(cum[cum.length - 1] + Math.hypot(flat[i + 2] - flat[i], flat[i + 3] - flat[i + 1])); const len = cum[cum.length - 1]; if (len < 25) continue;
     const n = Math.min(3, Math.floor(len / 90 * quality)); for (let k = 0; k < n && balls.length < 36; k++) {
-      const h = hash(flat[0] + k * 7.3, flat[1] + len); const fi = Math.floor(hash(flat[1] * 1.3 + k, flat[0]) * FLAGS.length);
+      const h = Math.random(); const fi = Math.floor(Math.random() * FLAGS.length);
       const g = new THREE.Group(); const body = new THREE.Mesh(sphereGeo, ballMat(fi)); body.castShadow = true; g.add(body);
       for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(R * 0.8, R * 0.3, s * 0.24); e.scale.set(0.6, 1, 1); g.add(e); }
       const lab = new THREE.Sprite(labelMat(fi)); lab.scale.set(2.0, 0.5, 1); lab.position.y = R * 2 + 0.55; lab.visible = false; g.add(lab); body.position.y = R;
       g.children.forEach(c => { if (c !== body && c !== lab) c.position.y += R; });
-      group.add(g); balls.push({ g, body, lab, flat, cum, len, w, s: h * len, dir: h > 0.5 ? 1 : -1, side: k % 2 ? 1 : -1, v: 0.9 + hash(k, h) * 1.1, wait: 0, hd: 0, x: 0, z: 0, ph: h * 9, fi, face: false }); } }
+      group.add(g); balls.push({ g, body, lab, flat, cum, len, w, s: h * len, dir: h > 0.5 ? 1 : -1, side: k % 2 ? 1 : -1, v: 0.9 + Math.random() * 1.1, wait: 0, hd: 0, x: 0, z: 0, ph: h * 9, fi, face: false }); } }
   if (!balls.length) return null;
   const place = (b, dt) => { const f = b.flat, cum = b.cum; let i = 0; while (i < cum.length - 2 && cum[i + 1] < b.s) i++; const sg = cum[i + 1] - cum[i] || 1, u = (b.s - cum[i]) / sg; const dx = f[2 * i + 2] - f[2 * i], dz = f[2 * i + 3] - f[2 * i + 1], L = Math.hypot(dx, dz) || 1; const off = b.side * (b.w / 2 + 1.5);
     b.x = f[2 * i] + dx * u - dz / L * off + ox; b.z = f[2 * i + 1] + dz * u + dx / L * off + oz; b.mx = dx / L * b.dir; b.mz = dz / L * b.dir; };
