@@ -102,6 +102,7 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
     if (pedalBrake) v -= Math.sign(v) * Math.min(Math.abs(v), 12 * dt);
   }
   if (hb) v -= Math.sign(v) * Math.min(Math.abs(v), 38 * dt);
+  if (c.broken) v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - 12 * dt); // roto: solo se frena, ni adelante ni marcha atrás
   if (c.cond === undefined) c.cond = 100; const wearK = (Math.max(...CAR_LEN) / c.len) ** 2; if (!c.broken) { c.cond = Math.max(0, c.cond - Math.abs(c.v) * dt / 1000 * 1.2 * wearK); if (c.cond <= 0) { c.broken = true; toast('🔧 El auto se rompió por el desgaste. Bajá y buscá otro.'); } }
   let vmax = 34 * boost * (c.broken ? 0 : 0.55 + 0.45 * c.cond / 100); if (auto && q0 && q0.e < 0.6) vmax = Math.min(vmax, speedLimit(q0.cls) / 3.6);
   if (v > vmax) v = Math.max(vmax, Math.min(v, c.v) - 14 * dt); v = Math.max(-9, v);
