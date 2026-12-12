@@ -40,12 +40,17 @@ export function initVR(o) {
     hudT -= dt; if (hudT <= 0) { hudT = 0.25; drawPanel(act.hud()); }
   }
   async function enter() {
-    if (!navigator.xr) { alert('Este navegador no tiene WebXR. Abrí la página en el Navegador de Meta Quest.'); return; }
+    const info = `[${location.href}] ${navigator.userAgent}${window.self !== window.top ? ' [dentro de un iframe]' : ''}`;
+    if (!navigator.xr) { alert('Este navegador no expone WebXR (navigator.xr).\n' + info); return; }
+    let ok = false; try { ok = await navigator.xr.isSessionSupported('immersive-vr'); } catch (e) { ok = false; }
+    if (!ok) { alert('El navegador dice que NO soporta immersive-vr.\nAbrí la página directo en el Navegador de Meta Quest (no dentro de itch.io ni de otra app).\n' + info); return; }
+    let s = null, err = null;
+    for (const opt of [{ optionalFeatures: ['local-floor', 'bounded-floor'] }, {}]) { try { s = await navigator.xr.requestSession('immersive-vr', opt); break; } catch (e) { err = e; } }
+    if (!s) { alert('No se pudo iniciar la sesión VR: ' + (err && (err.name + ' · ' + err.message)) + '\n' + info); return; }
     try {
-      const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
       s.addEventListener('end', () => { on = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); joy.x = joy.y = 0; for (const k of ['up', 'down', 'run', 'acc', 'brk']) setBtn(k, false); });
       await renderer.xr.setSession(s); act.start();
-    } catch (e) { alert('No se pudo iniciar VR: ' + e.message); }
+    } catch (e) { alert('Error al arrancar VR: ' + e.name + ' · ' + e.message); try { s.end(); } catch (_) {} }
   }
   return { update, enter, rig, isOn: () => on };
 }
