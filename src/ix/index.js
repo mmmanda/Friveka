@@ -1,0 +1,28 @@
+// Interiores: carga los edificios con interior y los construye por tesela
+import * as THREE from 'three';
+import { B, Store } from './core.js';
+import * as SH from './shops.js';
+import * as FD from './food.js';
+import * as SC from './school.js';
+import * as CV from './civic.js';
+
+const BY_ID = new Map(), BY_TILE = new Map(); let LOADED = false;
+export async function loadInteriors(url = './data/interiors.json') {
+  try { const list = await (await fetch(url)).json(); for (const s of list) { BY_ID.set(s.id, s); const k = s.tile[0] + '_' + s.tile[1]; (BY_TILE.get(k) || BY_TILE.set(k, []).get(k)).push(s); } LOADED = true; } catch (e) { console.warn('interiores', e); }
+}
+export const isCustom = (id) => BY_ID.has(id);
+const KINDS = {
+  open25: (b) => SH.open25(b), almacen: (b, s) => SH.almacen(b, s.name, s.roads), mckio: (b) => SH.mckio(b), tucuman: (b) => SH.tucuman(b),
+  laanonima: (b) => SH.laanonima(b), carrefour: (b) => SH.carrefour(b),
+  mostaza: (b) => FD.fastfood(b, 'mostaza'), kfc: (b) => FD.fastfood(b, 'kfc'), mcdonalds: (b) => FD.fastfood(b, 'mcdonalds'), starbucks: (b) => FD.fastfood(b, 'starbucks'),
+  escuela: (b, s) => SC.escuela(b, s), kinder: (b, s) => SC.kinder(b, s), comunitario: (b, s) => CV.comunitario(b, s), biblioteca: (b, s) => CV.biblioteca(b, s), salud: (b, s) => CV.salud(b, s),
+  comisaria: (b, s) => CV.comisaria(b, s), kiosco_mun: (b, s) => CV.kioscoMun(b, s), cef: (b, s) => CV.cef(b, s), paseo: (b, s) => CV.paseo(b, s), rodriguez: (b, s) => CV.rodriguez(b, s),
+};
+const EXT = {}; export function register(kind, fn) { KINDS[kind] = fn; }
+function generic(b) { b.solid(0, 0, b.W, b.D, 0, 6, 0xcccccc); }
+// construye los interiores de la tesela i,j; devuelve { group, cols }
+export function buildTileInteriors(i, j) {
+  const list = BY_TILE.get(i + '_' + j); if (!list) return null; const store = new Store(); const grp = new THREE.Group();
+  for (const s of list) { const b = new B(s, store); try { (KINDS[s.kind] || generic)(b, s); } catch (e) { console.warn('interior', s.key, e); } }
+  store.meshes(grp); return { group: grp, cols: store.cols, stairs: store.stairs };
+}

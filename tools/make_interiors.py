@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Genera data/interiors.json: edificios con interior (Sector 1).  Uso: python3 tools/make_interiors.py"""
+import json, math, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TD = os.path.join(ROOT, 'data/world/tiles'); T = 4000
+cache = {}
+def tile(i, j):
+    k = f'{i}_{j}'
+    if k not in cache:
+        f = f'{TD}/{k}.json'; cache[k] = json.load(open(f)) if os.path.exists(f) else {'b': [], 'p': [], 'r': [], 'a': []}
+    return cache[k]
+def inside(f, x, z):
+    c = False; n = len(f) // 2
+    for a in range(n):
+        b = (a + 1) % n; x1, z1, x2, z2 = f[2*a], f[2*a+1], f[2*b], f[2*b+1]
+        if (z1 > z) != (z2 > z) and x < (x2 - x1) * (z - z1) / (z2 - z1) + x1: c = not c
+    return c
+def rect_in(f, r):
+    x0, z0, x1, z1 = r
+    for k in range(0, 9):
+        t = k / 8
+        for (x, z) in ((x0 + (x1 - x0) * t, z0), (x0 + (x1 - x0) * t, z1), (x0, z0 + (z1 - z0) * t), (x1, z0 + (z1 - z0) * t)):
+            if not inside(f, x, z): return False
+    return True
+def best_rect(f):
+    xs = sorted(set(f[0::2])); zs = sorted(set(f[1::2])); best = None; ba = 0
+    # candidatos: vértices y puntos intermedios
+    def grid(v):
+        lo, hi = min(v), max(v); return sorted(set(v + [lo + (hi - lo) * k / 16 for k in range(17)]))
+    cx = grid(xs); cz = grid(zs)
+    for a in range(len(cx)):
+        for b in range(a + 1, len(cx)):
+            for c in range(len(cz)):
+                for d in range(c + 1, len(cz)):
+                    ar = (cx[b] - cx[a]) * (cz[d] - cz[c])
+                    if ar <= ba: continue
+                    if rect_in(f, (cx[a], cz[c], cx[b], cz[d])): best = (cx[a], cz[c], cx[b], cz[d]); ba = ar
+    return best
+def door_side(t, r, prefer=None):
+    if prefer: return prefer
+    x0, z0, x1, z1 = r; best = None; bd = 1e9
+    mids = {'N': ((x0 + x1) / 2, z0 - 8), 'S': ((x0 + x1) / 2, z1 + 8), 'W': (x0 - 8, (z0 + z1) / 2), 'E': (x1 + 8, (z0 + z1) / 2)}
+    for side, (mx, mz) in mids.items():
+        for rr in t['r']:
+            if rr[0] in ('river', 'footway', 'track', 'path'): continue
+            p = rr[3]
+            for i in range(0, len(p) - 2, 2):
+                ax, az, bx, bz = p[i], p[i+1], p[i+2], p[i+3]; dx, dz = bx - ax, bz - az; L = dx*dx + dz*dz
+                u = max(0, min(1, ((mx - ax) * dx + (mz - az) * dz) / L)) if L else 0
+                d = math.hypot(mx - ax - u * dx, mz - az - u * dz) - rr[1] / 2
+                if d < bd: bd = d; best = side
+    return best
+def inner_roads(t, r):
+    x0, z0, x1, z1 = r; out = []
+    for rr in t['r']:
+        p = rr[3]; pts = [(p[i], p[i+1]) for i in range(0, len(p), 2)]
+        if any(x0 - 1 <= x <= x1 + 1 and z0 - 1 <= z <= z1 + 1 for x, z in pts) and max(abs(a - b) for (a, _), (b, _) in zip(pts, pts[1:] + pts[:1])) < 1500:
+            seg = [v for xy in pts for v in xy]; out.append({'cls': rr[0], 'w': rr[1], 'name': rr[2], 'pts': [round(v, 1) for v in seg]})
+    return out
+# (clave, x, z, tipo, marca/nombre, puerta opcional)
+TG = [
+ ('jardin2', -1505, 2927, 'kinder', 'Jardín Infantil N2 "El Oso Celeste"', None),
+ ('comunitario1', -1233, 2898, 'comunitario', 'Centro Comunitario Sector 1', None),
+ ('almacen_romano', -974, 2794, 'almacen', 'Almacén Barrio Romano', None),
+ ('escuela1', -937, 2441, 'escuela', 'Escuela Primaria y Secundaria N1 "Fransisco de Aguirre"', None),
+ ('almacen_manantial', -782, 2292, 'almacen', 'Almacén Barrio Manantial', None),
+ ('escuela5', -629, 2598, 'escuela', 'Escuela Secundaria N5 "Canasto de estudio"', None),
+ ('jardin6', -665, 2633, 'kinder', 'Jardín de Infantes N6 "Alfombra de tigre"', None),
+ ('laanonima', -227, 2777, 'laanonima', 'La Anónima', None),
+ ('tucuman', -179, 2600, 'tucuman', 'Tucumán Kiosco Ciudad de Friveka', None),
+ ('biblioteca1', -179, 2297, 'biblioteca', 'Biblioteca pública y escolar Sector 1', None),
+ ('escuela3', -103, 2222, 'escuela', 'Escuela Provincial N3 "Castro"', None),
+ ('escuela4', -28, 2898, 'escuela', 'Escuela Católica Primaria N4 "San Nicolás"', None),
+ ('escuela8', 273, 2485, 'escuela', 'Escuela N8 "La Madrid"', None),
+ ('salud1', 348, 2822, 'salud', 'Centro de Salud Sector 1', 'S'),
+ ('escuela7', 574, 1692, 'escuela', 'Escuela Nacional N7 "Friveka"', None),
+ ('paseo1', 650, 2373, 'paseo', 'Paseo Libertad Sector 1', 'W'),
+ ('kfc1', 586, 2433, 'kfc', 'KFC Sector 1', 'E'),
+ ('mcd1', 584, 2370, 'mcdonalds', "McDonald's Sector 1", 'E'),
+ ('starbucks1', 582, 2305, 'starbucks', 'Starbucks Sector 1', 'E'),
+ ('mckio1', 720, 2426, 'mckio', 'McKio - Sector 1', 'W'),
+ ('carrefour1', 741, 2320, 'carrefour', 'Carrefour Sector 1', 'W'),
+ ('mostaza1', 71, 2778, 'mostaza', 'Mostaza', None),
+ ('kiosco_mun1', 527, 1442, 'kiosco_mun', 'Kiosco Municipal 1', None),
+ ('comisaria1', 725, 936, 'comisaria', 'Comisaría Sector 1', None),
+ ('almacen_rodriguez', 901, 2751, 'rodriguez', 'Almacén y Paseo Rodríguez', 'W'),
+]
+for n, (x, z) in enumerate([(-1416, 2236), (-1140, 2867), (-570, 2325), (-570, 2923), (-1560, 2658), (30, 2779), (366, 2406), (542, 2841), (1000, 2841)]):
+    TG.append((f'open25_{n+1}', x, z, 'open25', 'OPEN 25HS!', None))
+out = []
+for key, x, z, kind, name, pref in TG:
+    i, j = math.floor(x / T), math.floor(z / T); t = tile(i, j); X, Z = x - T * i, z - T * j
+    poi = [q for q in t['p'] if abs(q[1] - X) < 25 and abs(q[2] - Z) < 25]; ids = [q[0] for q in poi]
+    bs = [b for b in t['b'] if b[0] in ids and (b[0].startswith('w') or b[0].startswith('wc'))] or [b for b in t['b'] if inside(b[3], X, Z)]
+    if kind == 'tucuman': bs = [b for b in t['b'] if b[0] == 'w2012']
+    if kind in ('kfc', 'mcdonalds', 'starbucks', 'carrefour', 'mckio'): bs = [b for b in bs if b[0] != 'w2068'] or bs
+    if not bs: print('SIN EDIFICIO', key); continue
+    b = bs[0] if kind != 'paseo' else [b for b in t['b'] if b[0] == 'w2068'][0]
+    f = b[3]; r = best_rect(f)
+    if kind == 'salud': r = (r[0], r[1], r[2], 2822.0 - 0)  # el estacionamiento (calle interior) queda al sur
+    d = door_side(t, r, pref)
+    e = {'key': key, 'id': b[0], 'tile': [i, j], 'kind': kind, 'name': name, 'rect': [round(v, 1) for v in r], 'door': d, 'poly': f, 'h0': b[1]}
+    if kind == 'rodriguez': e['doorU'] = round(2753 - r[1], 1)
+    if kind in ('paseo', 'salud', 'almacen', 'rodriguez'): e['roads'] = inner_roads(t, r)
+    out.append(e)
+# CEF Municipal 1: es un 'pitch' sin edificio; se le construye uno techado con entrada única
+out.append({'key': 'cef1', 'id': 'cef1', 'tile': [-1, 0], 'kind': 'cef', 'name': 'CEF Municipal 1', 'rect': [4000 - 254.0, 1767.9, 4000 + 47.1, 2070.4], 'door': 'S', 'poly': [], 'h0': 12})
+json.dump(out, open(os.path.join(ROOT, 'data/interiors.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+for e in out: print(e['key'], e['id'], e['kind'], [round(v) for v in e['rect']], 'W', round(e['rect'][2]-e['rect'][0]), 'D', round(e['rect'][3]-e['rect'][1]), e['door'], len(e.get('roads', [])))

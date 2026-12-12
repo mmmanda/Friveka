@@ -1,0 +1,91 @@
+// Carteles y logos dibujados con canvas (réplicas estilizadas de las referencias: assets/ref/*)
+import { labelMat } from './core.js';
+
+const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+const star = (g, cx, cy, R, r, n = 5, rot = -Math.PI / 2) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = rot + i * Math.PI / n, d = i % 2 ? r : R; g.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d); } g.closePath(); };
+function fit(g, text, font, maxW, size) { // achica la letra hasta que entre
+  let s = size; do { g.font = font.replace('{s}', s + 'px'); if (g.measureText(text).width <= maxW) break; s -= 2; } while (s > 10); return s;
+}
+
+export function textSign(text, bg, fg, { w = 1024, h = 256, font = 'bold {s} Arial, sans-serif', sub = '', subFg, border, italic = false } = {}) {
+  return labelMat('t:' + text + bg + fg + sub, w, h, (g) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h); if (border) { g.strokeStyle = border; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10); }
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const f = (italic ? 'italic ' : '') + font; const sz = fit(g, text, f, w * 0.92, sub ? h * 0.5 : h * 0.62); g.font = f.replace('{s}', sz + 'px'); g.fillText(text, w / 2, sub ? h * 0.42 : h / 2);
+    if (sub) { g.fillStyle = subFg || fg; const s2 = fit(g, sub, 'bold {s} Arial', w * 0.9, h * 0.22); g.font = 'bold ' + s2 + 'px Arial'; g.fillText(sub, w / 2, h * 0.8); }
+  });
+}
+export const open25 = () => labelMat('open25', 1024, 256, (g, w, h) => {
+  g.fillStyle = '#e3202a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10);
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = 'italic 900 120px Arial Black, Arial';
+  const wO = g.measureText('OPEN').width, wH = g.measureText('HS').width; const R = 104; const total = wO + 30 + R * 2 + 30 + wH + 60; let x = (w - total) / 2;
+  g.fillText('OPEN', x, h * 0.5); x += wO + 30; const cx = x + R;
+  g.fillStyle = '#ffd400'; g.beginPath(); g.arc(cx, h * 0.5, R + 12, 0, 7); g.fill(); g.fillStyle = '#1b4fb8'; g.beginPath(); g.arc(cx, h * 0.5, R, 0, 7); g.fill();
+  g.fillStyle = '#ffd400'; for (let i = 0; i < 9; i++) { const a = Math.PI * 0.2 + i * (Math.PI * 0.6 / 8); star(g, cx + Math.cos(a) * (R - 16), h * 0.5 + Math.sin(a) * (R - 16), 10, 4.5); g.fill(); }
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'italic 900 90px Arial Black, Arial'; g.fillText('25', cx, h * 0.44);
+  x += R * 2 + 30; g.textAlign = 'left'; g.font = 'italic 900 120px Arial Black, Arial'; g.fillStyle = '#fff'; g.fillText('HS', x, h * 0.5); x += wH + 12; g.fillStyle = '#ffd400'; g.fillText('!', x, h * 0.5);
+  g.fillStyle = '#fff'; g.font = 'bold 30px Arial'; g.textAlign = 'right'; g.fillText('DRUGSTORES', w - 30, h * 0.9);
+});
+export const laanonima = () => labelMat('laanonima', 1024, 200, (g, w, h) => {
+  g.fillStyle = '#f4f6f8'; g.fillRect(0, 0, w, h); g.fillStyle = '#1d47a3'; rr(g, 40, 30, 130, 140, 10); g.fill(); g.fillStyle = '#fff'; g.font = 'italic 900 100px Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LA', 105, 100);
+  g.fillStyle = '#2a58bd'; g.textAlign = 'left'; g.font = 'italic 900 128px Arial Black, Arial'; g.fillText('LA ANÓNIMA', 200, 104);
+});
+export const tucuman = () => labelMat('tucuman', 1024, 300, (g, w, h) => {
+  g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c9c9c4'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+  // mascota (golosina amarilla con cara)
+  g.save(); g.translate(120, 150); g.rotate(-0.15); g.fillStyle = '#f2c230'; g.beginPath(); g.moveTo(-60, -80); g.lineTo(60, -70); g.lineTo(50, 60); g.lineTo(-50, 70); g.closePath(); g.fill(); g.strokeStyle = '#8a6a10'; g.lineWidth = 5; g.stroke();
+  g.fillStyle = '#d93a2b'; g.font = '900 64px Arial Black'; g.textAlign = 'center'; g.fillText('Tk', 0, 30); g.fillStyle = '#222'; g.beginPath(); g.arc(-18, -28, 6, 0, 7); g.arc(18, -28, 6, 0, 7); g.fill(); g.restore();
+  g.fillStyle = '#2b2478'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '900 120px Arial Black, Arial'; g.fillText('TUCUMAN', 250, 96); g.font = '900 100px Arial Black, Arial'; g.fillText('KIOSCO', 380, 196);
+  g.fillStyle = '#2b2478'; g.font = 'italic 36px Georgia, serif'; g.textAlign = 'right'; g.fillText('Una Dulce Costumbre', w - 50, 268);
+});
+export const mostaza = () => labelMat('mostaza', 1024, 220, (g, w, h) => { g.fillStyle = '#d6232a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '900 170px Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Mostaza', w / 2, h / 2 + 6); });
+export const mostazaPole = () => labelMat('mostazaPole', 256, 320, (g) => { g.fillStyle = '#1a1a1c'; g.fillRect(0, 0, 256, 320); g.fillStyle = '#d6232a'; g.beginPath(); g.arc(128, 120, 100, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '900 130px Arial Black'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('M', 128, 122); g.font = 'bold 44px Arial'; g.fillText('Auto24', 128, 270); }, {});
+export const kfc = () => labelMat('kfc', 400, 400, (g) => {
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 400, 400); g.fillStyle = '#d3202b'; for (let i = 0; i < 5; i++) g.fillRect(i * 80, 0, 40, 400);
+  g.fillStyle = '#fff'; rr(g, 40, 20, 320, 280, 20); g.fill(); g.fillStyle = '#d3202b'; g.fillRect(40, 20, 320, 22);
+  // coronel estilizado
+  g.fillStyle = '#f5f5f5'; g.beginPath(); g.arc(200, 150, 80, 0, 7); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#222'; g.fillRect(140, 115, 50, 12); g.fillRect(210, 115, 50, 12); g.fillRect(165, 190, 70, 16);
+  g.fillStyle = '#d3202b'; g.beginPath(); g.moveTo(170, 232); g.lineTo(230, 232); g.lineTo(200, 262); g.closePath(); g.fill();
+  g.fillStyle = '#fff'; g.fillRect(0, 310, 400, 90); g.fillStyle = '#d3202b'; g.fillRect(20, 320, 360, 70); g.fillStyle = '#fff'; g.font = '900 56px Arial Black'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KFC', 200, 355);
+});
+export const kfcWide = () => labelMat('kfcWide', 512, 128, (g, w, h) => { g.fillStyle = '#2d2f34'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '900 90px Arial Black'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KFC', w / 2, h / 2 + 4); });
+export const mcd = () => labelMat('mcd', 512, 512, (g) => { // arcos dorados
+  g.fillStyle = '#d4202b'; g.fillRect(0, 380, 512, 132); g.fillStyle = '#ffbc0d'; g.lineCap = 'round'; g.lineWidth = 62; g.strokeStyle = '#ffbc0d'; g.beginPath(); g.moveTo(96, 400); g.bezierCurveTo(70, 80, 250, 60, 256, 330); g.bezierCurveTo(262, 60, 442, 80, 416, 400); g.stroke();
+  g.fillStyle = '#fff'; g.font = 'bold 56px Arial'; g.textAlign = 'center'; g.fillText("McDonald's", 256, 460);
+}, {});
+export const mcdArch = () => labelMat('mcdArch', 256, 256, (g) => { g.clearRect(0, 0, 256, 256); g.strokeStyle = '#ffbc0d'; g.lineCap = 'round'; g.lineWidth = 36; g.beginPath(); g.moveTo(40, 220); g.bezierCurveTo(26, 30, 120, 24, 128, 170); g.bezierCurveTo(136, 24, 230, 30, 216, 220); g.stroke(); }, { alpha: true });
+export const mcdName = () => labelMat('mcdName', 1024, 200, (g, w, h) => { g.fillStyle = '#2b2b2e'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 130px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText("McDonald's", w / 2, h / 2 + 6); });
+export const mccafe = () => labelMat('mccafe', 256, 128, (g, w, h) => { g.fillStyle = '#d4202b'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'italic bold 60px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('McCafé', w / 2, h / 2); });
+export const starbucks = () => labelMat('starbucks', 512, 512, (g) => {
+  g.clearRect(0, 0, 512, 512); g.fillStyle = '#00704a'; g.beginPath(); g.arc(256, 256, 250, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(256, 256, 150, 0, 7); g.fill(); g.fillStyle = '#00704a'; g.beginPath(); g.arc(256, 256, 138, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(256, 256, 112, 0, 7); g.fill(); g.fillStyle = '#00704a'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i < 18; i++) { const a = -Math.PI * 1.1 + i * 0.205, r = 196; g.save(); g.translate(256 + Math.cos(a) * r, 256 + Math.sin(a) * r); g.rotate(a + Math.PI / 2); g.fillStyle = '#fff'; g.fillText('STARBUCKS COFFEE'[i] || '·', 0, 0); g.restore(); }
+  g.fillStyle = '#00704a'; g.beginPath(); g.arc(256, 230, 46, 0, 7); g.fill(); g.fillRect(190, 270, 132, 40); star(g, 256, 140, 22, 9); g.fill();
+}, { alpha: true });
+export const driveThru = () => labelMat('drive', 512, 128, (g, w, h) => { g.fillStyle = '#26282c'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 54px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DRIVE THRU  ➤', w / 2, h / 2); });
+export const mckio = () => labelMat('mckio', 1024, 256, (g, w, h) => {
+  g.fillStyle = '#e8402a'; g.fillRect(0, 0, w, h); g.fillStyle = '#1b2f8a'; g.font = '900 150px Arial Black'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('Mc', 180, 128); g.fillStyle = '#f7d21a'; g.fillText('K', 400, 128); g.fillStyle = '#1b2f8a'; g.fillText('io', 590, 128);
+  g.save(); g.translate(540, 110); g.fillStyle = '#f7d21a'; g.fillRect(-20, -60, 50, 100); g.restore();
+  g.fillStyle = '#fff'; g.font = 'bold 26px Arial'; g.textAlign = 'left'; g.fillText('SALDO VIRTUAL · FOTOCOPIAS · IMPRESIONES · GASEOSA', 30, 36); g.fillText('ART. ALMACÉN · GOLOSINAS · CIGARRILLOS', 30, 224);
+});
+export const carrefour = () => labelMat('carrefour', 1024, 200, (g, w, h) => {
+  g.fillStyle = '#f6f7f9'; g.fillRect(0, 0, w, h); g.fillStyle = '#e1001a'; g.beginPath(); g.moveTo(40, 100); g.lineTo(130, 30); g.lineTo(130, 170); g.closePath(); g.fill();
+  g.strokeStyle = '#0b3d91'; g.lineWidth = 34; g.beginPath(); g.arc(210, 100, 62, 0.6, Math.PI * 2 - 0.6, false); g.stroke(); g.fillStyle = '#0b3d91'; g.beginPath(); g.moveTo(265, 40); g.lineTo(330, 100); g.lineTo(265, 160); g.closePath(); g.fill();
+  g.fillStyle = '#0b3d91'; g.font = 'bold 130px Arial'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('Carrefour', 350, 106);
+});
+export const paseo = () => labelMat('paseo', 1024, 420, (g, w, h) => {
+  g.fillStyle = '#8c1a1f'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'italic 300px Georgia, serif'; g.textBaseline = 'alphabetic'; g.fillText('Paseo', w / 2, 270);
+  g.font = '60px Georgia, serif'; g.letterSpacing = '24px'; g.fillText('LIBERTAD', w / 2 + 12, 340); g.letterSpacing = '0px'; g.font = 'italic 52px Georgia'; g.fillText('Friveka', w / 2, 400);
+  g.strokeStyle = '#f2b81d'; g.lineWidth = 16; g.beginPath(); g.moveTo(200, 70); g.bezierCurveTo(130, 20, 100, 90, 190, 110); g.bezierCurveTo(250, 50, 300, 30, 280, 100); g.stroke();
+});
+export const logoGrad = (txt, c1, c2) => textSign(txt, c1, c2);
+// póster/mural genérico
+export const mural = (key, draw, w = 512, h = 256) => labelMat('m:' + key, w, h, draw);
+
+// Logo de la Municipalidad de Ciudad de Friveka (escudo celeste/verde/azul marino con sol y "F")
+export const municipal = () => labelMat('municipal', 400, 480, (g) => {
+  g.clearRect(0, 0, 400, 480); const sh = (o) => { g.beginPath(); g.moveTo(200, 20 - o); g.lineTo(370 + o, 70 - o); g.lineTo(370 + o, 230); g.bezierCurveTo(370 + o, 340, 290, 410, 200, 455 + o); g.bezierCurveTo(110, 410, 30 - o, 340, 30 - o, 230); g.lineTo(30 - o, 70 - o); g.closePath(); };
+  sh(12); g.fillStyle = '#12284f'; g.fill(); sh(0); g.save(); g.clip(); g.fillStyle = '#74c3ec'; g.fillRect(0, 0, 400, 480); g.fillStyle = '#3f9a57'; g.beginPath(); g.moveTo(-20, 300); g.quadraticCurveTo(200, 190, 420, 300); g.lineTo(420, 500); g.lineTo(-20, 500); g.fill();
+  g.fillStyle = '#12284f'; g.beginPath(); g.moveTo(-20, 360); g.quadraticCurveTo(200, 270, 420, 360); g.lineTo(420, 500); g.lineTo(-20, 500); g.fill(); g.fillStyle = '#f6cf3a'; g.beginPath(); g.arc(200, 120, 34, 0, 7); g.fill(); g.restore();
+  sh(0); g.strokeStyle = '#f6cf3a'; g.lineWidth = 6; g.stroke(); g.fillStyle = '#fff'; g.strokeStyle = '#12284f'; g.lineWidth = 5; g.font = 'italic 700 190px Georgia, serif'; g.textAlign = 'center'; g.strokeText('F', 200, 330); g.fillText('F', 200, 330);
+  g.fillStyle = '#f6cf3a'; g.fillRect(60, 388, 280, 34); g.fillStyle = '#12284f'; g.font = 'bold 22px Arial'; g.fillText('MUNICIPALIDAD', 200, 412);
+}, { alpha: true });

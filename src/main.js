@@ -31,12 +31,13 @@ scene.add(camera);
 
 import { initGfx } from './gfx.js';
 import { T, buildTile, inPoly } from './city.js';
+import { loadInteriors } from './ix/index.js';
 import { buildProps, updateSignals, makeCar, CAR_LEN } from './props.js';
 const { sky, sun, ground, SUN_DIR, skyMat } = initGfx(scene, renderer, COARSE);
 
 // ---- carga de teselas ----
 const tiles = new Map(); let manifest = null; const queue = []; const pending = new Set();
-async function loadManifest() { manifest = await (await fetch('./data/world/manifest.json')).json(); }
+async function loadManifest() { manifest = await (await fetch('./data/world/manifest.json')).json(); await loadInteriors(); }
 function wantTiles(px, pz, R) {
   const ci = Math.floor(px / T), cj = Math.floor(pz / T);
   for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
@@ -47,7 +48,7 @@ function wantTiles(px, pz, R) {
 }
 async function pump() {
   if (!queue.length) return; const [i, j, k] = queue.shift();
-  try { const data = await (await fetch(`./data/world/tiles/${k}.json`)).json(); const grp = buildTile(data); grp.position.set(i * T, 0, j * T); scene.add(grp); tiles.set(k, { i, j, grp, data, cols: grp.userData.cols }); } catch (e) { console.warn('tesela', k, e); }
+  try { const data = await (await fetch(`./data/world/tiles/${k}.json`)).json(); data.i = i; data.j = j; const grp = buildTile(data); grp.position.set(i * T, 0, j * T); scene.add(grp); tiles.set(k, { i, j, grp, data, cols: grp.userData.cols }); } catch (e) { console.warn('tesela', k, e); }
   pending.delete(k);
 }
 
@@ -58,7 +59,7 @@ function blocked(x, z, feet, noPol) {
   const ci = Math.floor(x / T), cj = Math.floor(z / T);
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
     const t = tiles.get(i + '_' + j); if (!t) continue; const lx = x - i * T, lz = z - j * T;
-    for (const [x0, x1, z0, z1, f, h] of t.cols) { if (lx < x0 - 0.3 || lx > x1 + 0.3 || lz < z0 - 0.3 || lz > z1 + 0.3 || feet > h - 0.2) continue; if (inPoly(lx, lz, f, 0.45)) { hitObj = null; return true; } }
+    for (const [x0, x1, z0, z1, f, h, y0] of t.cols) { if (lx < x0 - 0.3 || lx > x1 + 0.3 || lz < z0 - 0.3 || lz > z1 + 0.3 || feet > h - 0.2 || (y0 && feet + 1.7 < y0)) continue; if (inPoly(lx, lz, f, 0.45)) { hitObj = null; return true; } }
     if (t.props) for (const c of t.props.userData.cars) { if (c.gone) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) { hitObj = c; return true; } } }
     if (t.props) for (const p of t.props.userData.trees) { const dx = x - p[0], dz = z - p[1]; if (dx * dx + dz * dz < 0.55) { hitObj = null; return true; } }
     if (t.props) for (const b of t.props.userData.balls) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz < 0.7) { hitObj = null; return true; } }
