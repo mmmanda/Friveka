@@ -79,7 +79,7 @@ function roadGrid(roads) {
 }
 function blockedAt(rg, x, z, tx, tz, id, par) { // x,z: punto de la vereda/línea; bloquea si cae dentro de la calzada de OTRA calle
   const list = rg.grid.get(Math.floor(x / rg.G) + ',' + Math.floor(z / rg.G)); if (!list) return false;
-  for (const s of list) { if (s.id === id || (!par && Math.abs(tx * s.tx + tz * s.tz) > 0.8)) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u = L ? ((x - s.ax) * dx + (z - s.az) * dz) / L : 0; if (u < 0 || u > 1) continue; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw + (par ? -0.2 : 0.35)) return true; }
+  for (const s of list) { if (s.id === id) continue; const parl = !par && Math.abs(tx * s.tx + tz * s.tz) > 0.8; const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u = L ? ((x - s.ax) * dx + (z - s.az) * dz) / L : 0; if (u < 0 || u > 1) continue; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw + (par ? -0.2 : parl ? -0.3 : 0.35)) return true; }
   return false;
 }
 function onRoadRG(rg, x, z) {

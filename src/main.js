@@ -114,17 +114,17 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
       if (Math.abs(turnAcc) > 0.6) { if (!(blinkRecent[side] > 0)) law.infraction('Girar sin usar el guiño'); turnAcc = 0; turnT = 0; } }
     if (turnT > 2.5 || v <= 3) { turnAcc = 0; turnT = 0; } }
   const fx = Math.cos(c.h), fz = -Math.sin(c.h), nx = c.x + fx * v * dt, nz = c.z + fz * v * dt;
-  const viol = (q, x, z) => { // infracción en un punto (null = ninguna)
-    if (!q) return 'Solo se puede circular por la calle';
+  const viol = (q, x, z) => { // infracción en un punto: [mensaje, gravedad] (null = en regla)
+    if (!q) return ['Solo se puede circular por la calle', 99];
     if (q.n >= 2) return null; // cruces y calzadas anchas: sin restricciones
-    if (q.e > 1.5) return 'No se puede subir a la vereda (modo automático)';
+    if (q.e > 1.5) return ['No se puede subir a la vereda (modo automático)', q.e];
     const dot = (Math.cos(c.h) * q.dx - Math.sin(c.h) * q.dz) * Math.sign(v || 1);
-    if (q.e < 0.4 && q.ow !== 0 && dot * q.ow < -0.8 && Math.abs(v) > 0.5) return 'Calle de sentido único: no se puede ir a contramano';
-    if (q.e < 0.4 && q.ow === 0 && q.w >= 10 && v > 0.5 && Math.abs(dot) > 0.7) { const lat = laneLat(q, x, z, c.h); if (lat < -0.4) return 'Mantenete en tu carril (modo automático)'; }
+    if (q.e < 0.4 && q.ow !== 0 && dot * q.ow < -0.8 && Math.abs(v) > 0.5) return ['Calle de sentido único: no se puede ir a contramano', 1];
+    if (q.e < 0.4 && q.ow === 0 && q.w >= 10 && v > 0.5 && Math.abs(dot) > 0.7) { const lat = laneLat(q, x, z, c.h); if (lat < -1.2) return ['Mantenete en tu carril (modo automático)', -lat]; }
     return null; };
-  const lawOk = (x, z) => { // modo automático: solo se bloquea al pasar de «en regla» a infracción (nunca te deja trabado)
-    if (!auto) return true; const q = roadQuery(tiles, T, x, z), m = viol(q, x, z); if (!m) return true;
-    if (viol(q0, c.x, c.z)) return true; autoDeny(m); return false; };
+  const lawOk = (x, z) => { // automático: solo se bloquea si el movimiento EMPEORA una infracción (nunca te deja trabado)
+    if (!auto) return true; const r = viol(roadQuery(tiles, T, x, z), x, z); if (!r) return true;
+    const r0 = viol(q0, c.x, c.z); if (r0 && r[1] <= r0[1] + 0.02) return true; autoDeny(r[0]); return false; };
   const free = (x, z) => !carHit(c, x, z) && lawOk(x, z);
   if (free(nx, nz)) { c.x = nx; c.z = nz; }
   else { const ho = hitObj, wall = carHit(c, nx, nz);
@@ -368,5 +368,5 @@ $('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); in
 $('modeBtn').onclick = () => setTouchMode(!touchMode);
 setTouchMode(touchMode); initUI();
 $('hud').classList.remove('hidden');
-window.__friveka = { player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
+window.__friveka = { dbgCar: (x, z, h) => { const g = makeCar(0, 0xb02020); scene.add(g); const car = { x, z, h, k: 0, mesh: g, v: 0, len: CAR_LEN[0], cond: 100 }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); enterCar({ mine: true, c: car }); return car; }, player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
 loop();
