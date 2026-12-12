@@ -95,7 +95,25 @@ function cutPieces(flat, w, rg, id, off) { // trozos de vereda (a distancia off 
 function mkGeo(parts) { let off = 0; const P = [], I = [], U = []; for (const p of parts) { for (const v of p.pos) P.push(v); for (const k of p.idx) I.push(k + off); for (const v of p.uv) U.push(v); off += p.pos.length / 3; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; }
 function add(grp, parts, mat, order, shadow = false) { if (!parts.length) return; const m = new THREE.Mesh(mkGeo(parts), mat); m.receiveShadow = true; m.castShadow = shadow; m.renderOrder = order; grp.add(m); }
 
+export function augmentX(data) { // cruces geométricos entre calles sin nodo compartido (p. ej. calzadas separadas por mediana)
+  if (data._ax) return; data._ax = true; const X = data.x || (data.x = []);
+  const R = data.r.map((r, id) => ({ r, id })).filter(o => SIDEWALK.has(o.r[0]) && o.r[1] >= 6);
+  const G = 60, grid = new Map(), segs = [];
+  for (const { r, id } of R) { const f = r[3]; for (let i = 0; i < f.length - 2; i += 2) { const sg = { id, r, ax: f[i], az: f[i + 1], bx: f[i + 2], bz: f[i + 3] }; segs.push(sg);
+    for (let gx = Math.floor(Math.min(sg.ax, sg.bx) / G); gx <= Math.floor(Math.max(sg.ax, sg.bx) / G); gx++) for (let gy = Math.floor(Math.min(sg.az, sg.bz) / G); gy <= Math.floor(Math.max(sg.az, sg.bz) / G); gy++) { const k = gx + ',' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(sg); } } }
+  const xg = new Map(); for (const q of X) { const k = Math.floor(q[0] / 30) + ',' + Math.floor(q[1] / 30); (xg.get(k) || xg.set(k, []).get(k)).push(q); }
+  const near = (x, z) => { for (let gx = Math.floor(x / 30) - 1; gx <= Math.floor(x / 30) + 1; gx++) for (let gy = Math.floor(z / 30) - 1; gy <= Math.floor(z / 30) + 1; gy++) for (const q of xg.get(gx + ',' + gy) || []) if (Math.hypot(q[0] - x, q[1] - z) < 14) return true; return false; };
+  const seen = new Set();
+  for (const a of segs) for (let gx = Math.floor(Math.min(a.ax, a.bx) / G); gx <= Math.floor(Math.max(a.ax, a.bx) / G); gx++) for (let gy = Math.floor(Math.min(a.az, a.bz) / G); gy <= Math.floor(Math.max(a.az, a.bz) / G); gy++) for (const b of grid.get(gx + ',' + gy) || []) {
+    if (b.id <= a.id) continue; const k = a.id + '_' + b.id + '_' + (a.ax | 0) + '_' + (b.ax | 0) + '_' + (a.az | 0) + '_' + (b.az | 0); if (seen.has(k)) continue;
+    const dx1 = a.bx - a.ax, dz1 = a.bz - a.az, dx2 = b.bx - b.ax, dz2 = b.bz - b.az, den = dx1 * dz2 - dz1 * dx2; if (Math.abs(den) < 1e-6) continue;
+    const t = ((b.ax - a.ax) * dz2 - (b.az - a.az) * dx2) / den, u = ((b.ax - a.ax) * dz1 - (b.az - a.az) * dx1) / den; if (t <= 0.001 || t >= 0.999 || u <= 0.001 || u >= 0.999) continue;
+    const L1 = Math.hypot(dx1, dz1), L2 = Math.hypot(dx2, dz2); const sn = Math.abs(dx1 * dz2 - dz1 * dx2) / (L1 * L2); if (sn < 0.3) continue;
+    const x = a.ax + dx1 * t, z = a.az + dz1 * t; if (near(x, z)) continue; seen.add(k);
+    const ent = [x, z, [[a.r[2], dx1 / L1, dz1 / L1, a.r[4] || 0, a.r[1], a.r[0]], [b.r[2], dx2 / L2, dz2 / L2, b.r[4] || 0, b.r[1], b.r[0]]]]; X.push(ent); const kk = Math.floor(x / 30) + ',' + Math.floor(z / 30); (xg.get(kk) || xg.set(kk, []).get(kk)).push(ent); }
+}
 export function buildTile(data) {
+  augmentX(data);
   const grp = new THREE.Group(); const cols = [];
   // áreas
   const byKind = {};

@@ -46,8 +46,11 @@ function newPage() {
   const c = document.createElement('canvas'); c.width = c.height = PG; const g = c.getContext('2d');
   const arrow = (i, dir) => { const x = (i % 4) * SW, y = Math.floor(i / 4) * SHt; g.fillStyle = '#0f4c97'; g.fillRect(x, y, 64, 64); g.fillStyle = '#fff'; g.beginPath(); const cx = x + 32, cy = y + 32; if (dir > 0) { g.moveTo(cx + 22, cy); g.lineTo(cx, cy - 20); g.lineTo(cx, cy - 8); g.lineTo(cx - 22, cy - 8); g.lineTo(cx - 22, cy + 8); g.lineTo(cx, cy + 8); g.lineTo(cx, cy + 20); } else { g.moveTo(cx - 22, cy); g.lineTo(cx, cy - 20); g.lineTo(cx, cy - 8); g.lineTo(cx + 22, cy - 8); g.lineTo(cx + 22, cy + 8); g.lineTo(cx, cy + 8); g.lineTo(cx, cy + 20); } g.fill(); };
   arrow(0, 1); arrow(1, -1);
+  { const x = 2 * SW + 0, y = 0; g.fillStyle = '#0f4c97'; g.fillRect(x, y, 64, 64); g.fillStyle = '#fff';
+    g.beginPath(); g.moveTo(x + 54, y + 20); g.lineTo(x + 40, y + 8); g.lineTo(x + 40, y + 16); g.lineTo(x + 10, y + 16); g.lineTo(x + 10, y + 24); g.lineTo(x + 40, y + 24); g.lineTo(x + 40, y + 32); g.fill();
+    g.beginPath(); g.moveTo(x + 10, y + 44); g.lineTo(x + 24, y + 32); g.lineTo(x + 24, y + 40); g.lineTo(x + 54, y + 40); g.lineTo(x + 54, y + 48); g.lineTo(x + 24, y + 48); g.lineTo(x + 24, y + 56); g.fill(); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const p = { c, g, tex, next: 2, mat: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.25, side: THREE.FrontSide }), dirty: false }; pages.push(p); return p;
+  const p = { c, g, tex, next: 3, mat: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.25, side: THREE.FrontSide }), dirty: false }; pages.push(p); return p;
 }
 function slotFor(name) {
   let s = nameSlot.get(name); if (s) return s; let p = pages[pages.length - 1] || newPage(); if (p.next >= PER) p = newPage();
@@ -59,18 +62,18 @@ function slotFor(name) {
 }
 const uvRect = (i, w, h) => { const x = (i % 4) * SW, y = Math.floor(i / 4) * SHt; return [x / PG, 1 - (y + h) / PG, (x + w) / PG, 1 - y / PG]; };
 const K = 1.5;
-function plate(acc, p, c, u, y, name, ow, tow) { // cartel de una sola cara, paralelo a la calle (dirección u), mirando hacia ella; tow:[x,z] punto del eje al que mira
+function plate(acc, p, c, u, y, name, ow, tow) { // cartel tipo bandera: poste en el borde, una sola cara paralela a la calle, una sola caja de flecha
   const s = slotFor(name); const A = acc.get(s.p) || acc.set(s.p, { P: [], N: [], U: [], I: [], n: 0 }).get(s.p);
   let nx = -u[1], nz = u[0]; if ((tow[0] - c[0]) * nx + (tow[1] - c[1]) * nz < 0) { nx = -nx; nz = -nz; }
-  const rx = nz, rz = -nx; // derecha del lector (mira contra la normal)
-  const sd = ow * (u[0] * rx + u[1] * rz); // >0: el sentido de la calle va hacia la derecha del lector
-  const o = 0.11; const q = (x0, x1, rect, hh) => { const [ua, va, ub, vb] = rect;
+  const rx = nz, rz = -nx; // derecha del lector
+  const sd = ow * (u[0] * rx + u[1] * rz);
+  const o = 0.08; const q = (x0, x1, rect, hh) => { const [ua, va, ub, vb] = rect;
     const pt = (xx, yy) => [c[0] + rx * xx + nx * o, yy, c[1] + rz * xx + nz * o];
     A.P.push(...pt(x0, y - hh), ...pt(x1, y - hh), ...pt(x1, y + hh), ...pt(x0, y + hh)); for (let i = 0; i < 4; i++) A.N.push(nx, 0, nz);
     A.U.push(ua, va, ub, va, ub, vb, ua, vb); const v = A.n; A.I.push(v, v + 1, v + 2, v, v + 2, v + 3); A.n += 4; };
-  const name4 = uvRect(s.i, SW, SHt), arR = uvRect(0, 64, 64), arL = uvRect(1, 64, 64);
-  q(-0.65 * K, 0.65 * K, name4, 0.2 * K);
-  if (ow === 0) { q(0.65 * K, 0.85 * K, arR, 0.2 * K); q(-0.85 * K, -0.65 * K, arL, 0.2 * K); } else if (sd > 0) q(0.65 * K, 0.85 * K, arR, 0.2 * K); else q(-0.85 * K, -0.65 * K, arL, 0.2 * K);
+  const W = 1.3 * K, H = 0.2 * K, AW = 0.4 * K;
+  q(0, W, uvRect(s.i, SW, SHt), H);
+  q(W, W + AW, uvRect(ow === 0 ? 2 : sd > 0 ? 0 : 1, 64, 64), H);
 }
 
 // ---------- semáforos ----------
