@@ -33,8 +33,8 @@ scene.add(camera);
 import { initGfx } from './gfx.js';
 import { T, buildTile, inPoly } from './city.js';
 import { loadInteriors, staffUpdate, staffNear, specAt, tillAt, allSpecs } from './ix/index.js';
-import { initEcon, tickEcon, speedMul, pay, earn, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails, applyBrand, applyBrandWeb, resetAll, brandState, applyUber, uberDriverOk, addInfraction } from './econ.js';
-import { brandByDomain, pageHtml } from './web.js';
+import { initEcon, tickEcon, speedMul, pay, earn, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails, applyBrand, applyBrandWeb, resetAll, brandState, applyUber, applyUberNow, uberDriverOk, addInfraction } from './econ.js';
+import { brandByDomain, pageHtml, govHtml } from './web.js';
 import { createUber, fareFor } from './uber.js';
 import * as FIGHT from './fight.js';
 import { initPeople, updatePeople, spawnPerson } from './people.js';
@@ -433,7 +433,8 @@ $('ubGo').onclick = async () => { if (!ubSel) return; const ok = await UB.reques
 setInterval(() => { if (unreadMails() > 0) { $('mailDot').classList.remove('hidden'); } if (!$('phone').classList.contains('hidden')) { if (!$('appMail').classList.contains('hidden')) renderMail(); ubButtons(); } }, 1500);
 
 // ---- Chrome (webs de las franquicias) ----
-function chRender() { const raw = $('chUrl').value.trim(); if (!raw) { $('chPage').innerHTML = '<div style="padding:18px;color:#34445f"><h3>🌐 Chrome</h3><p>Escribí la dirección de una franquicia para ver su web y postularte.</p><p style="opacity:.7;font-size:13px">Las cadenas internacionales terminan en <b>.com</b>, las nacionales en <b>.ar</b> y las provinciales en <b>.fri</b>.</p></div>'; return; }
+function chRender() { const raw = $('chUrl').value.trim(); if (!raw) { $('chPage').innerHTML = '<div style="padding:18px;color:#34445f"><h3>🌐 Chrome</h3><p>Escribí la dirección de una franquicia para ver su web y postularte.</p><p style="opacity:.7;font-size:13px">Mirá todos los sitios en <b>www.friveka.ar</b>. Las cadenas internacionales terminan en <b>.com</b>, las nacionales en <b>.ar</b> y las provinciales en <b>.fri</b>.</p></div>'; return; }
+  if (/^(https?:\/\/)?(www\.)?friveka\.ar\/?$/i.test(raw)) { $('chPage').innerHTML = govHtml(); return; }
   const b = brandByDomain(raw); if (!b) { $('chPage').innerHTML = '<div style="padding:22px;color:#34445f"><h3>😕 No se puede acceder a este sitio</h3><p>No encontramos <b>' + raw.replace(/</g, '&lt;') + '</b>. Revisá que esté bien escrita (¿.com, .ar o .fri?).</p></div>'; return; }
   $('chPage').innerHTML = pageHtml(b, brandState(b.id)); }
 $('chGo').onclick = chRender; $('chUrl').addEventListener('keydown', e => { if (e.key === 'Enter') chRender(); });
@@ -448,7 +449,7 @@ function drvRender() { const e = $('ubDrv'); if (!e) return; const d = ECO.drv;
   else if (!d.done) e.innerHTML = '<b>🚗 Solicitud en revisión…</b><br><small>La respuesta llega por FMail.</small>';
   else if (!d.ok) e.innerHTML = '<b>🚫 Solicitud rechazada</b><br><small>Tenés ' + (ECO.infr || 0) + ' infracciones.</small><button id="drvApply">Volver a postularme</button>';
   else e.innerHTML = `<b>🟢 Sos conductor de Uber</b><br><small>Infracciones acumuladas: ${ECO.infr || 0}. ${DR.on ? 'Conectado: esperá pedidos manejando tu auto.' : ''}</small><button id="drvOn">${DR.on ? '⏸ Desconectarse' : '▶ Conectarse'}</button>`;
-  const a = $('drvApply'); if (a) a.onclick = () => { if (ECO.drv && ECO.drv.done) ECO.drv = null; applyUber(); drvRender(); }; const o = $('drvOn'); if (o) o.onclick = () => { DR.on = !DR.on; if (!DR.on) drvStop(); else DR.t = 8; drvRender(); toast(DR.on ? '🟢 Conectado: te van a llegar pedidos.' : '⏸ Desconectado'); }; }
+  const a = $('drvApply'); if (a) a.onclick = () => { if (a.dataset.busy) return; a.dataset.busy = 1; const st = ['🔎 Buscando tu licencia…', '💼 Abriendo LinkedIn…', '📂 Revisando tu historial de infracciones…']; let i = 0; e.insertAdjacentHTML('beforeend', '<div id="drvMsg" style="margin-top:8px;font-weight:600">' + st[0] + '</div>'); const iv = setInterval(() => { if (++i < st.length) { $('drvMsg').textContent = st[i]; return; } clearInterval(iv); const ok = applyUberNow(); $('drvMsg').textContent = ok ? '✅ ¡Aceptado como conductor!' : '❌ Rechazado: demasiadas infracciones (' + (ECO.infr || 0) + ').'; setTimeout(drvRender, 2500); }, 1500); }; const o = $('drvOn'); if (o) o.onclick = () => { DR.on = !DR.on; if (!DR.on) drvStop(); else DR.t = 8; drvRender(); toast(DR.on ? '🟢 Conectado: te van a llegar pedidos.' : '⏸ Desconectado'); }; }
 function drvStop() { if (DR.person) { DR.person.remove(); DR.person = null; } DR.state = 'idle'; DR.req = null; if (trip) endTrip('Viaje cancelado'); }
 function drvNew() { if (!DEST || !DEST.length) { loadDest(); return; } const near = DEST.filter(d => { const k = Math.hypot(d.x - player.x, d.z - player.z); return k > 150 && k < 900 && !d.polys; }), far = DEST.filter(d => { const k = Math.hypot(d.x - player.x, d.z - player.z); return k > 700 && k < 3000 && !d.polys; }); if (!near.length || !far.length) return;
   const a = near[Math.floor(Math.random() * near.length)], b = far[Math.floor(Math.random() * far.length)]; const len = Math.hypot(b.x - a.x, b.z - a.z) * 1.25; const fare = Math.round((1200 + 0.4 * len) / 50) * 50; DR.state = 'offer';

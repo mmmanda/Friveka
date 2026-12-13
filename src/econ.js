@@ -222,3 +222,5 @@ export function applyBrandWeb(id) { const st = brandState(id); if (st.banned || 
   if (ok) { local = assignLocal(b, `¡Felicitaciones! Tu postulación web a ${b.n} fue aceptada.`); } else { (E.banned = E.banned || {})[b.id] = true; post(`${b.n}: postulación rechazada`, `Tu perfil no fue seleccionado y no vamos a poder contratarte en ninguno de nuestros locales de la provincia.`, false); }
   save(); return { ok, local: local && E.job ? E.job.name : null }; }
 export function resetAll() { try { localStorage.clear(); } catch (e) {} location.reload(); }
+
+export function applyUberNow() { const ok = (E.infr || 0) < 10; E.drv = { t: Date.now(), done: true, ok }; save(); return ok; }

@@ -30,6 +30,9 @@ export const BRANDS = [
 ];
 export const brandById = (id) => BRANDS.find(b => b.id === id);
 export const brandOfKind = (k) => BRANDS.find(b => b.kinds.includes(k));
+export const GOV = 'www.friveka.ar';
+export function govHtml() { const row = (b) => `<tr><td>${b.e} <b>${b.n}</b></td><td><code>${b.d}</code></td></tr>`; const g = (t, x) => `<h4 style="margin:14px 0 4px;color:#1b4f9c">${t}</h4><table style="width:100%;border-collapse:collapse;font-size:13px">${BRANDS.filter(b => b.d.endsWith(x)).map(row).join('')}</table>`;
+  return `<div style="font-family:system-ui;color:#223"><div style="background:#1b4f9c;color:#fff;padding:16px"><div style="font-size:11px;letter-spacing:.15em">GOBIERNO DE LA PROVINCIA DE FRIVEKA</div><h2 style="margin:4px 0">🏛 Registro de Dominios</h2><small>Municipalidad · friveka.ar</small></div><div style="padding:14px"><p>Todos los sitios registrados y accesibles en Friveka. Escribilos en Chrome tal cual figuran.</p>${g('🌍 Internacionales (.com)', '.com')}${g('🇦🇷 Nacionales (.ar)', '.ar')}${g('🏔 Provinciales (.fri)', '.fri')}<p style="margin-top:14px;font-size:12px;opacity:.7">Total: ${BRANDS.length} dominios + friveka.ar</p></div></div>`; }
 export const brandByDomain = (d) => { d = String(d || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); if (!d.startsWith('www.')) d = 'www.' + d; return BRANDS.find(b => b.d.toLowerCase() === d); };
 export function pageHtml(b, st) { // st: { applied, banned, accepted, wait }
   const [c1, c2, tx] = b.c, ext = b.d.endsWith('.com') ? 'Internacional' : b.d.endsWith('.ar') ? 'Nacional' : 'Provincial';
