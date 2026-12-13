@@ -32,7 +32,8 @@ scene.add(camera);
 
 import { initGfx } from './gfx.js';
 import { T, buildTile, inPoly } from './city.js';
-import { loadInteriors, staffUpdate, staffNear } from './ix/index.js';
+import { loadInteriors, staffUpdate, staffNear, specAt } from './ix/index.js';
+import { initEcon, tickEcon, speedMul, pay, ask, addCar, E as ECO, fmtMoney } from './econ.js';
 import * as FIGHT from './fight.js';
 import { loadRoads, findRoute, progress } from './route.js';
 import { loadAddr, addressOf } from './addr.js';
@@ -89,7 +90,15 @@ function exitCar() { const c = drive.car; const sx = Math.sin(c.h), sz = Math.co
   for (const k of [2.9, -2.9, 4.2, -4.2]) { const x = c.x + sx * k, z = c.z + sz * k; if (!blocked(x, z, 0) && !waterAt(x, z)) { player.x = x; player.z = z; ok = true; break; } }
   if (!ok) { player.x = c.x + sx * 3; player.z = c.z + sz * 3; }
   player.y = 1.7; player.vy = 0; player.yaw = c.h - Math.PI / 2; player.pitch = 0; c.v = 0; blink = 0; blinkLights(c, 0); setSignal(0); AU.engine(false); drive = null; document.body.classList.remove('driving'); $('speedo').classList.add('hidden'); }
-function toggleCar() { if (!started || intro) return; if (drive) exitCar(); else if (S.banUntil > Date.now()) { const r = Math.ceil((S.banUntil - Date.now()) / 1000); toast(`🚫 Estás inhabilitado para usar autos: faltan ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`); } else { const hit = carsNear(player.x, player.z, window.FRIVEKA_VR ? 14 : 4.5); if (hit && hit.mine && hit.c.broken) toast('🔧 Ese auto está roto por el desgaste.'); else if (hit) enterCar(hit); else toast(window.FRIVEKA_VR ? 'No hay autos cerca (menos de 14 m). Acercate y apretá B.' : 'No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
+// autos ajenos: estacionados = con llave (se pueden comprar); andando = tienen conductor que se baja a pegarte
+function carPrice(c) { return 9000 + 2500 * (c.k || 0); }
+function strangerCar(hit) { const c = hit.c;
+  if (c.path) { c.stun = 40; c.v = 0; let best = null, bd = 80 * 80; for (const t of tiles.values()) { const bl = t.props && t.props.userData.balls; if (bl) for (const b of bl) { const d = (b.x - c.x) ** 2 + (b.z - c.z) ** 2; if (d < bd) { bd = d; best = b; } } }
+    if (best) { best.g.visible = true; best.x = c.x + Math.cos(c.h) * 2.2; best.z = c.z - Math.sin(c.h) * 2.2; best.g.position.set(best.x, best.g.position.y, best.z); FIGHT.punch({ o: best, off: [0, 0], x: best.x, z: best.z }, player.x, player.z); toast('🚗💢 ¡El conductor se bajó a pegarte! Corré o conseguí tu propio auto.'); } else toast('🚗💢 El conductor te insulta y no te deja subir.'); return; }
+  const pr = carPrice(c); toast('🔒 Auto cerrado con llave');
+  ask('🚗 Comprar auto', `El dueño lo vende por <b>${fmtMoney(pr)}</b>. Tu dinero: ${fmtMoney(ECO.money)}.`, 'Comprar', () => { if (!pay(pr)) { toast('💸 No te alcanza la plata'); return; } hit.t.props.userData.take(c); const car = spawnOwn(c.k, c.col, c.x, c.z, c.h); addCar(c.k, c.col); toast('🔑 ¡Es tuyo! Subite con E.'); enterCar({ mine: true, c: car }); }); }
+function spawnOwn(k, col, x, z, h) { const g = makeCar(k, col); scene.add(g); const car = { x, z, h, k, col, mesh: g, v: 0, len: CAR_LEN[k], cond: 100, own: true }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); return car; }
+function toggleCar() { if (!started || intro) return; if (drive) exitCar(); else if (S.banUntil > Date.now()) { const r = Math.ceil((S.banUntil - Date.now()) / 1000); toast(`🚫 Estás inhabilitado para usar autos: faltan ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`); } else { const hit = carsNear(player.x, player.z, window.FRIVEKA_VR ? 14 : 4.5); if (hit && hit.mine && hit.c.broken) toast('🔧 Ese auto está roto por el desgaste.'); else if (hit && hit.mine) enterCar(hit); else if (hit) strangerCar(hit); else toast(window.FRIVEKA_VR ? 'No hay autos cerca (menos de 14 m). Acercate y apretá B.' : 'No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
 function carHit(c, x, z) { const fx = Math.cos(c.h), fz = -Math.sin(c.h), sx = Math.sin(c.h), sz = Math.cos(c.h), L = c.len * 0.95;
   for (const [a, b] of [[0, 0], [L, 0], [-L, 0], [L, 0.85], [L, -0.85], [-L, 0.85], [-L, -0.85]]) { const px = x + fx * a + sx * b, pz = z + fz * a + sz * b; if (blocked(px, pz, 0)) return true; if (waterAt(px, pz)) { hitObj = null; return true; } }
   return false; }
@@ -405,7 +414,7 @@ function loop() {
   } else if (drive) { driveStep(dt); } else {
     let fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
     fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st));
-    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const bed = player.fly ? 0 : waterBed(player.x, player.z), wat = bed !== 0; if (wat && !player.swim) { AU.sfx.splash(); } player.swim = wat; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (wat ? (run ? 4.2 : 2.6) : crouch ? 2.2 : run ? 14 : 5.5);
+    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const bed = player.fly ? 0 : waterBed(player.x, player.z), wat = bed !== 0; if (wat && !player.swim) { AU.sfx.splash(); } player.swim = wat; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (wat ? (run ? 4.2 : 2.6) : crouch ? 2.2 : run ? 14 : 5.5) * speedMul();
     player.running = !player.fly && run && (fw || st) && !crouch && !wat; player.moving = !!(fw || st);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const L = Math.hypot(dx, dz) || 1;
     if (fw || st) { if (player.fly || wat) { const cp = Math.cos(player.pitch), uw3 = wat && player.y < 0.9; const k3 = uw3 ? cp : player.fly ? cp : 1; const fx = -sy * k3 * fw, fz = -cy * k3 * fw, fy = Math.sin(player.pitch) * fw; const mx = (fx + cy * st) * sp * dt, mz = (fz - sy * st) * sp * dt; if (player.fly) { player.x += mx; player.z += mz; player.y += fy * sp * dt; } else { const feet = player.y - 1.7; walkMove(mx, mz, feet); if (uw3 || fy > 0.2) player.vyIn = fy * sp; } } else { const feet = player.y - 1.7; const mx = dx / L * sp * dt, mz = dz / L * sp * dt; walkMove(mx, mz, feet); } }
@@ -423,7 +432,7 @@ function loop() {
   if (trip && trip.route && frame % 3 === 0) trip.pr = routeTick(dt * 3);
   if (trip && trip.polys && !trip.route && frame % 5 === 0) { const ne = nearEdge(player.x, player.z, trip.polys); if (ne) { trip.x = ne[0]; trip.z = ne[1]; if (beacon) beacon.position.set(ne[0], 250, ne[1]); } }
   if (trip) { const pr = trip.route && trip.pr; const dx = (pr ? pr.tx : trip.x) - player.x, dz = (pr ? pr.tz : trip.z) - player.z, dd = Math.hypot(trip.x - player.x, trip.z - player.z), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(Math.max(0, (pr ? pr.remaining : dd) - (trip.r || 0))); if (trip.polys ? pipA(player.x, player.z, trip.polys) : (trip.r || trip.t === 'county') ? inArea(trip) : dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
-  FIGHT.update(dt, t0, player);
+  FIGHT.update(dt, t0, player); if (started && !intro) tickEcon(dt);
   wheelStep(dt);
   applyCam(dt); if (vr) vr.update(dt, t0);
   { const uw = !player.fly && player.swim && player.y < 0.05; if (uw !== uwNow) { uwNow = uw; $('uw').classList.toggle('hidden', !uw); scene.fog.density = uw ? 0.03 : FOG0; scene.fog.color.set(uw ? 0x1f6f9a : FOGC); if (!uw) scene.fog.color.copy(FOGC); AU.muffle(uw); } }
@@ -439,12 +448,14 @@ function loop() {
   renderer.render(scene, camera);
 }
 $('go').disabled = true;
+initEcon({ toast, spec: () => (started && !intro ? specAt(player.x, player.z) : null) });
+FIGHT.hooks.hurt = () => { AU.sfx.crash(0.5); toast('💢 ¡Te pegó!'); }; FIGHT.hooks.hit = () => AU.sfx.crash(0.25); FIGHT.hooks.ko = () => toast('🥊 ¡KO!'); FIGHT.hooks.lost = () => { const l = Math.min(ECO.money, 500); pay(l); toast(`Te molieron a golpes: perdiste ${fmtMoney(l)}`); };
 loadAddr().then(() => { try { window.__welcomeN = buildWelcome(scene); } catch (e) { console.warn('welcome', e); } }).catch(() => {});
 loadManifest().then(async () => {
   wantTiles(965, 320, 2); while (queue.length || pending.size) { await pump(); await new Promise(r => setTimeout(r, 0)); }
   $('load').textContent = `${tiles.size} sectores cargados`; $('goTxt').textContent = 'Explorar'; $('go').disabled = false; updatePlace();
 });
-$('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!touchMode) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
+$('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!myCars.some(c => c.own)) { spawnOwn(0, 0x2b5fb8, 972, 372, 0.0); ECO.cars.forEach((q, i) => spawnOwn(q.k, q.col, 972 + 6 * (i + 1), 372, 0)); } if (!touchMode) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
 { const qb = $('qual'); qb.innerHTML = LEVELS.map((l, i) => `<button data-q="${i}" class="${i === QI ? 'on' : ''}">${l.name}</button>`).join(''); qb.onclick = e => { const b = e.target.closest('button'); if (b && +b.dataset.q !== QI) setQuality(+b.dataset.q); }; }
 $('modeBtn').onclick = () => setTouchMode(!touchMode);
 setTouchMode(touchMode); initUI();

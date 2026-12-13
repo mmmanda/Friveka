@@ -66,3 +66,8 @@ export function buildTileInteriors(i, j, cols) {
 }
 export function staffUpdate(dt, px, pz, t) { staffAnim(dt, px, pz, t); acc += dt; if (acc > 0.2) { acc = 0; for (const c of CTRL) c.update(px, pz); } }
 export function forceInteriors(px, pz) { for (const c of CTRL) c.update(px, pz, true); } // (pruebas / teletransporte)
+
+// interior (spec) que contiene el punto, el más chico (un local dentro de un Paseo gana sobre el Paseo)
+export function specAt(x, z) { let best = null, ba = 1e18; const ci = Math.floor(x / 4000), cj = Math.floor(z / 4000);
+  for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const s of BY_TILE.get(i + '_' + j) || []) { if (s.kind === 'void') continue; const r = s.rect, ox = s.tile[0] * 4000, oz = s.tile[1] * 4000; if (x < r[0] + ox || x > r[2] + ox || z < r[1] + oz || z > r[3] + oz) continue; const a = (r[2] - r[0]) * (r[3] - r[1]); if (a < ba) { ba = a; best = s; } }
+  return best; }
