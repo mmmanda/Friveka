@@ -17,7 +17,7 @@ const WIDGETS = [
   { id: 'ecoB', sel: '#ecoB', name: 'Barras de hambre y sed', grp: 'Economía', def: true },
   { id: 'ecoInv', sel: '#ecoInv', name: 'Botón Mochila', grp: 'Economía', def: true },
   { id: 'ecoShop', sel: '#ecoShop', name: 'Botón Comprar', grp: 'Economía', def: true },
-  { id: 'ecoWork', sel: '#ecoWork', name: 'Botón Trabajar', grp: 'Economía', def: true },
+  { id: 'ecoAct', sel: '#ecoAct', name: 'Botón de acción (hablar, atender…)', grp: 'Economía', def: true },
   { id: 'joy', sel: '#joy', name: 'Joystick', grp: 'Controles táctiles', def: true },
   { id: 'bRun', sel: '#bRun', name: 'Botón Correr', grp: 'Controles táctiles', def: true },
   { id: 'bUp', sel: '#bUp', name: 'Botón Saltar / freno de mano', grp: 'Controles táctiles', def: true },

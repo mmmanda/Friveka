@@ -25,6 +25,7 @@ const ROLE = {
   mcpostres: ['Heladero', 'cap', 0xd4202b, 0xffffff], joshua: ['Cajero', 'cap', 0x000000, 0xffffff], cafe_aire: ['Barista', 'cap', 0x6b4a2f, 0x6b4a2f], el_sol: ['Cajero', 'cap', 0xf2b01a, 0xf2b01a], despensa: ['Despensero', 'cap', 0x2f7a3f, 0x2f7a3f],
   libreria: ['Librero', 'glasses', 0x1c2f5c, 0], banco: ['Cajero bancario', 'bow', 0x0f6b73, 0xffffff], panaderia: ['Panadero', 'chef', 0xb8742a, 0xffffff], calzados: ['Vendedor', 'cap', 0x7a1f2b, 0x7a1f2b], moda: ['Vendedor', 'bow', 0x222222, 0xf4d36b], electro: ['Vendedor', 'cap', 0xc8102e, 0xc8102e], shopping: ['Seguridad', 'police', 0x1c2f5c, 0x1c2f5c],
 };
+export function makePerson(label) { return ball([label || 'Cliente', 'none', 0x6b7a99, 0]); }
 function ball(role) {
   const [label, hat, band, hc] = role; const g = new THREE.Group(); const fi = Math.floor(Math.random() * FLAGS.length);
   const body = new THREE.Mesh(sphereGeo, flagMat(fi)); body.position.y = R; body.castShadow = true; g.add(body);

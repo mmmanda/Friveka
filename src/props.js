@@ -101,7 +101,8 @@ function plate(acc, p, c, u, y, name, ow, tow, gx, gz, cls) { // cartel tipo ban
 // ---------- semáforos ----------
 export const signals = { heads: [] }; // cada tesela agrega { lens:[R,Y,G], info:[{off,group,idx,st}] }
 const LC = { r: [new THREE.Color(1, .16, .12), new THREE.Color(.17, .04, .04)], y: [new THREE.Color(1, .8, .12), new THREE.Color(.2, .16, .03)], g: [new THREE.Color(.15, 1, .32), new THREE.Color(.03, .17, .07)] };
-function stOf(t, off, group) { const tt = ((t + off + (group ? 14 : 0)) % 28 + 28) % 28; return tt < 10 ? 2 : tt < 12 ? 1 : 0; }
+export const LIGHTS = new Map(); // semáforos del mundo (para los autos con conductor): clave de tesela -> [{x,z,fx,fz,off,group}]
+export function stOf(t, off, group) { const tt = ((t + off + (group ? 14 : 0)) % 28 + 28) % 28; return tt < 10 ? 2 : tt < 12 ? 1 : 0; }
 export function updateSignals(propsList, t) {
   for (const pr of propsList) { const S = pr.userData.sig; if (!S) continue; let ch = false;
     for (const h of S.info) { const st = stOf(t, h.off, h.group); if (st !== h.st) { h.st = st; S.lens[0].setColorAt(h.idx, LC.r[st === 0 ? 0 : 1]); S.lens[1].setColorAt(h.idx, LC.y[st === 1 ? 0 : 1]); S.lens[2].setColorAt(h.idx, LC.g[st === 2 ? 0 : 1]); ch = true; } }
@@ -160,6 +161,7 @@ export function buildProps(data, ox, oz, quality = 1) {
     if (major) for (const [a, b, cx, cz] of corners) { if (!free(cx, cz, 0.9, 0.7)) continue; sigPoles.push([cx, cz, 4.3]);
       for (const [grp, f] of [[0, [a * d1[0], a * d1[1]]], [1, [b * d2[0], b * d2[1]]]]) { heads.push({ x: cx + f[0] * 0.24, z: cz + f[1] * 0.24, ry: Math.atan2(f[0], f[1]), off: phase, group: grp }); } }
   }
+  LIGHTS.set(ox + ',' + oz, heads.map(h => ({ x: h.x + ox, z: h.z + oz, fx: Math.sin(h.ry), fz: Math.cos(h.ry), off: h.off, group: h.group })));
   // carteles a mitad de cuadra: calles con nombre que quedan lejos de un cruce (pueblos con pocos cruces mapeados)
   { const xs = (data.x || []).map(q => [q[0], q[1]]);
     for (const [cls, w, name, flat, ow] of data.r) { if (!name || !(PROP_CLS.has(cls) || cls === 'unclassified') || w < 5) continue; let acc = 0, next = 25;

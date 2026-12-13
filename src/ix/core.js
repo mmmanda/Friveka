@@ -70,7 +70,7 @@ function qd(A, p, n, c, uv) { // el orden de vértices se corrige solo para que 
 // ---------- contexto de un edificio ----------
 export class B {
   constructor(spec, store) {
-    this.s = spec; spec.tills = []; this.S = store; const [x0, z0, x1, z1] = spec.rect; this.x0 = x0; this.z0 = z0; this.x1 = x1; this.z1 = z1; this.door = spec.door;
+    this.s = spec; spec.tills = []; spec.gond = []; this.S = store; const [x0, z0, x1, z1] = spec.rect; this.x0 = x0; this.z0 = z0; this.x1 = x1; this.z1 = z1; this.door = spec.door;
     const horiz = spec.door === 'N' || spec.door === 'S'; this.W = horiz ? x1 - x0 : z1 - z0; this.D = horiz ? z1 - z0 : x1 - x0; this.seed = spec.key;
     this.R = (k) => hash(this.seed + k);
   }
@@ -148,6 +148,7 @@ export class B {
   }
   // mesa con sillas, estante, góndola, heladera: ayudas comunes
   shelfRow(u0, u1, v, depth, h, col, items, o = {}) { // góndola con productos de colores
+    { const xa = this.X(u0, v - depth / 2), xb = this.X(u1, v + depth / 2), za = this.Z(u0, v - depth / 2), zb = this.Z(u1, v + depth / 2); this.s.gond.push([Math.min(xa, xb), Math.min(za, zb), Math.max(xa, xb), Math.max(za, zb)]); }
     this.solid(u0, v - depth / 2, u1, v + depth / 2, 0, h, col, o);
     const n = Math.max(1, Math.floor((u1 - u0) / 0.5)); const A = this.S.acc('flat');
     for (let lvl = 0; lvl < 4; lvl++) for (let k = 0; k < n; k++) { const pc = items[Math.floor(this.R('i' + u0 + v + lvl + k) * items.length)]; const uu = u0 + 0.05 + k * ((u1 - u0 - 0.1) / n); const y = 0.25 + lvl * (h - 0.3) / 4; this.box(uu, v - depth / 2 - 0.07, uu + (u1 - u0 - 0.1) / n - 0.05, v - depth / 2 + 0.01, y, y + (h - 0.4) / 4 - 0.06, pc); this.box(uu, v + depth / 2 - 0.01, uu + (u1 - u0 - 0.1) / n - 0.05, v + depth / 2 + 0.07, y, y + (h - 0.4) / 4 - 0.06, items[Math.floor(this.R('j' + u0 + v + lvl + k) * items.length)]); }

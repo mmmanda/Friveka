@@ -33,8 +33,10 @@ scene.add(camera);
 import { initGfx } from './gfx.js';
 import { T, buildTile, inPoly } from './city.js';
 import { loadInteriors, staffUpdate, staffNear, specAt, tillAt } from './ix/index.js';
-import { initEcon, tickEcon, speedMul, pay, ask, addCar, E as ECO, fmtMoney } from './econ.js';
+import { initEcon, tickEcon, speedMul, pay, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails } from './econ.js';
+import { createUber, fareFor } from './uber.js';
 import * as FIGHT from './fight.js';
+import { initPeople, updatePeople, spawnPerson } from './people.js';
 import { loadRoads, findRoute, progress } from './route.js';
 import { loadAddr, addressOf, nearestStreet } from './addr.js';
 import { buildWelcome } from './welcome.js';
@@ -93,12 +95,14 @@ function exitCar() { const c = drive.car; const sx = Math.sin(c.h), sz = Math.co
 // autos ajenos: estacionados = con llave (se pueden comprar); andando = tienen conductor que se baja a pegarte
 function carPrice(c) { return 9000 + 2500 * (c.k || 0); }
 function strangerCar(hit) { const c = hit.c;
-  if (c.path) { c.stun = 40; c.v = 0; let best = null, bd = 80 * 80; for (const t of tiles.values()) { const bl = t.props && t.props.userData.balls; if (bl) for (const b of bl) { const d = (b.x - c.x) ** 2 + (b.z - c.z) ** 2; if (d < bd) { bd = d; best = b; } } }
-    if (best) { best.g.visible = true; best.x = c.x + Math.cos(c.h) * 2.2; best.z = c.z - Math.sin(c.h) * 2.2; best.g.position.set(best.x, best.g.position.y, best.z); FIGHT.punch({ o: best, off: [0, 0], x: best.x, z: best.z }, player.x, player.z); toast('🚗💢 ¡El conductor se bajó a pegarte! Corré o conseguí tu propio auto.'); } else toast('🚗💢 El conductor te insulta y no te deja subir.'); return; }
+  if (c.path) { c.stun = 40; c.v = 0; const sx = Math.sin(c.h), sz = Math.cos(c.h), p = spawnPerson(c.x + sx * 2.3, c.z + sz * 2.3, 0); const ins = ['¡¿Qué hacés con mi auto?!', '¡Salí de ahí, ladrón!', '¡Te voy a arreglar!'];
+    p.say('😡 ' + ins[Math.floor(Math.random() * ins.length)], 3); toast('🚗💢 ¡El conductor se bajó furioso!');
+    p.goto(player.x, player.z, null, 3.4); setTimeout(() => { if (p.dead) return; p.o.x = p.o.x; FIGHT.punch({ o: p.o, off: [0, 0], x: p.o.x, z: p.o.z }, player.x, player.z); p.say('¡Vení para acá!', 3); }, 1800);
+    const gone = setInterval(() => { if (p.dead) { clearInterval(gone); return; } if (!p.o.fight && Math.hypot(p.o.x - player.x, p.o.z - player.z) > 40) { p.remove(); clearInterval(gone); } }, 4000); return; }
   const pr = carPrice(c); toast('🔒 Auto cerrado con llave');
   ask('🚗 Comprar auto', `El dueño lo vende por <b>${fmtMoney(pr)}</b>. Tu dinero: ${fmtMoney(ECO.money)}.`, 'Comprar', () => { if (!pay(pr)) { toast('💸 No te alcanza la plata'); return; } hit.t.props.userData.take(c); const car = spawnOwn(c.k, c.col, c.x, c.z, c.h); addCar(c.k, c.col); toast('🔑 ¡Es tuyo! Subite con E.'); enterCar({ mine: true, c: car }); }); }
 function spawnOwn(k, col, x, z, h) { const g = makeCar(k, col); scene.add(g); const car = { x, z, h, k, col, mesh: g, v: 0, len: CAR_LEN[k], cond: 100, own: true }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); return car; }
-function toggleCar() { if (!started || intro) return; if (drive) exitCar(); else if (S.banUntil > Date.now()) { const r = Math.ceil((S.banUntil - Date.now()) / 1000); toast(`🚫 Estás inhabilitado para usar autos: faltan ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`); } else { const hit = carsNear(player.x, player.z, window.FRIVEKA_VR ? 14 : 4.5); if (hit && hit.mine && hit.c.broken) toast('🔧 Ese auto está roto por el desgaste.'); else if (hit && hit.mine) enterCar(hit); else if (hit) strangerCar(hit); else toast(window.FRIVEKA_VR ? 'No hay autos cerca (menos de 14 m). Acercate y apretá B.' : 'No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
+function toggleCar() { if (!started || intro) return; if (drive && drive.passenger) { if (Math.abs(drive.car.v) > 1) { toast('🚖 Esperá a que el auto frene para bajarte.'); return; } UB.passengerExit(); exitCar(); $('speedo').classList.add('hidden'); return; } if (!drive && boardUber()) return; if (drive) exitCar(); else if (S.banUntil > Date.now()) { const r = Math.ceil((S.banUntil - Date.now()) / 1000); toast(`🚫 Estás inhabilitado para usar autos: faltan ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`); } else { const hit = carsNear(player.x, player.z, window.FRIVEKA_VR ? 14 : 4.5); if (hit && hit.mine && hit.c.broken) toast('🔧 Ese auto está roto por el desgaste.'); else if (hit && hit.mine) enterCar(hit); else if (hit) strangerCar(hit); else toast(window.FRIVEKA_VR ? 'No hay autos cerca (menos de 14 m). Acercate y apretá B.' : 'No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
 function carHit(c, x, z) { const fx = Math.cos(c.h), fz = -Math.sin(c.h), sx = Math.sin(c.h), sz = Math.cos(c.h), L = c.len * 0.95;
   for (const [a, b] of [[0, 0], [L, 0], [-L, 0], [L, 0.85], [L, -0.85], [-L, 0.85], [-L, -0.85]]) { const px = x + fx * a + sx * b, pz = z + fz * a + sz * b; if (blocked(px, pz, 0)) return true; if (waterAt(px, pz)) { hitObj = null; return true; } }
   return false; }
@@ -404,6 +408,25 @@ addEventListener('pointerdown', () => AU.init()); addEventListener('keydown', ()
 // ---- bucle ----
 function resize() { if (renderer.xr.isPresenting) return; const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
+
+// ---- Uber + FMail (celular) ----
+const carsAround = (x, z, r) => { const out = []; for (const t of tiles.values()) { const cs = t.props && t.props.userData.cars; if (!cs) continue; for (const c of cs) if (!c.gone && Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) out.push(c); } for (const m of myCars) if (Math.abs(m.x - x) < r && Math.abs(m.z - z) < r) out.push(m); return out; };
+const UB = createUber({ tiles, T, scene, makeCar, CAR_LEN, player, toast, money: () => ECO.money, fmt: fmtMoney, charge: n => { pay(Math.min(n, ECO.money)); }, carsAround, riding: () => !!(drive && drive.passenger),
+  status: t => { const e = $('ubStat'); if (e) e.textContent = t; const g = $('gDist'); }, arrived: () => { if (drive && drive.passenger) exitCar(); }, rideEnd: () => { if (drive && drive.passenger) exitCar(); } });
+window.__uber = UB;
+function boardUber() { if (!UB.canBoard()) return false; if (!UB.board()) return true; drive = { car: UB.car, camH: UB.car.h, passenger: true }; player.fly = false; player.swim = false; player.vy = 0; toast('🚖 Viajás de pasajero. Tocá «Bajar» solo si hace falta.'); return true; }
+let ubSel = null;
+function ubRender() { if (!DEST) return; const q = norm($('ubQ').value.trim()); let list = DEST.filter(d => !q || d.q.includes(q)); for (const d of list) d.d = Math.hypot(d.x - player.x, d.z - player.z); list.sort((a, b) => a.d - b.d); list = list.slice(0, 40);
+  $('ubList').innerHTML = list.map((d, i) => `<button data-i="${i}" class="${ubSel === d ? 'on' : ''}"><span>${d.n.replace(/</g, '&lt;')}<br><small>${TYPE_ES[d.t] || d.t}</small></span><small>${fmtD(d.d)}</small></button>`).join('') || '<p style="padding:14px;color:#5d6d88">Sin resultados</p>'; $('ubList')._l = list; }
+function ubSelect(d) { ubSel = d; $('ubSel').classList.toggle('hidden', !d); if (d) { $('ubName').textContent = d.n; const dist = Math.hypot(d.x - player.x, d.z - player.z) * 1.3; $('ubInfo').textContent = `Tarifa estimada ${fmtMoney(fareFor(dist))} · ~${Math.max(1, Math.round(dist / 9 / 60))} min`; } ubRender(); }
+function ubButtons() { const act = UB.state !== 'idle'; $('ubGo').classList.toggle('hidden', act); $('ubCancel').classList.toggle('hidden', !act); }
+function phoneApp(a) { for (const k of ['maps', 'uber', 'mail']) $('app' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== a); document.querySelectorAll('#phTabs button').forEach(b => b.classList.toggle('on', b.dataset.app === a));
+  if (a === 'uber') loadDest().then(() => { ubRender(); ubButtons(); }); if (a === 'mail') { renderMail(); markMailsSeen(); $('mailDot').classList.add('hidden'); $('phoneBtn').classList.remove('ping'); } }
+function renderMail() { const L = mails(); $('mailList').innerHTML = L.length ? L.map(m => `<div class="ml ${m.ok ? 'ok' : 'no'}"><b>${m.subj.replace(/</g, '&lt;')}</b><small>${new Date(m.t).toLocaleString('es-AR')}</small><p>${m.body.replace(/</g, '&lt;')}</p></div>`).join('') : '<p style="padding:14px;color:#5d6d88">No tenés mails. Si dejás currículums en locales, las respuestas llegan acá (tardan unos 5 minutos).</p>'; }
+document.querySelectorAll('#phTabs button').forEach(b => b.onclick = () => phoneApp(b.dataset.app)); document.querySelectorAll('.phx').forEach(b => b.onclick = () => togglePhone(false));
+$('ubQ').addEventListener('input', ubRender); $('ubList').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b && $('ubList')._l) ubSelect($('ubList')._l[+b.dataset.i]); });
+$('ubGo').onclick = async () => { if (!ubSel) return; const ok = await UB.request(ubSel); ubButtons(); if (ok) togglePhone(false); }; $('ubCancel').onclick = () => { UB.cancel(); ubButtons(); };
+setInterval(() => { if (unreadMails() > 0) { $('mailDot').classList.remove('hidden'); } if (!$('phone').classList.contains('hidden')) { if (!$('appMail').classList.contains('hidden')) renderMail(); ubButtons(); } }, 1500);
 const clock = new THREE.Clock(); let t0 = 0; let frame = 0;
 const IS_VR = !!window.FRIVEKA_VR; let vr = null;
 function loop() {
@@ -411,7 +434,7 @@ function loop() {
   const dt = Math.min(clock.getDelta(), 0.1); t0 += dt; frame++;
   if (intro) { // órbita cinematográfica sobre la Capital
     const a = t0 * 0.07; player.x = 965 + Math.sin(a) * 500; player.z = 320 + Math.cos(a) * 500; player.y = 190; player.yaw = a + Math.PI; player.pitch = -0.38;
-  } else if (drive) { driveStep(dt); } else {
+  } else if (drive) { if (drive.passenger) { player.x = drive.car.x; player.z = drive.car.z; player.y = 1.7; const sp = $('speedo'); sp.classList.remove('hidden'); sp.textContent = Math.round(Math.abs(drive.car.v) * 3.6) + ' km/h · Uber'; } else driveStep(dt); } else {
     let fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
     fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st));
     const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const bed = player.fly ? 0 : waterBed(player.x, player.z), wat = bed !== 0; if (wat && !player.swim) { AU.sfx.splash(); } player.swim = wat; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (wat ? (run ? 4.2 : 2.6) : crouch ? 2.2 : run ? 14 : 5.5) * speedMul();
@@ -432,7 +455,7 @@ function loop() {
   if (trip && trip.route && frame % 3 === 0) trip.pr = routeTick(dt * 3);
   if (trip && trip.polys && !trip.route && frame % 5 === 0) { const ne = nearEdge(player.x, player.z, trip.polys); if (ne) { trip.x = ne[0]; trip.z = ne[1]; if (beacon) beacon.position.set(ne[0], 250, ne[1]); } }
   if (trip) { const pr = trip.route && trip.pr; const dx = (pr ? pr.tx : trip.x) - player.x, dz = (pr ? pr.tz : trip.z) - player.z, dd = Math.hypot(trip.x - player.x, trip.z - player.z), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(Math.max(0, (pr ? pr.remaining : dd) - (trip.r || 0))); if (trip.polys ? pipA(player.x, player.z, trip.polys) : (trip.r || trip.t === 'county') ? inArea(trip) : dd < (drive ? 30 : 12)) endTrip('📍 Llegaste a ' + trip.n); }
-  FIGHT.update(dt, t0, player); if (started && !intro) tickEcon(dt);
+  FIGHT.update(dt, t0, player); updatePeople(dt, t0); UB.update(dt, t0); if (started && !intro) tickEcon(dt);
   wheelStep(dt);
   applyCam(dt); if (vr) vr.update(dt, t0);
   { const uw = !player.fly && player.swim && player.y < 0.05; if (uw !== uwNow) { uwNow = uw; $('uw').classList.toggle('hidden', !uw); scene.fog.density = uw ? 0.03 : FOG0; scene.fog.color.set(uw ? 0x1f6f9a : FOGC); if (!uw) scene.fog.color.copy(FOGC); AU.muffle(uw); } }
@@ -444,11 +467,12 @@ function loop() {
   if (frame % 2 === 0) pump();
   if (!intro && !hideUI && frame % 6 === 0) { if (!(vr && vr.isOn())) drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 12 === 0) updatePlace(); }
   if (!hideUI && !(vr && vr.isOn()) && (drive ? frame % 3 === 0 && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 1 || Math.abs(player.yaw - lastMini[2]) > 0.02) : (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05))) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
-  if (frame % 6 === 0) { updateStats(player, frame); const hit = !drive && !player.fly && !intro ? carsNear(player.x, player.z, 4.5) : null; $('prompt').classList.toggle('hidden', !hit); if (hit) $('prompt').textContent = touchMode ? 'Tocá «Subir» para conducir' : 'E · subir al auto'; $('bCar').classList.toggle('on', !!hit || !!drive); $('bCarT').textContent = drive ? 'Bajar' : 'Subir'; updateCtx({ near: !!hit, drive: !!drive }); }
+  if (frame % 6 === 0) { updateStats(player, frame); const hit = !drive && !player.fly && !intro ? (carsNear(player.x, player.z, 4.5) || (UB.canBoard() ? { uber: true } : null)) : null; $('prompt').classList.toggle('hidden', !hit); if (hit) $('prompt').textContent = touchMode ? 'Tocá «Subir» para conducir' : 'E · subir al auto'; $('bCar').classList.toggle('on', !!hit || !!drive); $('bCarT').textContent = drive ? 'Bajar' : 'Subir'; updateCtx({ near: !!hit, drive: !!drive }); }
   renderer.render(scene, camera);
 }
 $('go').disabled = true;
-initEcon({ toast, spec: () => (started && !intro ? specAt(player.x, player.z) : null), till: () => (started && !intro ? tillAt(player.x, player.z) : null) });
+initPeople(scene, camera);
+initEcon({ toast, spec: () => (started && !intro ? specAt(player.x, player.z) : null), player: () => player, staffNear });
 FIGHT.hooks.hurt = () => { AU.sfx.crash(0.5); toast('💢 ¡Te pegó!'); }; FIGHT.hooks.hit = () => AU.sfx.crash(0.25); FIGHT.hooks.ko = () => toast('🥊 ¡KO!'); FIGHT.hooks.lost = () => { const l = Math.min(ECO.money, 500); pay(l); toast(`Te molieron a golpes: perdiste ${fmtMoney(l)}`); };
 loadAddr().then(() => { try { window.__welcomeN = buildWelcome(scene); } catch (e) { console.warn('welcome', e); } }).catch(() => {});
 loadManifest().then(async () => {
