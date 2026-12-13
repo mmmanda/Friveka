@@ -118,6 +118,9 @@ for key, x, z, kind, name in [('escuela9', 3134, 2898, 'escuela', 'Escuela N9 "D
     TG.append((key, x, z, kind, name, None))
 for n, (x, z) in enumerate([(2743, 2476), (1000, 1328), (2894, 2923), (1087, 830), (1837, 2923), (301, 1328), (183, 1871), (786, 1962)]):
     TG.append((f'open25_aud{n+1}', x, z, 'open25', 'OPEN 25HS!', None))
+# marcas nuevas (Sectores 4-8): pruebas de diseño; los Paseos de esos sectores se arman en la tanda siguiente
+for key, x, z, kind, name in [('cine6', 729, -1033, 'cine', 'Cine Libertad'), ('chango7', -1308, -413, 'chango', 'ChangoMâs Sector 7'), ('coto5', 1252, -867, 'coto', 'Coto Sector 5'), ('freddo7', -1368, -353, 'freddo', 'Freddo Sector 7'), ('fravega4', 3414, 24, 'fravega', 'Frávega Sector 4')]:
+    TG.append((key, x, z, kind, name, None))
 IDS = {'mckio1': 'w2182', 'muni1': 'w2188', 'cda1': 'w2185', 'dobles1': 'w2178', 'paseo1': 'w2068', 'tucuman': 'w2012'}
 # locales del Paseo: pegados entre sí y a las paredes; una sola puerta hacia el pasillo central (x 626-692)
 MALLRECT = {'starbucks1': (508.5, 2256.5, 626.0, 2339.0), 'mcd1': (508.5, 2339.0, 626.0, 2403.0), 'kfc1': (508.5, 2403.0, 626.0, 2465.5),

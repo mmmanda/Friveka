@@ -61,7 +61,11 @@ const C = {
   havanna: { H: 4.4, wall: 0xf6f2ea, trim: 0x111111, fh: 2.1, fcol: 0xf6f2ea, floor: 'wood', int: (b, S) => { food(b, S, { counter: 0x2a1f18, top: 0xf6f2ea, chair: 0xd5321f }); b.shelfRow(0.8, b.W - 0.8, b.D - 1.2, 0.6, 2.2, 0x3a2a20, [0xf2b138, 0xd5321f, 0xf6f2ea]); }, mat: SG.havanna, asp: 4, sw: 8 },
   musimundo: { H: 4.6, wall: 0xf1f1f1, trim: 0xe3001b, fh: 2.1, fcol: 0xffffff, int: electro, mat: SG.musimundo, asp: 4, sw: 8 },
   tucu: { H: 4.3, wall: 0xcdf1f4, trim: 0x19b5c5, fh: 2.0, fcol: 0x19b5c5, floor: 'tile', int: (b, S) => { food(b, S, { counter: 0xff4f9a, top: 0xffffff, chair: 0x19b5c5 }); const cols = [0xff4f9a, 0xfff6c2, 0x7a4a2a, 0x6fd1a8, 0xf2a03a]; for (let u = 3; u < b.W - 3; u += 1.1) b.box(u, b.D - 2.6, u + 0.9, b.D - 1.8, 1.1, 1.5, cols[Math.floor(b.R('t' + u) * cols.length)]); }, mat: SG.tucu, asp: 1024 / 320, sw: 5.2 },
-  ypffull: { H: 4.4, wall: 0xf4f4f4, trim: 0x0b3d91, fh: 2.0, fcol: 0x0b3d91, floor: 'tile', int: (b, S) => food(b, S, { counter: 0x0b3d91, top: 0xf4f4f4, chair: 0xffd200 }), mat: SG.ypfFull, asp: 4, sw: 5 },
+  freddo: { H: 4.4, wall: 0xcfd3d6, trim: 0x2a2d31, fh: 3.0, fcol: 0x6cc4ea, floor: 'wood', int: (b, S) => { food(b, S, { counter: 0x3a2a22, top: 0xf2efe9, chair: 0x2a2d31 }); const cols = [0xf2c9a0, 0x7a4a2a, 0xfff2b8, 0xe84a7a, 0x6fd1a8, 0xf4f4f0]; for (let u = 3; u < b.W - 3; u += 1.2) b.box(u, b.D - 2.6, u + 1.0, b.D - 1.8, 1.1, 1.5, cols[Math.floor(b.R('f' + u) * cols.length)]); }, mat: SG.freddo, asp: 1024 / 420, sw: 5.6 },
+  fravega: { H: 4.8, wall: 0xf1f0f4, trim: 0x6d2fb0, fh: 2.3, fcol: 0xf4f3f6, floor: 'tile', int: electro, mat: SG.fravega, asp: 4, sw: 8.4 },
+  chango: { H: 8.5, wall: 0xdde2e8, trim: 0x1c5fd0, fh: 3.4, fcol: 0x1c5fd0, int: (b, S) => aisles(b, S, { shelf: 0xe4e7ec, counter: 0x1c5fd0 }), mat: SG.chango, asp: 1024 / 360, sw: 15 },
+  coto: { H: 7.5, wall: 0xe4d98c, trim: 0x1c3f94, fh: 3.2, fcol: 0xe8dd9a, int: (b, S) => aisles(b, S, { shelf: 0xe9e4cf, counter: 0xd2232a }), mat: SG.coto, asp: 1024 / 300, sw: 22 },
+  ypffull: { H: 4.6, wall: 0x3a2f27, trim: 0x17181b, fh: 2.2, fcol: 0x17181b, floor: 'wood', int: (b, S) => { food(b, S, { counter: 0x6a4a30, top: 0xd9b98a, chair: 0x2f8f55 }); for (let u = 3; u < b.W - 2; u += 3.4) b.box(u, Math.min(b.D - 3, 10), u + 0.5, Math.min(b.D - 3, 10) + 0.5, 2.8, 4.4, [0x2fa05a, 0xf2a03a, 0xe85a3a][Math.floor(u / 3.4) % 3]); }, mat: SG.ypfFullNew, asp: 4, sw: 6 },
 };
 export const BRAND_KINDS = new Set([...Object.keys(C), 'mcpostres']);
 
@@ -80,6 +84,11 @@ export function brand(b, s) {
   else if (k === 'joshua') { b.box(-0.05, -0.13, W + 0.05, 0.3, 0.3, 0.7, 0x000000); b.box(-0.05, -0.13, W + 0.05, 0.3, H - 0.4, H - 0.2, 0x000000); b.box(-0.05, -0.13, 0.3, 0.3, 0.3, H + 3.0, 0x000000); b.box(W - 0.3, -0.13, W + 0.05, 0.3, 0.3, H + 3.0, 0x000000); }
   else if (k === 'burgerking') { b.box(du - 3.4, -0.2, du + 3.4, 0.3, 0, H + 0.35, 0x5a3220); b.sign('out', -0.22, du - 1.3, du + 1.3, H - 1.9, H + 0.7, 'bk_door', SG.burgerking()); b.box(W - 1.2, -3.3, W - 0.8, -2.9, 0, 9.5, 0x4a4d52); b.sign('out', -3.32, W - 3.0, W + 0.9, 9.5, 13.4, 'bk_pole', SG.burgerking()); b.sign('in', -2.88, W - 3.0, W + 0.9, 9.5, 13.4, 'bk_pole', SG.burgerking());
     for (const [i, col] of [[0, 0xf5821f], [1, 0xf4efe6], [2, 0xe8402a]]) b.box(W * 0.45 + i * 2.6, -0.08, W * 0.45 + i * 2.6 + 2.4, 0.3, 1.0, 3.8, col); }
+  else if (k === 'chango') { b.box(du - 12, -0.35, du + 12, 0.4, H - 0.2, H + 6.8, 0x1c5fd0); b.box(du - 12, -0.4, du + 12, 0.4, H + 6.7, H + 7.2, 0x0d3e96); b.sign('out', -0.38, du - 9, du + 9, H + 1.4, H + 1.4 + 18 * 360 / 1024, 'chango_big', SG.chango()); b.box(1.5, -0.3, 14, 0.4, 0.4, H - 0.3, 0xe8402a); }
+  else if (k === 'coto') { b.box(0, -0.3, W, 0.4, H - 0.2, H + 0.8, 0x1c3f94); b.box(W - 5, -4.4, W - 3.8, -3.2, 0, 17, 0x3a3d44); b.sign('out', -4.42, W - 5.4, W - 3.4, 6, 18.5, 'coto_pyl', SG.cotoPylon()); b.sign('in', -3.18, W - 5.4, W - 3.4, 6, 18.5, 'coto_pyl', SG.cotoPylon()); }
+  else if (k === 'ypffull') { b.box(-0.2, -5.2, W + 0.2, 0.3, H - 0.1, H + 0.35, 0xc9a24a); b.box(-0.2, -5.25, W + 0.2, -5.0, H - 0.2, H + 0.1, 0x2d6cff); b.box(1, -5.0, 1.4, -4.6, 0, H, 0xb08a3a); b.box(W - 1.4, -5.0, W - 1.0, -4.6, 0, H, 0xb08a3a); }
+  else if (k === 'freddo') { b.box(-0.1, -1.4, W + 0.1, 0.3, 3.4, 3.7, 0xf4f4f2); }
+  else if (k === 'fravega') { b.box(-0.08, -0.15, W + 0.08, 0.3, 3.3, 3.6, 0x6d2fb0); }
   return S;
 }
 

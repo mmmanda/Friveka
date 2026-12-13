@@ -14,6 +14,7 @@ export const LOGOS = {
   mckio: { n: 4, name: 'McKio', mat: SG.mckio, asp: 4 }, starbucks: { n: 5, name: 'Starbucks', mat: SG.starbucks, asp: 1 }, centro_atencion: { n: 6, name: 'Centro de Atención', mat: cda, asp: 4 },
   wendys: { n: 0, name: "Wendy's", mat: SG.wendys, asp: 4 }, grido: { n: 0, name: 'Grido', mat: SG.grido, asp: 1024 / 420 }, farmacity: { n: 0, name: 'Farmacity', mat: SG.farmacity, asp: 4 }, marathon: { n: 0, name: 'Marathon', mat: SG.marathon, asp: 1024 / 200 },
   dia: { n: 0, name: 'Día', mat: SG.dia, asp: 4 / 3 }, mostaza: { n: 0, name: 'Mostaza', mat: SG.mostaza, asp: 1024 / 220 }, subway: { n: 0, name: 'Subway', mat: SG.subway, asp: 4 }, havanna: { n: 0, name: 'Havanna', mat: SG.havanna, asp: 4 }, musimundo: { n: 0, name: 'Musimundo', mat: SG.musimundo, asp: 4 }, tucu: { n: 0, name: 'Heladería Tucu', mat: SG.tucu, asp: 1024 / 320 },
+  freddo: { n: 0, name: 'Freddo', mat: SG.freddo, asp: 1024 / 420 }, fravega: { n: 0, name: 'Frávega', mat: SG.fravega, asp: 4 }, chango: { n: 0, name: 'ChangoMâs', mat: SG.chango, asp: 1024 / 360 }, coto: { n: 0, name: 'Coto', mat: SG.coto, asp: 1024 / 300 }, cine: { n: 0, name: 'Cine Libertad', mat: SG.cineLogo, asp: 1024 / 420 },
   municipalidad: { n: 7, name: 'Municipalidad de Friveka', mat: SG.municipal, asp: 400 / 480 }, carrefour: { n: 8, name: 'Carrefour', mat: SG.carrefour, asp: 5.1 },
 };
 

@@ -25,6 +25,8 @@ const KINDS = {
   comisaria: (b, s) => CV.comisaria(b, s), kiosco_mun: (b, s) => CV.kioscoMun(b, s), cef: (b, s) => CV.cef(b, s), paseo: (b, s) => ML.paseo(b, s), rodriguez: (b, s) => CV.rodriguez(b, s),
 };
 for (const k of BR.BRAND_KINDS) if (k !== 'mcpostres') KINDS[k] = (b, s) => s.mall ? ML.local(b, s) : BR.brand(b, s);
+import * as CINE from './cine.js';
+KINDS.cine = (b, s) => CINE.cine(b, s);
 KINDS.ypf = (b, s) => S3.ypf(b, s); KINDS.terminal = (b, s) => S3.terminal(b, s); KINDS.plaza = (b, s) => S3.plaza(b, s);
 KINDS.mcpostres = (b, s) => BR.mcpostres(b, s); KINDS.shopping = (b, s) => BR.shopping(b, s, KINDS); KINDS.void = () => {};
 const EXT = {}; export function register(kind, fn) { KINDS[kind] = fn; }
