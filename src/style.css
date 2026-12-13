@@ -65,6 +65,10 @@ body.intro #hud,body.intro #fs{display:none}
 #cfgBtn{position:fixed;z-index:20;left:max(14px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 66px + 52px);width:44px;height:44px;border-radius:13px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);color:var(--txt);display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(5,15,40,.4)}
 #cfgBtn .ico{width:22px;height:22px}
 body.intro #cfgBtn{display:none}
+#cfgBtn{display:none!important}
+#fmenu{position:fixed;z-index:60;left:max(14px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 62px);display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:14px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(12px)}
+#fmenu.hidden{display:none}
+#fmenu button{padding:10px 14px;border-radius:10px;border:0;background:#2a6df0;color:#fff;font-weight:600;text-align:left;cursor:pointer}
 #cfg{position:fixed;inset:0;z-index:40;background:rgba(5,15,35,.55);display:grid;place-items:center;backdrop-filter:blur(4px)}
 #cfg.hidden{display:none}
 .cfgbox{width:min(420px,92vw);max-height:88vh;display:flex;flex-direction:column;background:rgba(14,36,72,.96);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.55);color:var(--txt)}

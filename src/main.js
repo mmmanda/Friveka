@@ -389,6 +389,7 @@ function buildSet() {
   <p id="sLd"></p>
   <h4>SONIDO</h4><label>Música <input type="range" id="sMu" min="0" max="1" step="0.05" value="${S.music}"></label><label>Efectos <input type="range" id="sFx" min="0" max="1" step="0.05" value="${S.fx}"></label>
   <h4>CONTROLES</h4><div class="opts"><button id="sTouch">${touchMode ? 'Táctiles (joystick)' : 'Teclado y mouse'} · cambiar</button><button id="sUI">Personalizar interfaz</button></div>
+  <h4>PROGRESO</h4><div class="opts"><button id="sReset" style="background:#a33">🗑 Reiniciar todo el progreso al 100%</button></div>
   <h4>FRIVEKA MAPS Y MINIMAPA</h4><div class="opts" id="sMp"><button data-k="mapRoute" class="${S.mapRoute !== false ? 'on' : ''}">Ruta en el minimapa 2D</button><button data-k="route3d" class="${S.route3d !== false ? 'on' : ''}">Ruta amarilla en 3D</button><button data-k="mapNames" class="${S.mapNames !== false ? 'on' : ''}">Nombres de lugares en el minimapa</button></div>
   <h4>DIRECCIÓN DEL AUTO (TÁCTIL)</h4><div class="opts" id="sSt"><button data-s="wheel" class="${S.steer !== 'joy' ? 'on' : ''}">Volante real (varias vueltas)</button><button data-s="joy" class="${S.steer === 'joy' ? 'on' : ''}">Joystick simple</button></div><p>Volante real: girás en círculos y vuelve solo al soltar. Joystick simple: deslizás el dedo a izquierda/derecha.</p>`;
   $('sMp').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; S[k] = S[k] === false; save(); b.classList.toggle('on', S[k] !== false); if (k === 'route3d' && routeMesh) routeMesh.visible = S.route3d !== false && !!(trip && trip.route); lastMini = [1e9, 1e9, 0]; };
@@ -398,6 +399,7 @@ function buildSet() {
   $('sQ').onclick = e => { const b = e.target.closest('button'); if (b && +b.dataset.q !== QI) setQuality(+b.dataset.q); };
   $('sL').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.law = b.dataset.l; save(); if (S.law === 'auto' && law.wanted) law.clear('Modo automático: la persecución terminó'); for (const x of $('sL').children) x.classList.toggle('on', x === b); d(); };
   $('sMu').oninput = e => { S.music = +e.target.value; save(); AU.setVol(); }; $('sFx').oninput = e => { S.fx = +e.target.value; save(); AU.setVol(); };
+  $('sReset').onclick = () => { if (confirm('¿Borrar TODO el progreso (dinero, autos, trabajos, mails, vetos)? No se puede deshacer.')) resetAll(); };
   $('sTouch').onclick = () => { setTouchMode(!touchMode); buildSet(); }; $('sUI').onclick = () => { openSet(false); $('cfgBtn').click(); $('cfgIntro')?.click(); };
 }
 function openSet(v) { $('set').classList.toggle('hidden', !v); if (v) { try { document.exitPointerLock?.(); } catch (e) {} AU.init(); buildSet(); } }
@@ -438,7 +440,7 @@ $('chGo').onclick = chRender; $('chUrl').addEventListener('keydown', e => { if (
 $('chPage').addEventListener('click', e => { const b = e.target.closest('[data-ap]'); if (!b || b.dataset.busy) return; b.dataset.busy = 1; const id = b.dataset.ap; const box = document.createElement('div'); box.style.cssText = 'margin:10px 0;padding:10px;background:#fff;color:#222;border-radius:8px;font-weight:600'; b.after(box);
   const steps = ['🔎 Buscando tu currículum virtual…', '💼 Abriendo LinkedIn…', '📂 Buscando historial…']; let i = 0; box.textContent = steps[0];
   const iv = setInterval(() => { i++; if (i < steps.length) { box.textContent = steps[i]; return; } clearInterval(iv); const r = applyBrandWeb(id); box.textContent = !r ? 'No disponible.' : r.ok ? '✅ ¡Aceptado!' + (r.local ? ' Te asignaron: ' + r.local + ' (mirá FMail).' : '') : '❌ Rechazado. No te van a contratar en ningún local de esta cadena.'; setTimeout(chRender, 3500); }, 1500); });
-const rb = document.createElement('button'); rb.textContent = '🗑 Reiniciar todo el progreso'; rb.style.cssText = 'margin:10px;padding:8px;border-radius:8px;border:0;background:#a33;color:#fff'; rb.onclick = () => { if (confirm('¿Borrar TODO el progreso (dinero, autos, trabajos, mails)? No se puede deshacer.')) resetAll(); }; $('appMaps').appendChild(rb);
+
 // ---- conductor de Uber ----
 const DR = { on: false, state: 'idle', req: null, person: null, t: 20, infr0: 0 };
 function drvRender() { const e = $('ubDrv'); if (!e) return; const d = ECO.drv;
@@ -548,3 +550,9 @@ if (IS_VR) {
   $('vrBtn')?.addEventListener('click', () => vr.enter());
   renderer.setAnimationLoop(loop);
 } else loop();
+
+// Menú del logo F
+{ const m = document.createElement('div'); m.id = 'fmenu'; m.className = 'hidden'; m.innerHTML = '<button id="fmMenu">🏠 Ir al menú</button><button id="fmSet">⚙ Configuraciones</button><button id="fmCtl">🎮 Personalizar controles</button>'; document.body.appendChild(m);
+  const ic = document.querySelector('#loc .ico'); ic.style.cssText = 'cursor:pointer;pointer-events:auto'; ic.addEventListener('click', e => { e.stopPropagation(); m.classList.toggle('hidden'); try { document.exitPointerLock?.(); } catch (_) {} });
+  addEventListener('pointerdown', e => { if (!m.contains(e.target) && !e.target.closest('#loc .ico')) m.classList.add('hidden'); });
+  $('fmMenu').onclick = () => location.reload(); $('fmSet').onclick = () => { m.classList.add('hidden'); openSet(true); }; $('fmCtl').onclick = () => { m.classList.add('hidden'); $('cfgBtn').click(); }; }
