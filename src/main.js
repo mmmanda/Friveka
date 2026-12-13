@@ -35,12 +35,14 @@ import { T, buildTile, inPoly } from './city.js';
 import { loadInteriors, staffUpdate, staffNear } from './ix/index.js';
 import * as FIGHT from './fight.js';
 import { loadRoads, findRoute, progress } from './route.js';
+import { loadAddr, addressOf } from './addr.js';
+import { buildWelcome } from './welcome.js';
 import { buildProps, updateSignals, makeCar, CAR_LEN } from './props.js';
 const { sky, sun, ground, SUN_DIR, skyMat } = initGfx(scene, renderer, COARSE);
 
 // ---- carga de teselas ----
 const tiles = new Map(); let manifest = null; const queue = []; const pending = new Set();
-async function loadManifest() { manifest = await (await fetch('./data/world/manifest.json')).json(); await loadInteriors(); }
+async function loadManifest() { manifest = await (await fetch('./data/world/manifest.json')).json(); await Promise.all([loadInteriors(), loadAddr().catch(e => console.warn('addr', e))]); }
 function wantTiles(px, pz, R) {
   const ci = Math.floor(px / T), cj = Math.floor(pz / T);
   for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
@@ -325,7 +327,7 @@ function phRender() {
   for (const d of list) d.d = Math.hypot(d.x - player.x, d.z - player.z); list.sort((a, b) => a.d - b.d); const tot = list.length; list = list.slice(0, 60);
   const st0 = $('phList').scrollTop; $('phList').innerHTML = list.map((d, i) => `<button data-i="${i}" class="${phSel === d ? 'on' : ''}"><span>${d.n.replace(/</g, '&lt;')}<br><small>${TYPE_ES[d.t] || d.t}</small></span><small>${fmtD(d.d)}</small></button>`).join('') || '<p style="padding:14px;color:#5d6d88">Sin resultados</p>';
   $('phList').scrollTop = st0; $('phList')._l = list; $('phList').dataset.tot = tot; }
-function phSelect(d) { phSel = d; $('phSel').classList.toggle('hidden', !d); if (d) { $('phName').textContent = d.n; $('phInfo').textContent = `${TYPE_ES[d.t] || ''} · a ${fmtD(Math.hypot(d.x - player.x, d.z - player.z))}`; } phRender(); }
+function phSelect(d) { phSel = d; $('phSel').classList.toggle('hidden', !d); if (d) { $('phName').textContent = d.n; $('phInfo').textContent = `${TYPE_ES[d.t] || ''} · a ${fmtD(Math.hypot(d.x - player.x, d.z - player.z))}`; let ad = ''; try { ad = addressOf(d.x, d.z); } catch (e) {} $('phAddr') && ($('phAddr').textContent = ad); } phRender(); }
 setInterval(() => { if (!$('phone').classList.contains('hidden') && DEST) { if (phSel) $('phInfo').textContent = `${TYPE_ES[phSel.t] || ''} · a ${fmtD(Math.hypot(phSel.x - player.x, phSel.z - player.z))}`; phRender(); } }, 1000);
 function togglePhone(v) { if (!started || intro) return; const el = $('phone'), open = v ?? el.classList.contains('hidden'); el.classList.toggle('hidden', !open); if (open) { try { document.exitPointerLock?.(); } catch (e) {} $('phChips').innerHTML = CATS.map((c, i) => `<button data-c="${i}" class="${i === phCat ? 'on' : ''}">${c[0]}</button>`).join(''); loadDest().then(() => { extendCats(); $('phChips').innerHTML = CATS.map((c, i) => `<button data-c="${i}" class="${i === phCat ? 'on' : ''}">${c[0]}</button>`).join(''); phRender(); }); } }
 $('phoneBtn').onclick = () => togglePhone(); $('phClose').onclick = () => togglePhone(false);
@@ -437,6 +439,7 @@ function loop() {
   renderer.render(scene, camera);
 }
 $('go').disabled = true;
+loadAddr().then(() => { try { window.__welcomeN = buildWelcome(scene); } catch (e) { console.warn('welcome', e); } }).catch(() => {});
 loadManifest().then(async () => {
   wantTiles(965, 320, 2); while (queue.length || pending.size) { await pump(); await new Promise(r => setTimeout(r, 0)); }
   $('load').textContent = `${tiles.size} sectores cargados`; $('goTxt').textContent = 'Explorar'; $('go').disabled = false; updatePlace();

@@ -46,7 +46,14 @@ export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBod
 const CAR_COLS = [0xc43b3b, 0x2f5fb0, 0xe8e8e8, 0x2c2f33, 0xb9bcc0, 0xe4c13b, 0x3b8a55, 0x7a4b9a, 0xf2f2f2, 0x8a1f1f, 0x1f3a6b];
 
 // ---------- carteles de calle (atlas de nombres) ----------
-const PG = 1024, SW = 256, SHt = 64, PER = (PG / SW) * (PG / SHt);
+import { plateInfo } from './addr.js';
+const PG = 1024, SW = 256, SHt = 64, PER = (PG / SW) * (PG / SHt), SHi = 48, IPER = 4 * Math.floor(PG / SHi);
+const ipages = [], infoSlot = new Map();
+function infoFor(l1, l2) { const key = l1 + '\n' + l2; let s = infoSlot.get(key); if (s) return s; let p = ipages[ipages.length - 1]; if (!p || p.next >= IPER) { const c = document.createElement('canvas'); c.width = c.height = PG; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; p = { c, g: c.getContext('2d'), tex, next: 0, mat: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.25 }), dirty: false }; ipages.push(p); }
+  const i = p.next++, x = (i % 4) * SW, y = Math.floor(i / 4) * SHi, g = p.g; g.fillStyle = '#0f4c97'; g.fillRect(x, y, SW, SHi); g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(x + 2, y + 2, SW - 4, SHi - 4); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+  let sz = 24; do { g.font = `700 ${sz}px "Segoe UI",Roboto,Arial,sans-serif`; sz -= 2; } while (g.measureText(l1).width > SW - 16 && sz > 10); g.fillText(l1, x + SW / 2, y + 15);
+  sz = 14; do { g.font = `600 ${sz}px "Segoe UI",Roboto,Arial,sans-serif`; sz -= 1; } while (g.measureText(l2).width > SW - 14 && sz > 8); g.fillStyle = '#cfe3ff'; g.fillText(l2, x + SW / 2, y + 36); p.dirty = true; s = { p, i }; infoSlot.set(key, s); return s; }
+const uvInfo = (i) => { const x = (i % 4) * SW, y = Math.floor(i / 4) * SHi; return [x / PG, 1 - (y + SHi) / PG, (x + SW) / PG, 1 - y / PG]; };
 const pages = [], nameSlot = new Map();
 function newPage() {
   const c = document.createElement('canvas'); c.width = c.height = PG; const g = c.getContext('2d');
@@ -68,10 +75,11 @@ function slotFor(name) {
 }
 const uvRect = (i, w, h) => { const x = (i % 4) * SW, y = Math.floor(i / 4) * SHt; return [x / PG, 1 - (y + h) / PG, (x + w) / PG, 1 - y / PG]; };
 const K = 1.5;
-function plate(acc, p, c, u, y, name, ow, tow) { // cartel tipo bandera: poste en un borde; sale hacia el sentido de la calle; flecha del lado del sentido
+function plate(acc, p, c, u, y, name, ow, tow, gx, gz, cls) { // cartel tipo bandera: poste en un borde; sale hacia el sentido de la calle; flecha del lado del sentido
   const s = slotFor(name); const A = acc.get(s.p) || acc.set(s.p, { P: [], N: [], U: [], I: [], n: 0 }).get(s.p);
   let nx = -u[1], nz = u[0]; if ((tow[0] - c[0]) * nx + (tow[1] - c[1]) * nz < 0) { nx = -nx; nz = -nz; }
   const rx = nz, rz = -nx; // derecha del lector
+  if (gx !== undefined && window.__dbgPl) window.__dbgPl.push([gx, gz, nx, nz, name]);
   const sd = ow * (u[0] * rx + u[1] * rz);
   const o = 0.08; const q = (x0, x1, rect, hh, back) => { const [ua, va, ub, vb] = rect; const f = back ? -1 : 1, oo = back ? o - 0.012 : o;
     const pt = (xx, yy) => [c[0] + rx * xx + nx * oo, yy, c[1] + rz * xx + nz * oo];
@@ -82,6 +90,12 @@ function plate(acc, p, c, u, y, name, ow, tow) { // cartel tipo bandera: poste e
   const a0 = left ? -(W + AW) : 0, n0 = left ? -W : 0, n1 = left ? 0 : W, e0 = left ? -(W + AW) : W, e1 = left ? -W : W + AW;
   q(n0, n1, uvRect(s.i, SW, SHt), H); q(e0, e1, uvRect(ow === 0 ? 2 : sd > 0 ? 0 : 1, 64, 64), H);
   q(n0, n1, uvRect(s.i, SW, SHt), H, true); q(e0, e1, uvRect(ow === 0 ? 2 : sd > 0 ? 1 : 0, 64, 64), H, true);
+  // fila de numeración y lugar (barrio / sector): números de la cuadra anterior y siguiente
+  if (gx !== undefined) { const inf = plateInfo(name, gx, gz, u[0], u[1], cls); if (inf.nums || inf.place) { const parts = inf.nums.split('|'), l1 = parts.length > 1 ? `◄ ${parts[0]}   ${parts[1]} ►` : inf.nums; const is = infoFor(l1, inf.place); let Ai = acc.get(is.p); if (!Ai) { Ai = { P: [], N: [], U: [], I: [], n: 0 }; acc.set(is.p, Ai); }
+    const hh = 0.19 * K / 1.5 * 1.5; const yy = y - H - hh - 0.01, rect = uvInfo(is.i);
+    for (const back of [false, true]) { const f = back ? -1 : 1, oo = back ? o - 0.012 : o; const pt = (xx, y2) => [c[0] + rx * xx + nx * oo, y2, c[1] + rz * xx + nz * oo]; const [ua, va, ub, vb] = rect;
+      Ai.P.push(...pt(n0, yy - hh), ...pt(n1, yy - hh), ...pt(n1, yy + hh), ...pt(n0, yy + hh)); for (let i = 0; i < 4; i++) Ai.N.push(nx * f, 0, nz * f);
+      if (back) Ai.U.push(ub, va, ua, va, ua, vb, ub, vb); else Ai.U.push(ua, va, ub, va, ub, vb, ua, vb); const v = Ai.n; if (back) Ai.I.push(v, v + 2, v + 1, v, v + 3, v + 2); else Ai.I.push(v, v + 1, v + 2, v, v + 2, v + 3); Ai.n += 4; } } }
 }
 
 // ---------- semáforos ----------
@@ -140,8 +154,8 @@ export function buildProps(data, ox, oz, quality = 1) {
     }
     // poste de carteles en una esquina libre
     const corners = []; for (const a of [1, -1]) for (const b of [1, -1]) corners.push([a, b, x + a * d1[0] * ((w2 / 2 + 1.7) / sin) + b * d2[0] * ((w1 / 2 + 1.3) / sin), z + a * d1[1] * ((w2 / 2 + 1.7) / sin) + b * d2[1] * ((w1 / 2 + 1.3) / sin)]);
-    const r0 = Math.floor(hash01(z, x) * 4); for (let q = 0; q < 4; q++) { const [a, b, cx, cz] = corners[(r0 + q) % 4]; if (!free(cx, cz, 0.9, 0.7)) continue; poles2.push([cx, cz, 3.7]);
-      const away = [2 * cx - x, 2 * cz - z]; plate(plates, null, [cx, cz], d1, 3.35, s1[0], s1[3], away); plate(plates, null, [cx, cz], d2, 2.7, s2[0], s2[3], away); break; }
+    const r0 = Math.floor(hash01(z, x) * 4); for (let q = 0; q < 4; q++) { const [a, b, cx, cz] = corners[(r0 + q) % 4]; if (!free(cx, cz, 0.9, 0.7)) continue; poles2.push([cx, cz, 4.4]);
+      const away = [2 * cx - x, 2 * cz - z]; plate(plates, null, [cx, cz], d1, 3.95, s1[0], s1[3], away, cx + ox, cz + oz); plate(plates, null, [cx, cz], d2, 2.95, s2[0], s2[3], away, cx + ox, cz + oz); break; }
     // semáforos en las esquinas libres
     if (major) for (const [a, b, cx, cz] of corners) { if (!free(cx, cz, 0.9, 0.7)) continue; sigPoles.push([cx, cz, 4.3]);
       for (const [grp, f] of [[0, [a * d1[0], a * d1[1]]], [1, [b * d2[0], b * d2[1]]]]) { heads.push({ x: cx + f[0] * 0.24, z: cz + f[1] * 0.24, ry: Math.atan2(f[0], f[1]), off: phase, group: grp }); } }
@@ -153,7 +167,7 @@ export function buildProps(data, ox, oz, quality = 1) {
         while (next < acc + L) { const sd = next - acc, px = x0 + ux * sd, pz = z0 + uz * sd; next += 130;
           if (xs.some(q => (q[0] - px) ** 2 + (q[1] - pz) ** 2 < 70 * 70)) continue;
           const cx = px - uz * (w / 2 + 1.7), cz = pz + ux * (w / 2 + 1.7); if (!free(cx, cz, 0.9, 0.7)) continue;
-          poles2.push([cx, cz, 3.7]); plate(plates, null, [cx, cz], [ux, uz], 3.35, name, ow, [px, pz]); }
+          poles2.push([cx, cz, 4.3]); plate(plates, null, [cx, cz], [ux, uz], 3.95, name, ow, [px, pz], cx + ox, cz + oz, cls); }
         acc += L; } } }
   // postes
   const mkI = (geo, mat, list, fn, shadow = true, color = false) => { if (!list.length) return null; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((p, k) => { fn(p, k); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); if (color) im.setColorAt(k, p.c || tc); }); im.castShadow = shadow; im.frustumCulled = false; out.add(im); return im; };
@@ -172,7 +186,7 @@ export function buildProps(data, ox, oz, quality = 1) {
   }
   // carteles
   for (const [pg, A] of plates) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A.P.map((v, i) => v + (i % 3 === 0 ? ox : i % 3 === 2 ? oz : 0)), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(A.N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(A.U, 2)); g.setIndex(A.I); const m = new THREE.Mesh(g, pg.mat); m.castShadow = false; m.frustumCulled = false; out.add(m); }
-  for (const p of pages) if (p.dirty) { p.tex.needsUpdate = true; p.dirty = false; }
+  for (const p of pages.concat(ipages)) if (p.dirty) { p.tex.needsUpdate = true; p.dirty = false; }
   // sendas
   if (crossQuads.n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(crossQuads.P.map((v, i) => v + (i % 3 === 0 ? ox : i % 3 === 2 ? oz : 0)), 3)); g.setIndex(crossQuads.I); g.computeVertexNormals(); const m = new THREE.Mesh(g, crossMat); m.renderOrder = 22; m.receiveShadow = true; m.frustumCulled = false; out.add(m); }
   // autos (estacionados + en movimiento) con instancias compartidas

@@ -12,5 +12,5 @@
   <text x="200" y="330" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="190" fill="#fff" stroke="#12284f" stroke-width="5" paint-order="stroke">F</text>
   <path d="M60 22 Q200 -12 340 22" fill="none"/>
   <rect x="60" y="388" width="280" height="34" rx="6" fill="#f6cf3a"/>
-  <text x="200" y="413" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="22" fill="#12284f" letter-spacing="2">MUNICIPALIDAD</text>
+  <text x="200" y="413" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="22" fill="#12284f" letter-spacing="2">C. DE FRIVEKA</text>
 </svg>

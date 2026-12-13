@@ -35,7 +35,7 @@
 <button id="phoneBtn" title="Celular (P)" aria-label="Celular"><svg class="ico" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 <div id="phone" class="hidden"><div class="pbody"><div class="pnotch"></div><div class="papp"><div class="phead"><svg class="ico"><use href="#i-pin"/></svg><b>Friveka Maps</b><button id="phClose" aria-label="Cerrar">✕</button></div>
 <input id="phQ" type="search" placeholder="Buscar lugares, calles, comercios…" autocomplete="off"><div id="phChips"></div><div id="phList"></div>
-<div id="phSel" class="hidden"><b id="phName"></b><span id="phInfo"></span><div class="phrow"><button id="phGo">▶ Iniciar viaje (GPS)</button></div></div></div></div></div>
+<div id="phSel" class="hidden"><b id="phName"></b><span id="phInfo"></span><small id="phAddr" style="display:block;opacity:.8;margin-top:2px"></small><div class="phrow"><button id="phGo">▶ Iniciar viaje (GPS)</button></div></div></div></div></div>
 <div id="set" class="hidden"><div class="cfgbox"><div class="cfghead"><b>Configuración</b><button id="setClose" aria-label="Cerrar">✕</button></div><div id="setBody"></div></div></div>
 <div id="uw" class="hidden"></div>
 <div id="editbar" class="hidden"><b id="edName">Tocá un elemento</b><label>Tamaño<input id="edSc" type="range" min="0.4" max="2.4" step="0.05" value="1"></label><label>Opacidad<input id="edOp" type="range" min="0.2" max="1" step="0.05" value="1"></label><label id="edAutoL">Emergente <input type="checkbox" id="edAuto"> <small>(solo aparece cuando hace falta)</small></label><div class="edbtns"><button id="edHide">Ocultar</button><button id="edReset">Centrar</button><button id="edDone">Listo</button></div></div>
@@ -79,7 +79,7 @@
     <p class="keys-touch">Joystick para moverte · arrastrá la pantalla para mirar</p>
     <p id="load"></p>
   </div>
-  <p class="mark">Friveq Mapping · v1.32</p>
+  <p class="mark">Friveq Mapping · v1.33</p>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

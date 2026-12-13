@@ -87,7 +87,7 @@ export const municipal = () => labelMat('municipal', 400, 480, (g) => {
   sh(12); g.fillStyle = '#12284f'; g.fill(); sh(0); g.save(); g.clip(); g.fillStyle = '#74c3ec'; g.fillRect(0, 0, 400, 480); g.fillStyle = '#3f9a57'; g.beginPath(); g.moveTo(-20, 300); g.quadraticCurveTo(200, 190, 420, 300); g.lineTo(420, 500); g.lineTo(-20, 500); g.fill();
   g.fillStyle = '#12284f'; g.beginPath(); g.moveTo(-20, 360); g.quadraticCurveTo(200, 270, 420, 360); g.lineTo(420, 500); g.lineTo(-20, 500); g.fill(); g.fillStyle = '#f6cf3a'; g.beginPath(); g.arc(200, 120, 34, 0, 7); g.fill(); g.restore();
   sh(0); g.strokeStyle = '#f6cf3a'; g.lineWidth = 6; g.stroke(); g.fillStyle = '#fff'; g.strokeStyle = '#12284f'; g.lineWidth = 5; g.font = 'italic 700 190px Georgia, serif'; g.textAlign = 'center'; g.strokeText('F', 200, 330); g.fillText('F', 200, 330);
-  g.fillStyle = '#f6cf3a'; g.fillRect(60, 388, 280, 34); g.fillStyle = '#12284f'; g.font = 'bold 22px Arial'; g.fillText('MUNICIPALIDAD', 200, 412);
+  g.fillStyle = '#f6cf3a'; g.fillRect(60, 388, 280, 34); g.fillStyle = '#12284f'; g.font = 'bold 22px Arial'; g.fillText('C. DE FRIVEKA', 200, 412);
 }, { alpha: true });
 
 // ---------- Sector 2: marcas nuevas (réplicas estilizadas de assets/ref/*) ----------
