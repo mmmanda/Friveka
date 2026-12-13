@@ -33,7 +33,7 @@ scene.add(camera);
 import { initGfx } from './gfx.js';
 import { T, buildTile, inPoly } from './city.js';
 import { loadInteriors, staffUpdate, staffNear, specAt, tillAt, allSpecs } from './ix/index.js';
-import { initEcon, tickEcon, speedMul, pay, earn, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails, applyBrand, brandState, applyUber, uberDriverOk, addInfraction } from './econ.js';
+import { initEcon, tickEcon, speedMul, pay, earn, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails, applyBrand, applyBrandWeb, resetAll, brandState, applyUber, uberDriverOk, addInfraction } from './econ.js';
 import { brandByDomain, pageHtml } from './web.js';
 import { createUber, fareFor } from './uber.js';
 import * as FIGHT from './fight.js';
@@ -435,7 +435,10 @@ function chRender() { const raw = $('chUrl').value.trim(); if (!raw) { $('chPage
   const b = brandByDomain(raw); if (!b) { $('chPage').innerHTML = '<div style="padding:22px;color:#34445f"><h3>😕 No se puede acceder a este sitio</h3><p>No encontramos <b>' + raw.replace(/</g, '&lt;') + '</b>. Revisá que esté bien escrita (¿.com, .ar o .fri?).</p></div>'; return; }
   $('chPage').innerHTML = pageHtml(b, brandState(b.id)); }
 $('chGo').onclick = chRender; $('chUrl').addEventListener('keydown', e => { if (e.key === 'Enter') chRender(); });
-$('chPage').addEventListener('click', e => { const b = e.target.closest('[data-ap]'); if (b) { applyBrand(b.dataset.ap); chRender(); } });
+$('chPage').addEventListener('click', e => { const b = e.target.closest('[data-ap]'); if (!b || b.dataset.busy) return; b.dataset.busy = 1; const id = b.dataset.ap; const box = document.createElement('div'); box.style.cssText = 'margin:10px 0;padding:10px;background:#fff;color:#222;border-radius:8px;font-weight:600'; b.after(box);
+  const steps = ['🔎 Buscando tu currículum virtual…', '💼 Abriendo LinkedIn…', '📂 Buscando historial…']; let i = 0; box.textContent = steps[0];
+  const iv = setInterval(() => { i++; if (i < steps.length) { box.textContent = steps[i]; return; } clearInterval(iv); const r = applyBrandWeb(id); box.textContent = !r ? 'No disponible.' : r.ok ? '✅ ¡Aceptado!' + (r.local ? ' Te asignaron: ' + r.local + ' (mirá FMail).' : '') : '❌ Rechazado. No te van a contratar en ningún local de esta cadena.'; setTimeout(chRender, 3500); }, 1500); });
+const rb = document.createElement('button'); rb.textContent = '🗑 Reiniciar todo el progreso'; rb.style.cssText = 'margin:10px;padding:8px;border-radius:8px;border:0;background:#a33;color:#fff'; rb.onclick = () => { if (confirm('¿Borrar TODO el progreso (dinero, autos, trabajos, mails)? No se puede deshacer.')) resetAll(); }; $('appMaps').appendChild(rb);
 // ---- conductor de Uber ----
 const DR = { on: false, state: 'idle', req: null, person: null, t: 20, infr0: 0 };
 function drvRender() { const e = $('ubDrv'); if (!e) return; const d = ECO.drv;
