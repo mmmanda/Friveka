@@ -26,6 +26,8 @@ const KINDS = {
 };
 for (const k of BR.BRAND_KINDS) if (k !== 'mcpostres') KINDS[k] = (b, s) => s.mall ? ML.local(b, s) : BR.brand(b, s);
 import * as CINE from './cine.js';
+import * as INST from './inst.js';
+for (const k of ['bomberos','hospital','teatro','universidad','reciclaje','vivero','capilla','palacio','optica','patio']) KINDS[k] = (b, s) => { INST[k](b, s); if (s.mall && ML.LOGOS[k]) ML.plate(b, s.doorU ?? b.W / 2, k, s.n ?? 0); };
 KINDS.cine = (b, s) => CINE.cine(b, s);
 KINDS.ypf = (b, s) => S3.ypf(b, s); KINDS.terminal = (b, s) => S3.terminal(b, s); KINDS.plaza = (b, s) => S3.plaza(b, s);
 KINDS.mcpostres = (b, s) => BR.mcpostres(b, s); KINDS.shopping = (b, s) => BR.shopping(b, s, KINDS); KINDS.void = () => {};

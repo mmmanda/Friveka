@@ -112,10 +112,10 @@ export function mcpostres(b, s) {
 export function shopping(b, s, KINDS) {
   const W = b.W, D = b.D, H = 7.2, t = 0.4, ue = s.ue ?? W / 2, wc = 0xe6e2d8; b.sub = [];
   b.flat(0, 0, W, D, 0.22, 'tile', [1.05, 1.03, 1.0]); b.flat(0, 0, W, D, H, 'ceil', [1, 1, 1], { down: true }); b.box(0, 0, W, D, H, H + 0.4, 0xc8cbd0);
-  const gv0 = 2150 - 2109, gv1 = 2150 - 2122; for (let u = 6; u < W - 8; u += 14) b.box(u, gv0 + 1.5, u + 8, gv1 - 1.5, H - 0.05, H, 0xcfeaff);
+  const nr = s.subs.filter(q => q.door === 'S'), sr = s.subs.filter(q => q.door === 'N'), gv0 = nr.length ? s.rect[3] - Math.max(...nr.map(q => q.rect[3])) : 41, gv1 = sr.length ? s.rect[3] - Math.min(...sr.map(q => q.rect[1])) : 28;  for (let u = 6; u < W - 8; u += 14) b.box(u, gv0 + 1.5, u + 8, gv1 - 1.5, H - 0.05, H, 0xcfeaff);
   b.lights(2, 2, W - 2, D - 2, H, 12, 9, 1.6);
   b.wall('u', t / 2, 0, W, H, t, wc, [[ue - 3, ue + 3, 0, 3.3, 'door'], [ue - 11, ue - 3, 0.4, 3.3, 'glass'], [ue + 3, ue + 11, 0.4, 3.3, 'glass']]); b.wall('u', D - t / 2, 0, W, H, t, wc); b.wall('v', t / 2, 0, D, H, t, wc); b.wall('v', W - t / 2, 0, D, H, t, wc);
   b.box(0, -0.06, W, 0.1, 3.6, 4.2, 0x1c2f5c);
-  b.sign('out', -0.12, ue - 7, ue + 7, 4.4, 4.4 + 14 * 300 / 1024, 'shop_sg', SG.textSign('SHOPPING SERGIO BRANDAN', '#1c2f5c', '#fff', { w: 1024, h: 300, sub: 'CAPITAL SUR', subFg: '#f2c230' }));
+  b.sign('out', -0.12, ue - 7, ue + 7, 4.4, 4.4 + 14 * 300 / 1024, 'shop_sg' + (s.tag || ''), SG.textSign('SHOPPING SERGIO BRANDAN', '#1c2f5c', '#fff', { w: 1024, h: 300, sub: s.tag || 'CAPITAL SUR', subFg: '#f2c230' }));
   for (const sub of s.subs) { const spec = { key: 'shop_' + sub.id, id: sub.id, kind: sub.kind, name: sub.name, rect: sub.rect, door: sub.door, tile: s.tile }; const sb = new B(spec, b.S); try { (KINDS[sub.kind] || (() => {}))(sb, spec); } catch (e) { console.warn('shop', sub.id, e); } b.sub.push({ b: sb, s: spec }); }
 }

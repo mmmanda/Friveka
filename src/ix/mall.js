@@ -18,8 +18,9 @@ export const LOGOS = {
   municipalidad: { n: 7, name: 'Municipalidad de Friveka', mat: SG.municipal, asp: 400 / 480 }, carrefour: { n: 8, name: 'Carrefour', mat: SG.carrefour, asp: 5.1 },
 };
 
+for (const [k, nm, bg, fg] of [['burgerking', 'BURGER KING', '#d62300', '#f5c542'], ['libreria', 'Librería El Lapacho', '#2d6a3a', '#ffffff'], ['optica', 'Óptica Friveka', '#0f6a8a', '#ffffff'], ['calzados', 'Calzados Friveka', '#222222', '#f2c230'], ['cafe_aire', 'Café del Aire', '#4a7fb5', '#ffffff']]) if (!LOGOS[k]) LOGOS[k] = { n: 0, name: nm, mat: () => SG.textSign(nm, bg, fg, { w: 1024, h: 256 }), asp: 4 };
 // placa sobre la puerta: logo claro + "LOCAL n" (pequeña, hacia el pasillo)
-function plate(b, du, kind, n) {
+export function plate(b, du, kind, n) {
   const L = LOGOS[kind], hL = 1.5, wL = Math.min(6.5, L.asp * hL), Wp = wL + 0.4, u0 = du - Wp / 2;
   b.box(u0, -0.42, u0 + Wp, -0.04, 2.9, 4.7, 0x1c1f26);
   b.sign('out', -0.45, u0 + 0.2, u0 + 0.2 + wL, 3.05, 3.05 + hL, 'pl_' + kind, L.mat());

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Genera data/interiors.json: edificios con interior (Sector 1).  Uso: python3 tools/make_interiors.py"""
 import json, math, os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)))); from kindmap import kind_of
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TD = os.path.join(ROOT, 'data/world/tiles'); T = 4000
 cache = {}
@@ -121,6 +122,8 @@ for n, (x, z) in enumerate([(2743, 2476), (1000, 1328), (2894, 2923), (1087, 830
 # marcas nuevas (Sectores 4-8): pruebas de diseño; los Paseos de esos sectores se arman en la tanda siguiente
 for key, x, z, kind, name in [('cine6', 729, -1033, 'cine', 'Cine Libertad'), ('chango7', -1308, -413, 'chango', 'ChangoMâs Sector 7'), ('coto5', 1252, -867, 'coto', 'Coto Sector 5'), ('freddo7', -1368, -353, 'freddo', 'Freddo Sector 7'), ('fravega4', 3414, 24, 'fravega', 'Frávega Sector 4')]:
     TG.append((key, x, z, kind, name, None))
+for key, x, z, kind, name in json.load(open(os.path.join(ROOT, 'tools/s48.json'))):
+    TG.append((key, x, z, kind, name, None))
 IDS = {'mckio1': 'w2182', 'muni1': 'w2188', 'cda1': 'w2185', 'dobles1': 'w2178', 'paseo1': 'w2068', 'tucuman': 'w2012'}
 # locales del Paseo: pegados entre sí y a las paredes; una sola puerta hacia el pasillo central (x 626-692)
 MALLRECT = {'starbucks1': (508.5, 2256.5, 626.0, 2339.0), 'mcd1': (508.5, 2339.0, 626.0, 2403.0), 'kfc1': (508.5, 2403.0, 626.0, 2465.5),
@@ -142,6 +145,13 @@ for key, x, z, kind, name, pref in TG:
     if kind == 'paseo': r = (508.0, 2256.0, 759.5, 2466.0)  # el estacionamiento (calle en anillo) queda afuera
     if key in MALLRECT: r = MALLRECT[key]
     d = door_side(t, r, pref)
+    if key.startswith('s48'):
+        CAP = {'open25': (40, 30), 'almacen': (40, 30), 'kiosco_mun': (36, 28), 'bomberos': (70, 55), 'escuela': (90, 60), 'kinder': (60, 45), 'hospital': (120, 80), 'teatro': (80, 70), 'palacio': (100, 70), 'universidad': (100, 60), 'reciclaje': (80, 60), 'capilla': (30, 40), 'vivero': (60, 45), 'carrefour': (90, 65), 'dia': (60, 40), 'laanonima': (70, 50), 'salud': (60, 45), 'comisaria': (70, 50), 'comunitario': (60, 45), 'biblioteca': (70, 50)}
+        cw, cd = CAP.get(kind, (60, 40)); x0, z0, x1, z1 = r; ew = d in 'NS'
+        wid, dep = (x1 - x0, z1 - z0) if ew else (z1 - z0, x1 - x0); nw, nd = min(wid, cw), min(dep, cd)
+        if ew: mx = (x0 + x1) / 2; x0, x1 = mx - nw / 2, mx + nw / 2; z0, z1 = (z0, z0 + nd) if d == 'N' else (z1 - nd, z1)
+        else: mz = (z0 + z1) / 2; z0, z1 = mz - nw / 2, mz + nw / 2; x0, x1 = (x0, x0 + nd) if d == 'W' else (x1 - nd, x1)
+        r = (x0, z0, x1, z1)
     e = {'key': key, 'id': b[0], 'tile': [i, j], 'kind': kind, 'name': name, 'rect': [round(v, 1) for v in r], 'door': d, 'poly': f, 'h0': b[1]}
     if key in MALL: e['mall'] = True; e['n'] = MALLN[key]
     if kind == 'paseo': e['cut'] = [744.5, 2372.0]; e['stores'] = [[*MALLRECT[k], ('E' if MALLRECT[k][0] < 600 else 'W'), KK] for k, KK in [('kfc1','kfc'),('mcd1','mcdonalds'),('starbucks1','starbucks'),('carrefour1','carrefour'),('muni1','municipalidad'),('cda1','centro_atencion'),('mckio1','mckio'),('dobles1','zapatillas')]]; e['locals'] = [[KK, MALLN[k]] for k, KK in [('kfc1','kfc'),('mcd1','mcdonalds'),('starbucks1','starbucks'),('carrefour1','carrefour'),('muni1','municipalidad'),('cda1','centro_atencion'),('mckio1','mckio'),('dobles1','zapatillas')]]  # al sur de z=2372 la pared este retrocede a x=744.5
@@ -179,6 +189,39 @@ for i, k, n, r, d in SUB:
     b = bpoly(i); out2.append({'key': 'void_' + i, 'id': i, 'tile': [0, 0], 'kind': 'void', 'name': '', 'rect': list(r), 'door': 'S', 'poly': b[3], 'h0': b[1]})
 
 out.extend(out2)
+
+# Paseos Libertad de los Sectores 4-8: un solo edificio con los locales adentro; se arma como Paseo 1-3 (galería con una sola entrada al sur, locales pegados)
+PH, PD, HALL = 180.0, 200.0, 70.0
+for sec, (ti, tj), wid in [(4, (0, -1), 'w2897'), (5, (0, -1), 'w3154'), (6, (0, -1), 'w3397'), (7, (-1, -1), 'w3634'), (8, (-1, 0), 'w3868')]:
+    tt = tile(ti, tj); bq = [q for q in tt['b'] if q[0] == wid][0]; f = bq[3]
+    pn = [q[4] for q in tt['p'] if inside(f, q[1], q[2]) and not q[4].startswith('Paseo Libertad')]
+    ks = [(kind_of(n), n) for n in pn]; ks = [k for k in ks if k[0]]
+    r = best_rect(f); W0, D0 = r[2] - r[0], r[3] - r[1]; wv, dv = min(W0, PH), min(D0, PD); mx = (r[0] + r[2]) / 2
+    x0, x1, z1 = mx - wv / 2, mx + wv / 2, r[3]; z0 = z1 - dv; sd = (wv - HALL) / 2
+    west, east = ks[0::2], ks[1::2]; stores = []; locals_ = []; ents = []; n = 0
+    for side, lst in (('E', west), ('W', east)):
+        h = dv / max(1, len(lst))
+        for q, (kd, nm) in enumerate(lst):
+            n += 1; rr = (x0, z0 + q * h, x0 + sd, z0 + (q + 1) * h) if side == 'E' else (x1 - sd, z0 + q * h, x1, z0 + (q + 1) * h)
+            rr = [round(v, 1) for v in rr]; stores.append([*rr, side, kd]); locals_.append([kd, n])
+            ents.append({'key': f'p{sec}_{n}', 'id': f'p{sec}_{n}', 'tile': [ti, tj], 'kind': kd, 'name': nm, 'rect': rr, 'door': side, 'poly': [], 'h0': bq[1], 'mall': True, 'n': n})
+    out.append({'key': f'paseo{sec}', 'id': wid, 'tile': [ti, tj], 'kind': 'paseo', 'name': f'Paseo Libertad Sector {sec}', 'rect': [round(v, 1) for v in (x0, z0, x1, z1)], 'door': 'S', 'poly': f, 'h0': bq[1], 'stores': stores, 'locals': locals_})
+    out.extend(ents); print('paseo', sec, len(ks), 'locales de', len(pn))
+
+# Shoppings Sergio Brandan de los Sectores 4-8 (misma plantilla que el Sur): subedificios wcNN con su POI adentro
+for key, (ti, tj), wid, lo, hi, tag in [('shopping_e', (0, 0), 'wc20', 21, 33, 'CAPITAL ESTE'), ('shopping_o', (-1, 0), 'wc54', 55, 67, 'CAPITAL OESTE'), ('shopping_n', (0, -1), 'wc2', 3, 16, 'CAPITAL NORTE')]:
+    tt = tile(ti, tj); BB = {q[0]: q for q in tt['b']}; m = BB[wid][3]; mr = [min(m[0::2]), min(m[1::2]), max(m[0::2]), max(m[1::2])]; mid = (mr[1] + mr[3]) / 2; subs = []
+    for k in range(lo, hi + 1):
+        bq = BB.get(f'wc{k}')
+        if not bq: continue
+        f = bq[3]; r = [min(f[0::2]), min(f[1::2]), max(f[0::2]), max(f[1::2])]; pn = [q[4] for q in tt['p'] if q[0] == bq[0]]
+        kd = kind_of(pn[0]) if pn else None
+        if not kd: print('SUB SIN KIND', bq[0], pn); continue
+        subs.append((bq[0], kd, pn[0], r, 'S' if (r[1] + r[3]) / 2 < mid else 'N', f, bq[1]))
+    ox, oz = ti * T, tj * T
+    out.append({'key': key, 'id': wid, 'tile': [ti, tj], 'kind': 'shopping', 'name': 'Shopping Sergio Brandan ' + tag.title(), 'tag': tag, 'rect': [round(v, 1) for v in mr], 'door': 'S', 'poly': m, 'h0': BB[wid][1], 'ue': round((mr[2] - mr[0]) / 2, 1),
+        'subs': [{'id': i, 'kind': k, 'name': n, 'rect': [round(v, 1) for v in r], 'door': d} for i, k, n, r, d, f, h in subs]})
+    for i, k, n, r, d, f, h in subs: out.append({'key': 'void_' + i, 'id': i, 'tile': [ti, tj], 'kind': 'void', 'name': '', 'rect': r, 'door': 'S', 'poly': f, 'h0': h})
 
 # Paseo Libertad 3: plaza peatonal rodeada de locales sueltos (cada uno es un edificio); numeración por hileras
 P3 = [('dia3', 'w2639', 'dia', 'S', 1, 'Día Sector 3'), ('subway3', 'w2644', 'subway', 'E', 2, 'Subway Sector 3'), ('mostaza3', 'w2647', 'mostaza', 'E', 3, 'Mostaza Sector 3'), ('musimundo3', 'w2650', 'musimundo', 'E', 4, 'Musimundo Sector 3'),

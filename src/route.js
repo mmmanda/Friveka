@@ -77,5 +77,5 @@ export function progress(route, x, z, ahead) {
   for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, L2 = dx * dx + dz * dz || 1; let t = ((x - ax) * dx + (z - az) * dz) / L2; t = Math.max(0, Math.min(1, t)); const d = Math.hypot(ax + dx * t - x, az + dz * t - z); if (d < best) { best = d; bs = cum[i / 2] + Math.sqrt(L2) * t; bi = i; } }
   const total = cum[cum.length - 1], target = Math.min(total, bs + ahead); let k = 0; while (k + 1 < cum.length - 1 && cum[k + 1] < target) k++;
   const seg = cum[k + 1] - cum[k] || 1, tt = (target - cum[k]) / seg;
-  return { off: best, remaining: Math.max(0, total - bs), tx: p[2 * k] + (p[2 * k + 2] - p[2 * k]) * tt, tz: p[2 * k + 1] + (p[2 * k + 3] - p[2 * k + 1]) * tt };
+  return { seg: bi, off: best, remaining: Math.max(0, total - bs), tx: p[2 * k] + (p[2 * k + 2] - p[2 * k]) * tt, tz: p[2 * k + 1] + (p[2 * k + 3] - p[2 * k + 1]) * tt };
 }

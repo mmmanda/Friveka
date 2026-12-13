@@ -244,7 +244,7 @@ function drawMini() {
     }
     mg.fillStyle = 'rgba(40,40,48,.9)'; for (const b of t.data.b) { const f = b[3]; mg.beginPath(); for (let i = 0; i < f.length; i += 2) mg[i ? 'lineTo' : 'moveTo'](f[i] + ox, f[i + 1] + oz); mg.closePath(); mg.fill(); }
   }
-  if (trip && trip.route && CFG.mapRoute !== false) { const p = trip.route.pts; mg.strokeStyle = '#ffc928'; mg.lineWidth = 5 / sc; mg.lineJoin = 'round'; mg.beginPath(); for (let i = 0; i < p.length; i += 2) mg[i ? 'lineTo' : 'moveTo'](p[i] - player.x, p[i + 1] - player.z); mg.stroke(); }
+  if (trip && trip.route && CFG.mapRoute !== false) { const p = trip.route.pts; mg.strokeStyle = '#ffc928'; mg.lineWidth = 5 / sc; mg.lineJoin = 'round'; mg.beginPath(); const i0 = trip.pr ? Math.min(trip.pr.seg, p.length - 4) : 0; for (let i = i0; i < p.length; i += 2) mg[i > i0 ? 'lineTo' : 'moveTo'](p[i] - player.x, p[i + 1] - player.z); mg.stroke(); }
   if (trip) { let ox = trip.x - player.x, oz = trip.z - player.z; const d = Math.hypot(ox, oz), mr = (S / 2 - 14) / sc; if (d > mr) { ox *= mr / d; oz *= mr / d; } mg.fillStyle = '#ff3b3b'; mg.strokeStyle = '#fff'; mg.lineWidth = 3 / sc; mg.beginPath(); mg.arc(ox, oz, 8 / sc, 0, 7); mg.fill(); mg.stroke(); }
   if (CFG.mapNames !== false) { if (!DEST) loadDest(); else { mg.setTransform(1, 0, 0, 1, 0, 0); const cs = Math.cos(player.yaw), sn = Math.sin(player.yaw), used = []; mg.font = 'bold 10px system-ui, sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.lineJoin = 'round'; let nl = 0;
     for (const d of DEST) { if (d.t === 'lugar' || d.t[0] === 'a' && d.t[1] === '_' || d.t === 'city' || d.t === 'village' || d.t === 'county') continue; const rx = d.x - player.x, rz = d.z - player.z; if (Math.abs(rx) > Rm || Math.abs(rz) > Rm) continue; const sx = S / 2 + (rx * cs - rz * sn) * sc, sy = S / 2 + (rx * sn + rz * cs) * sc; if ((sx - S / 2) ** 2 + (sy - S / 2) ** 2 > (S / 2 - 16) ** 2) continue;
@@ -350,6 +350,7 @@ async function planRoute(first) {
 }
 function routeTick(dt) {
   if (!trip || !trip.route) return null; const m = drive ? 'car' : 'foot'; const pr = progress(trip.route, player.x, player.z, m === 'car' ? 45 : 25);
+  if (routeMesh && routeMesh.visible) routeMesh.geometry.setDrawRange((pr.seg / 2) * 6, Infinity);
   if (m !== trip.mode) { planRoute(false); return pr; }
   if (pr.off > (m === 'car' ? 38 : 28)) { offT += dt; if (offT > 1.6 && !routeBusy) { toast('🔄 Recalculando ruta…'); planRoute(false); } } else offT = 0;
   return pr;
