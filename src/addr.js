@@ -37,7 +37,7 @@ export function numberAt(name, x, z, ux, uz, cls) {
 }
 export function nearestStreet(x, z, maxD = 60) {
   if (!SEGS) return null; let best = null, bd = maxD * maxD; const gx = Math.floor(x / GS), gz = Math.floor(z / GS), seen = new Set();
-  for (let a = gx - 1; a <= gx + 1; a++) for (let b = gz - 1; b <= gz + 1; b++) for (const id of GRID.get(a + ',' + b) || []) { if (seen.has(id)) continue; seen.add(id); const s = SEGS[id], dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / L2)), fx = s[0] + dx * u, fz = s[1] + dz * u, d = (x - fx) ** 2 + (z - fz) ** 2; if (d < bd) { bd = d; const L = Math.sqrt(L2); best = { name: s[4], cls: s[5], ux: dx / L, uz: dz / L, fx, fz, side: (dx * (z - fz) - dz * (x - fx)), dist: Math.sqrt(d) }; } }
+  for (let a = gx - 1; a <= gx + 1; a++) for (let b = gz - 1; b <= gz + 1; b++) for (const id of GRID.get(a + ',' + b) || []) { if (seen.has(id)) continue; seen.add(id); const s = SEGS[id], dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / L2)), fx = s[0] + dx * u, fz = s[1] + dz * u, d = (x - fx) ** 2 + (z - fz) ** 2; if (d < bd) { bd = d; const L = Math.sqrt(L2); best = { w: s[6] || 8, name: s[4], cls: s[5], ux: dx / L, uz: dz / L, fx, fz, side: (dx * (z - fz) - dz * (x - fx)), dist: Math.sqrt(d) }; } }
   return best;
 }
 // "Calle X, num. 123. Sector 3 · Barrio Y, Dpto. Capital"  /  "Ruta Provincial 5, km 12,3. Dpto. Los Tarcos"

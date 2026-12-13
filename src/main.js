@@ -36,7 +36,7 @@ import { loadInteriors, staffUpdate, staffNear, specAt } from './ix/index.js';
 import { initEcon, tickEcon, speedMul, pay, ask, addCar, E as ECO, fmtMoney } from './econ.js';
 import * as FIGHT from './fight.js';
 import { loadRoads, findRoute, progress } from './route.js';
-import { loadAddr, addressOf } from './addr.js';
+import { loadAddr, addressOf, nearestStreet } from './addr.js';
 import { buildWelcome } from './welcome.js';
 import { buildProps, updateSignals, makeCar, CAR_LEN } from './props.js';
 const { sky, sun, ground, SUN_DIR, skyMat } = initGfx(scene, renderer, COARSE);
@@ -455,7 +455,11 @@ loadManifest().then(async () => {
   wantTiles(965, 320, 2); while (queue.length || pending.size) { await pump(); await new Promise(r => setTimeout(r, 0)); }
   $('load').textContent = `${tiles.size} sectores cargados`; $('goTxt').textContent = 'Explorar'; $('go').disabled = false; updatePlace();
 });
-$('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!myCars.some(c => c.own)) { spawnOwn(0, 0x2b5fb8, 972, 372, 0.0); ECO.cars.forEach((q, i) => spawnOwn(q.k, q.col, 972 + 6 * (i + 1), 372, 0)); } if (!touchMode) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
+$('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!myCars.some(c => c.own)) { // tu auto queda sobre la calle más cercana y vos en la vereda al lado, mirando a lo largo de la calle
+    const st = nearestStreet(965, 380, 500); let cx = 972, cz = 372, ch = 0;
+    if (st) { const nx = -st.uz, nz = st.ux, sg = ((965 - st.fx) * nx + (380 - st.fz) * nz) >= 0 ? 1 : -1; cx = st.fx + nx * sg * 1.8 * -1; cz = st.fz + nz * sg * 1.8 * -1; ch = Math.atan2(-st.uz, st.ux);
+      player.x = st.fx + nx * sg * (st.w / 2 + 2.2); player.z = st.fz + nz * sg * (st.w / 2 + 2.2); player.yaw = Math.atan2(-st.ux, -st.uz); }
+    spawnOwn(0, 0x2b5fb8, cx, cz, ch); ECO.cars.forEach((q, i) => spawnOwn(q.k, q.col, cx + (st ? st.ux : 1) * 6 * (i + 1), cz + (st ? st.uz : 0) * 6 * (i + 1), ch)); } if (!touchMode) canvas.requestPointerLock?.(); else { $('touch').classList.remove('hidden'); toggleFS(); } };
 { const qb = $('qual'); qb.innerHTML = LEVELS.map((l, i) => `<button data-q="${i}" class="${i === QI ? 'on' : ''}">${l.name}</button>`).join(''); qb.onclick = e => { const b = e.target.closest('button'); if (b && +b.dataset.q !== QI) setQuality(+b.dataset.q); }; }
 $('modeBtn').onclick = () => setTouchMode(!touchMode);
 setTouchMode(touchMode); initUI();

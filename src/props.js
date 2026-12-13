@@ -79,7 +79,7 @@ function plate(acc, p, c, u, y, name, ow, tow, gx, gz, cls) { // cartel tipo ban
   const s = slotFor(name); const A = acc.get(s.p) || acc.set(s.p, { P: [], N: [], U: [], I: [], n: 0 }).get(s.p);
   let nx = -u[1], nz = u[0]; if ((tow[0] - c[0]) * nx + (tow[1] - c[1]) * nz < 0) { nx = -nx; nz = -nz; }
   const rx = nz, rz = -nx; // derecha del lector
-  if (gx !== undefined && window.__dbgPl) window.__dbgPl.push([gx, gz, nx, nz, name]);
+  if (gx !== undefined && window.__dbgPl) window.__dbgPl.push([gx, gz, nx, nz, name, ow, u[0], u[1]]);
   const sd = ow * (u[0] * rx + u[1] * rz);
   const o = 0.08; const q = (x0, x1, rect, hh, back) => { const [ua, va, ub, vb] = rect; const f = back ? -1 : 1, oo = back ? o - 0.012 : o;
     const pt = (xx, yy) => [c[0] + rx * xx + nx * oo, yy, c[1] + rz * xx + nz * oo];
@@ -91,9 +91,9 @@ function plate(acc, p, c, u, y, name, ow, tow, gx, gz, cls) { // cartel tipo ban
   q(n0, n1, uvRect(s.i, SW, SHt), H); q(e0, e1, uvRect(ow === 0 ? 2 : sd > 0 ? 0 : 1, 64, 64), H);
   q(n0, n1, uvRect(s.i, SW, SHt), H, true); q(e0, e1, uvRect(ow === 0 ? 2 : sd > 0 ? 1 : 0, 64, 64), H, true);
   // fila de numeración y lugar (barrio / sector): números de la cuadra anterior y siguiente
-  if (gx !== undefined) { const inf = plateInfo(name, gx, gz, u[0], u[1], cls); if (inf.nums || inf.place) { const parts = inf.nums.split('|'), l1 = parts.length > 1 ? `◄ ${parts[0]}   ${parts[1]} ►` : inf.nums; const is = infoFor(l1, inf.place); let Ai = acc.get(is.p); if (!Ai) { Ai = { P: [], N: [], U: [], I: [], n: 0 }; acc.set(is.p, Ai); }
-    const hh = 0.19 * K / 1.5 * 1.5; const yy = y - H - hh - 0.01, rect = uvInfo(is.i);
-    for (const back of [false, true]) { const f = back ? -1 : 1, oo = back ? o - 0.012 : o; const pt = (xx, y2) => [c[0] + rx * xx + nx * oo, y2, c[1] + rz * xx + nz * oo]; const [ua, va, ub, vb] = rect;
+  if (gx !== undefined) { const inf = plateInfo(name, gx, gz, u[0], u[1], cls); if (inf.nums || inf.place) { const parts = inf.nums.split('|'), l1 = parts.length > 1 ? `◄ ${parts[0]}   ${parts[1]} ►` : inf.nums; const l1b = parts.length > 1 ? `◄ ${parts[1]}   ${parts[0]} ►` : l1; const isF = infoFor(l1, inf.place), isB = infoFor(l1b, inf.place); // por detrás la numeración se lee al revés (izquierda/derecha se invierten)
+    const hh = 0.19 * K / 1.5 * 1.5; const yy = y - H - hh - 0.01;
+    for (const back of [false, true]) { const is = back ? isB : isF, rect = uvInfo(is.i); let Ai = acc.get(is.p); if (!Ai) { Ai = { P: [], N: [], U: [], I: [], n: 0 }; acc.set(is.p, Ai); } const f = back ? -1 : 1, oo = back ? o - 0.012 : o; const pt = (xx, y2) => [c[0] + rx * xx + nx * oo, y2, c[1] + rz * xx + nz * oo]; const [ua, va, ub, vb] = rect;
       Ai.P.push(...pt(n0, yy - hh), ...pt(n1, yy - hh), ...pt(n1, yy + hh), ...pt(n0, yy + hh)); for (let i = 0; i < 4; i++) Ai.N.push(nx * f, 0, nz * f);
       if (back) Ai.U.push(ub, va, ua, va, ua, vb, ub, vb); else Ai.U.push(ua, va, ub, va, ub, vb, ua, vb); const v = Ai.n; if (back) Ai.I.push(v, v + 2, v + 1, v, v + 3, v + 2); else Ai.I.push(v, v + 1, v + 2, v, v + 2, v + 3); Ai.n += 4; } } }
 }
