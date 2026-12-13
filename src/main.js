@@ -71,6 +71,9 @@ function blocked(x, z, feet, noPol) {
   if (!noPol && law) for (const c of law.cars) { if (drive && c.police === 2) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const ch = Math.cos(c.h), sh = -Math.sin(c.h); for (const o of [-1.15, 1.15]) { const ex = x - (c.x + ch * o), ez = z - (c.z + sh * o); if (ex * ex + ez * ez < 1.1) { hitObj = c; return true; } } }
   return false;
 }
+// movimiento a pie en sub-pasos (no atraviesa paredes finas/oblicuas aunque haya lag ni al rozarlas en diagonal)
+function walkMove(mx, mz, feet) { const n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.2)), sx = mx / n, sz = mz / n;
+  for (let k = 0; k < n; k++) { const ox = player.x, oz = player.z; let nx = ox, nz = oz; if (!blocked(ox + sx, oz, feet)) nx = ox + sx; if (!blocked(nx, oz + sz, feet)) nz = oz + sz; if ((nx !== ox || nz !== oz) && blocked(nx, nz, feet)) { nx = ox; nz = oz; } player.x = nx; player.z = nz; if (nx === ox && nz === oz) break; } }
 // ---- autos conducibles ----
 const myCars = []; let drive = null;
 function carsNear(x, z, r) { let best = null, bd = r * r;
@@ -108,7 +111,7 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   if (hb) v -= Math.sign(v) * Math.min(Math.abs(v), 38 * dt);
   if (c.broken) v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - 12 * dt); // roto: solo se frena, ni adelante ni marcha atrás
   if (c.cond === undefined) c.cond = 100; const wearK = (Math.max(...CAR_LEN) / c.len) ** 2; if (!c.broken) { c.cond = Math.max(0, c.cond - Math.abs(c.v) * dt / 1000 * 1.2 * wearK); if (c.cond <= 0) { c.broken = true; toast('🔧 El auto se rompió por el desgaste. Bajá y buscá otro.'); } }
-  let vmax = ((q0 && q0.e < 3 && (q0.cls === 'motorway' || q0.cls === 'trunk')) ? 250 / 3.6 : 34) * boost * (c.broken ? 0 : 0.55 + 0.45 * c.cond / 100); if (auto && q0 && q0.e < 0.6) vmax = Math.min(vmax, speedLimit(q0.cls, q0.name) / 3.6);
+  let vmax = ((q0 && q0.e < 3 && (q0.cls === 'motorway' || q0.cls === 'trunk')) ? 250 / 3.6 : 34) * boost * (c.broken ? 0 : 0.55 + 0.45 * c.cond / 100); if (auto && q0 && q0.e < 9) vmax = Math.min(vmax, speedLimit(q0.cls, q0.name) / 3.6);
   if (v > vmax) v = Math.max(vmax, Math.min(v, c.v) - 14 * dt); v = Math.max(-9, v);
   const h0 = c.h; c.h -= st * Math.sign(v) * Math.min(1, Math.abs(v) / 3) * 1.6 / (1 + Math.abs(v) / 16) * dt;
   { // ley: avisar los giros con el guiño
@@ -292,6 +295,10 @@ function updateFish(dt) {
 // ---- celular: Friveka Maps ----
 const CATS = [['Todos', null], ['Ciudades', ['city', 'village', 'county']], ['Comisarías', ['police']], ['Salud', ['clinic', 'hospital', 'pharmacy', 'optician']], ['Educación', ['school', 'kindergarten', 'university', 'library']], ['Comercios', ['convenience', 'supermarket', 'mall', 'department_store', 'shoes', 'electronics', 'sports', 'bakery', 'books', 'clothes', 'hardware', 'garden_centre', 'fast_food', 'ice_cream', 'cafe', 'food_court', 'bank', 'atm']], ['Servicios', ['townhall', 'fire_station', 'fuel', 'bus_station', 'courthouse', 'community_centre', 'place_of_worship', 'recycling']], ['Ocio', ['cinema', 'theatre', 'arts_centre']], ['Otros lugares', ['lugar']]];
 const TYPE_ES = { city: 'Ciudad', village: 'Pueblo', county: 'Departamento', police: 'Comisaría', clinic: 'Clínica', hospital: 'Hospital', pharmacy: 'Farmacia', optician: 'Óptica', school: 'Escuela', kindergarten: 'Jardín', university: 'Universidad', library: 'Biblioteca', convenience: 'Kiosco', supermarket: 'Supermercado', mall: 'Shopping', department_store: 'Tienda', shoes: 'Zapatería', electronics: 'Electrónica', sports: 'Deportes', bakery: 'Panadería', books: 'Librería', clothes: 'Ropa', hardware: 'Ferretería', garden_centre: 'Vivero', fast_food: 'Comida rápida', ice_cream: 'Heladería', cafe: 'Café', food_court: 'Patio de comidas', bank: 'Banco', atm: 'Cajero', townhall: 'Municipalidad', fire_station: 'Bomberos', fuel: 'Estación de servicio', bus_station: 'Terminal', courthouse: 'Tribunales', community_centre: 'Centro comunitario', place_of_worship: 'Templo', recycling: 'Reciclaje', cinema: 'Cine', theatre: 'Teatro', arts_centre: 'Centro cultural', lugar: 'Lugar' };
+const AREA_ES = { a_parking: 'Estacionamiento', a_park: 'Parque / plaza', a_barrio: 'Barrio', a_farm: 'Chacra', a_pitch: 'Cancha', a_cem: 'Cementerio', a_muni: 'Municipio', a_predio: 'Predio', a_ind: 'Zona industrial', a_dpto: 'Departamento (área)', a_otros: 'Otro', a_water: 'Lago / agua', a_wood: 'Bosque', a_sector: 'Sector', a_natural: 'Natural' };
+Object.assign(TYPE_ES, AREA_ES);
+let catsExt = false;
+function extendCats() { if (catsExt || !DEST || !DEST.length) return; catsExt = true; const c = {}; for (const d of DEST) c[d.t] = (c[d.t] || 0) + 1; for (const t of Object.keys(c).sort((a, b) => c[b] - c[a])) CATS.push([(TYPE_ES[t] || t) + ' · ' + c[t], [t]]); }
 let DEST = null, destLoad = null, phCat = 0, phSel = null, trip = null, beacon = null;
 const norm = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 // áreas con límites reales (cualquier área: barrios, sectores, municipios, parques, lagos, fincas, predios…): el viaje termina al ENTRAR en ellas
@@ -320,7 +327,7 @@ function phRender() {
   $('phList').scrollTop = st0; $('phList')._l = list; $('phList').dataset.tot = tot; }
 function phSelect(d) { phSel = d; $('phSel').classList.toggle('hidden', !d); if (d) { $('phName').textContent = d.n; $('phInfo').textContent = `${TYPE_ES[d.t] || ''} · a ${fmtD(Math.hypot(d.x - player.x, d.z - player.z))}`; } phRender(); }
 setInterval(() => { if (!$('phone').classList.contains('hidden') && DEST) { if (phSel) $('phInfo').textContent = `${TYPE_ES[phSel.t] || ''} · a ${fmtD(Math.hypot(phSel.x - player.x, phSel.z - player.z))}`; phRender(); } }, 1000);
-function togglePhone(v) { if (!started || intro) return; const el = $('phone'), open = v ?? el.classList.contains('hidden'); el.classList.toggle('hidden', !open); if (open) { try { document.exitPointerLock?.(); } catch (e) {} $('phChips').innerHTML = CATS.map((c, i) => `<button data-c="${i}" class="${i === phCat ? 'on' : ''}">${c[0]}</button>`).join(''); loadDest().then(phRender); } }
+function togglePhone(v) { if (!started || intro) return; const el = $('phone'), open = v ?? el.classList.contains('hidden'); el.classList.toggle('hidden', !open); if (open) { try { document.exitPointerLock?.(); } catch (e) {} $('phChips').innerHTML = CATS.map((c, i) => `<button data-c="${i}" class="${i === phCat ? 'on' : ''}">${c[0]}</button>`).join(''); loadDest().then(() => { extendCats(); $('phChips').innerHTML = CATS.map((c, i) => `<button data-c="${i}" class="${i === phCat ? 'on' : ''}">${c[0]}</button>`).join(''); phRender(); }); } }
 $('phoneBtn').onclick = () => togglePhone(); $('phClose').onclick = () => togglePhone(false);
 $('phone').addEventListener('pointerdown', e => { if (e.target === $('phone')) togglePhone(false); });
 $('phQ').addEventListener('input', phRender);
@@ -399,7 +406,7 @@ function loop() {
     const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const bed = player.fly ? 0 : waterBed(player.x, player.z), wat = bed !== 0; if (wat && !player.swim) { AU.sfx.splash(); } player.swim = wat; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (wat ? (run ? 4.2 : 2.6) : crouch ? 2.2 : run ? 14 : 5.5);
     player.running = !player.fly && run && (fw || st) && !crouch && !wat; player.moving = !!(fw || st);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const L = Math.hypot(dx, dz) || 1;
-    if (fw || st) { if (player.fly || wat) { const cp = Math.cos(player.pitch), uw3 = wat && player.y < 0.9; const k3 = uw3 ? cp : player.fly ? cp : 1; const fx = -sy * k3 * fw, fz = -cy * k3 * fw, fy = Math.sin(player.pitch) * fw; const mx = (fx + cy * st) * sp * dt, mz = (fz - sy * st) * sp * dt; if (player.fly) { player.x += mx; player.z += mz; player.y += fy * sp * dt; } else { const feet = player.y - 1.7; if (!blocked(player.x + mx, player.z, feet)) player.x += mx; if (!blocked(player.x, player.z + mz, feet)) player.z += mz; if (uw3 || fy > 0.2) player.vyIn = fy * sp; } } else { const feet = player.y - 1.7; const mx = dx / L * sp * dt, mz = dz / L * sp * dt; if (!blocked(player.x + mx, player.z, feet)) player.x += mx; if (!blocked(player.x, player.z + mz, feet)) player.z += mz; } }
+    if (fw || st) { if (player.fly || wat) { const cp = Math.cos(player.pitch), uw3 = wat && player.y < 0.9; const k3 = uw3 ? cp : player.fly ? cp : 1; const fx = -sy * k3 * fw, fz = -cy * k3 * fw, fy = Math.sin(player.pitch) * fw; const mx = (fx + cy * st) * sp * dt, mz = (fz - sy * st) * sp * dt; if (player.fly) { player.x += mx; player.z += mz; player.y += fy * sp * dt; } else { const feet = player.y - 1.7; walkMove(mx, mz, feet); if (uw3 || fy > 0.2) player.vyIn = fy * sp; } } else { const feet = player.y - 1.7; const mx = dx / L * sp * dt, mz = dz / L * sp * dt; walkMove(mx, mz, feet); } }
     if (player.fly) { if (keys.Space || upBtn) player.y += sp * 0.6 * dt; if (keys.KeyC || downBtn) player.y -= sp * 0.6 * dt; player.y = Math.max(2, Math.min(8000, player.y)); }
     else if (wat) { // nadar de verdad: se puede hundir, bucear y explorar el fondo
       let tv = player.vyIn || 0; player.vyIn = 0; if (keys.Space || upBtn) tv += 2.4; if (crouch) tv -= 2.4; if (!tv && player.y < 0.85) tv = 0.55; tv = Math.max(-3.2, Math.min(3.2, tv));
