@@ -15,7 +15,7 @@ const SEC = (s) => { const m = /Sector\s*(\d+)/i.exec((s && s.name) || ''); retu
 export function biblioteca(b, s) {
   const W = b.W, D = b.D, H = 6.2; const S = shell(b, { H, wall: 0xe4d9c7, trim: 0x6a4a2c, floor: 'wood', fascia: { h: 2.4, col: 0x6a4a2c }, fpitch: 7, fwid: 5, fsill: 0.3, fhead: 4.2, doorW: 3.0, awning: 0x6a4a2c });
   sign(b, S, 'BIBLIOTECA PÚBLICA Y ESCOLAR' + SEC(s), '#6a4a2c', 18, 2.2, { border: '#e6c66a' });
-  b.solid(4, 4, 12, 5.2, 0.25, 1.1, 0x6a4a2c); b.box(4, 3.8, 12, 4, 1.1, 1.15, 0xe7d8b8); // mostrador de préstamos
+  b.till(4, 4, 12, 5.2); b.solid(4, 4, 12, 5.2, 0.25, 1.1, 0x6a4a2c); b.box(4, 3.8, 12, 4, 1.1, 1.15, 0xe7d8b8); // mostrador de préstamos
   readTables(b, 6, 14, W - 4, 40); bookRows(b, 4, W / 2 - 5, 48, D - 8, 4.2); bookRows(b, W / 2 + 5, W - 4, 48, D - 8, 4.2);
   b.shelfRow(0.6, W - 0.6, D - 0.9, 0.6, 3.2, 0x6a4a2c, BOOK);
   // rincón infantil

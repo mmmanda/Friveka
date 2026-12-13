@@ -15,6 +15,9 @@ const BY_ID = new Map(), BY_TILE = new Map(); let LOADED = false;
 export async function loadInteriors(url = './data/interiors.json') {
   try { const list = await (await fetch(url)).json(); for (const s of list) { BY_ID.set(s.id, s); const k = s.tile[0] + '_' + s.tile[1]; (BY_TILE.get(k) || BY_TILE.set(k, []).get(k)).push(s); } LOADED = true; } catch (e) { console.warn('interiores', e); }
 }
+// ¿el punto está cerca de una caja/mostrador del local? (si el local no tiene ninguna registrada, vale estar adentro)
+export function tillAt(x, z) { const s = specAt(x, z); if (!s) return null; const t = s.tills || [], ox = s.tile[0] * 4000, oz = s.tile[1] * 4000; if (!t.length) return { spec: s, near: true };
+  for (const r of t) { const dx = Math.max(r[0] + ox - x, 0, x - r[2] - ox), dz = Math.max(r[1] + oz - z, 0, z - r[3] - oz); if (dx * dx + dz * dz < 9) return { spec: s, near: true }; } return { spec: s, near: false }; }
 export function inMall(i, j, flat) { const L = BY_TILE.get(i + '_' + j); if (!L || !flat.length) return false; let cx = 0, cz = 0; const n = flat.length / 2; for (let k = 0; k < n; k++) { cx += flat[2 * k]; cz += flat[2 * k + 1]; } cx /= n; cz /= n;
   for (const s of L) if ((s.kind === 'paseo' || String(s.kind).startsWith('shopping')) && cx > s.rect[0] && cx < s.rect[2] && cz > s.rect[1] && cz < s.rect[3]) return true; return false; }
 export const isCustom = (id) => BY_ID.has(id);

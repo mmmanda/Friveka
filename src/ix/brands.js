@@ -10,11 +10,11 @@ function aisles(b, S, o = {}) {
   const W = b.W, D = b.D, du = W / 2, rows = Math.max(0, Math.floor((D - 14) / 5));
   for (let r = 0; r < rows; r++) b.shelfRow(3, W - 3, 9 + r * 5, 0.9, 2.2, o.shelf ?? 0xd8dce1, o.items ?? IT);
   b.shelfRow(0.8, W - 0.8, D - 1.2, 0.9, 2.8, o.shelf ?? 0xd8dce1, o.items ?? IT);
-  for (let u = W - 4; u > du + 3.5 && u > 3; u -= 4.4) { b.solid(u - 0.8, 3, u + 0.8, 4.4, 0.25, 1.0, o.counter ?? 0x34363c); b.box(u - 0.8, 3, u + 0.8, 4.4, 1.0, 1.06, 0xe8e8e6); }
+  for (let u = W - 4; u > du + 3.5 && u > 3; u -= 4.4) { b.till(u - 0.8, 3, u + 0.8, 4.4); b.solid(u - 0.8, 3, u + 0.8, 4.4, 0.25, 1.0, o.counter ?? 0x34363c); b.box(u - 0.8, 3, u + 0.8, 4.4, 1.0, 1.06, 0xe8e8e6); }
 }
 function food(b, S, o = {}) {
   const W = b.W, D = b.D, du = W / 2, cv = Math.max(7, Math.min(D - 6, Math.min(D * 0.55, 26)));
-  b.solid(2.5, cv, W - 2.5, cv + 1, 0.25, 1.05, o.counter ?? 0xbfc3c8); b.box(2.4, cv - 0.05, W - 2.4, cv + 1.05, 1.05, 1.12, 0xeeeeee);
+  b.till(2.5, cv, W - 2.5, cv + 1); b.solid(2.5, cv, W - 2.5, cv + 1, 0.25, 1.05, o.counter ?? 0xbfc3c8); b.box(2.4, cv - 0.05, W - 2.4, cv + 1.05, 1.05, 1.12, 0xeeeeee);
   for (let u = 5; u < W - 4; u += 5) b.box(u - 0.35, cv + 0.4, u + 0.35, cv + 0.7, 1.12, 1.5, 0x25272b);
   b.solid(2.5, D - 1.8, W - 2.5, D - 0.4, 0.25, 1.1, 0xb9bec4);
   const nu = Math.min(14, Math.max(1, Math.floor((W - 4) / 3.6))), nv = Math.min(5, Math.max(1, Math.floor((cv - 4) / 3.6)));

@@ -70,7 +70,7 @@ function qd(A, p, n, c, uv) { // el orden de vértices se corrige solo para que 
 // ---------- contexto de un edificio ----------
 export class B {
   constructor(spec, store) {
-    this.s = spec; this.S = store; const [x0, z0, x1, z1] = spec.rect; this.x0 = x0; this.z0 = z0; this.x1 = x1; this.z1 = z1; this.door = spec.door;
+    this.s = spec; spec.tills = []; this.S = store; const [x0, z0, x1, z1] = spec.rect; this.x0 = x0; this.z0 = z0; this.x1 = x1; this.z1 = z1; this.door = spec.door;
     const horiz = spec.door === 'N' || spec.door === 'S'; this.W = horiz ? x1 - x0 : z1 - z0; this.D = horiz ? z1 - z0 : x1 - x0; this.seed = spec.key;
     this.R = (k) => hash(this.seed + k);
   }
@@ -103,8 +103,10 @@ export class B {
     if (o.bottom) qd(A, [p(xa, y0, za), p(xb, y0, za), p(xb, y0, zb), p(xa, y0, zb)], [0, -1, 0], side2, [xa / sc, za / sc, xb / sc, za / sc, xb / sc, zb / sc, xa / sc, zb / sc]);
     if (o.solid) this.S.cols.push([Math.min(xa, xb), Math.max(xa, xb), Math.min(za, zb), Math.max(za, zb), [xa, za, xb, za, xb, zb, xa, zb], y1, y0 > 0.5 ? y0 : 0]);
   }
+  // caja registradora / mostrador de atención (para comprar y trabajar)
+  till(u0, v0, u1, v1) { const xa = this.X(u0, v0), xb = this.X(u1, v1), za = this.Z(u0, v0), zb = this.Z(u1, v1); this.s.tills.push([Math.min(xa, xb), Math.min(za, zb), Math.max(xa, xb), Math.max(za, zb)]); }
   // caja con colisión
-  solid(u0, v0, u1, v1, y0, y1, col, o = {}) { this.box(u0, v0, u1, v1, y0, y1, col, { ...o, solid: true }); }
+  solid(u0, v0, u1, v1, y0, y1, col, o = {}) { const lw = Math.abs(u1 - u0), ld = Math.abs(v1 - v0); if (y1 >= 0.95 && y1 <= 1.25 && y0 < 0.6 && Math.min(lw, ld) <= 1.7 && Math.max(lw, ld) >= 1.2) this.till(u0, v0, u1, v1); this.box(u0, v0, u1, v1, y0, y1, col, { ...o, solid: true }); }
   // piso o techo (quad horizontal) con textura
   flat(u0, v0, u1, v1, y, mat, col = [1, 1, 1], o = {}) {
     const xa = this.X(u0, v0), xb = this.X(u1, v1), za = this.Z(u0, v0), zb = this.Z(u1, v1); const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), z0 = Math.min(za, zb), z1 = Math.max(za, zb);

@@ -32,7 +32,7 @@ scene.add(camera);
 
 import { initGfx } from './gfx.js';
 import { T, buildTile, inPoly } from './city.js';
-import { loadInteriors, staffUpdate, staffNear, specAt } from './ix/index.js';
+import { loadInteriors, staffUpdate, staffNear, specAt, tillAt } from './ix/index.js';
 import { initEcon, tickEcon, speedMul, pay, ask, addCar, E as ECO, fmtMoney } from './econ.js';
 import * as FIGHT from './fight.js';
 import { loadRoads, findRoute, progress } from './route.js';
@@ -448,7 +448,7 @@ function loop() {
   renderer.render(scene, camera);
 }
 $('go').disabled = true;
-initEcon({ toast, spec: () => (started && !intro ? specAt(player.x, player.z) : null) });
+initEcon({ toast, spec: () => (started && !intro ? specAt(player.x, player.z) : null), till: () => (started && !intro ? tillAt(player.x, player.z) : null) });
 FIGHT.hooks.hurt = () => { AU.sfx.crash(0.5); toast('💢 ¡Te pegó!'); }; FIGHT.hooks.hit = () => AU.sfx.crash(0.25); FIGHT.hooks.ko = () => toast('🥊 ¡KO!'); FIGHT.hooks.lost = () => { const l = Math.min(ECO.money, 500); pay(l); toast(`Te molieron a golpes: perdiste ${fmtMoney(l)}`); };
 loadAddr().then(() => { try { window.__welcomeN = buildWelcome(scene); } catch (e) { console.warn('welcome', e); } }).catch(() => {});
 loadManifest().then(async () => {
