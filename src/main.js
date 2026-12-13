@@ -108,7 +108,7 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   if (hb) v -= Math.sign(v) * Math.min(Math.abs(v), 38 * dt);
   if (c.broken) v = Math.sign(c.v) * Math.max(0, Math.abs(c.v) - 12 * dt); // roto: solo se frena, ni adelante ni marcha atrás
   if (c.cond === undefined) c.cond = 100; const wearK = (Math.max(...CAR_LEN) / c.len) ** 2; if (!c.broken) { c.cond = Math.max(0, c.cond - Math.abs(c.v) * dt / 1000 * 1.2 * wearK); if (c.cond <= 0) { c.broken = true; toast('🔧 El auto se rompió por el desgaste. Bajá y buscá otro.'); } }
-  let vmax = 34 * boost * (c.broken ? 0 : 0.55 + 0.45 * c.cond / 100); if (auto && q0 && q0.e < 0.6) vmax = Math.min(vmax, speedLimit(q0.cls) / 3.6);
+  let vmax = ((q0 && q0.e < 3 && (q0.cls === 'motorway' || q0.cls === 'trunk')) ? 250 / 3.6 : 34) * boost * (c.broken ? 0 : 0.55 + 0.45 * c.cond / 100); if (auto && q0 && q0.e < 0.6) vmax = Math.min(vmax, speedLimit(q0.cls, q0.name) / 3.6);
   if (v > vmax) v = Math.max(vmax, Math.min(v, c.v) - 14 * dt); v = Math.max(-9, v);
   const h0 = c.h; c.h -= st * Math.sign(v) * Math.min(1, Math.abs(v) / 3) * 1.6 / (1 + Math.abs(v) / 16) * dt;
   { // ley: avisar los giros con el guiño
@@ -140,7 +140,7 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   if (blink) { blinkT += dt; const on = (blinkT * 2.5) % 1 < 0.5; if (on !== blinkOn) { blinkOn = on; blinkLights(c, on); setSignal(on); AU.sfx.tick(on); } let dh = c.h - blinkH; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); if (Math.abs(dh) > 1.0 && blinkT > 1) { blink = 0; blinkLights(c, 0); setSignal(0); } }
   if (S.law === 'manual') law.check(dt, c, { x: c.x, z: c.z, v, h: c.h });
   AU.engine(true, v, thr); $('wheel').style.transform = `rotate(${joy.x * 100 + ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)) * 80}deg)`;
-  $('speedo').textContent = Math.round(Math.abs(v) * 3.6) + ' km/h' + (q0 && S.law === 'auto' ? ` / ${speedLimit(q0.cls)}` : '') + ` · 🔧${Math.round(c.cond)}%`; }
+  $('speedo').textContent = Math.round(Math.abs(v) * 3.6) + ' km/h' + (q0 && S.law === 'auto' ? ` / ${speedLimit(q0.cls, q0.name)}` : '') + ` · 🔧${Math.round(c.cond)}%`; }
 function crash(c, ho, v) { crashCd = 0.5; { const wk = (Math.max(...CAR_LEN) / c.len) ** 2; c.cond = Math.max(0, (c.cond ?? 100) - (3 + Math.min(1, Math.abs(v) / 22) * 14) * wk); } const k = Math.min(1, Math.abs(v) / 22); AU.sfx.crash(0.4 + k); shakeT = 0.5; shakeA = 0.15 + k * 0.5;
   if (ho) { if (ho.police) { ho.v = 0; ho.stuck = 0; } else if (ho.k !== undefined && !ho.mesh) { ho.stun = 4; } else if (ho.mesh) { ho.v = Math.sign(v) * Math.abs(v) * 0.5; } }
   if (Math.abs(v) > 16) toast('💥 ¡Choque!'); }
