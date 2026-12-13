@@ -22,6 +22,9 @@ const KIND2G = { open25: 'almacen', almacen: 'almacen', despensa: 'almacen', kio
   mcdonalds: 'fast', burgerking: 'fast', mostaza: 'fast', kfc: 'fast', wendys: 'fast', subway: 'fast', starbucks: 'cafe', cafe_aire: 'cafe', havanna: 'cafe', grido: 'helado', freddo: 'helado', tucu: 'helado', mcpostres: 'helado', panaderia: 'pan' };
 const $ = (id) => document.getElementById(id);
 function el(tag, id, html, cls) { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; if (html != null) e.innerHTML = html; document.body.appendChild(e); return e; }
+import * as THREE from 'three';
+import { spawnPerson } from './people.js';
+import { brandOfKind, brandById } from './web.js';
 let bar, dlg, shopBtn, curSpec = null, tick0 = 0;
 export function initEcon(h) {
   hooks = h;
@@ -57,92 +60,160 @@ export const addCar = (k, col) => { E.cars.push({ k, col }); save(); };
 export const fmtMoney = fmt;
 
 // ---------- empleo y turnos de trabajo ----------
-// Hablás con un empleado del local («Pedir empleo»). Con trabajo fijo, en tu local podés «Empezar turno»: llegan clientes (NPC con globos de texto) y hay que atenderlos de verdad.
-import { spawnPerson } from './people.js';
-const NOWORK = ['paseo', 'shopping'];
+// Cada lugar tiene su propio trabajo: ARMAR (cocinas: ingredientes por separado), BUSCAR/GUIAR (góndolas), SERVIR (derivar a la ventanilla correcta), ENSEÑAR (escuela).
+// Para trabajar hay que tener empleo: currículum en el local (40%) o postulación web de la cadena (60%, si te rechazan queda vedada toda la cadena).
+const CVWAIT = 5 * 60 * 1000, CVP = 0.4, WEBP = 0.6;
+const NOWORK = [];
 const canWork = (s) => !!s && !NOWORK.some(k => String(s.kind).startsWith(k));
 const rnd = (n) => Math.floor(Math.random() * n), pick = (a) => a[rnd(a.length)];
 const shuf = (a) => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
 const esc = (t) => String(t).replace(/</g, '&lt;');
+const cvOf = (s) => (E.cvs || []).find(c => c.key === s.key);
+const brandOf = (s) => brandOfKind(s.kind);
+// ---- correo (FMail) ----
+export function mails() { const now = Date.now(); const a = (E.cvs || []).filter(c => now >= c.t + CVWAIT).map(c => ({ t: c.t + CVWAIT, ok: c.ok, subj: c.ok ? `¡Quedaste! Respuesta de ${c.name}` : `Respuesta a tu postulación — ${c.name}`, body: c.ok ? `Hola, revisamos tu currículum y nos gustaría que te sumes al equipo de ${c.name}. Pasá por el local y hablá con un compañero para aceptar el puesto. ¡Te esperamos!` : `Hola, gracias por postularte a ${c.name}. Por ahora seguimos con otros candidatos. ¡Suerte!` }));
+  return [...a, ...(E.inbox || [])].sort((x, y) => y.t - x.t); }
+export const unreadMails = () => (E.cvs || []).filter(c => Date.now() >= c.t + CVWAIT && !c.seen).length + (E.inbox || []).filter(m => !m.seen).length;
+export function markMailsSeen() { let ch = false; for (const c of E.cvs || []) if (!c.seen && Date.now() >= c.t + CVWAIT) { c.seen = true; ch = true; } for (const m of E.inbox || []) if (!m.seen) { m.seen = true; ch = true; } if (ch) save(); }
+function post(subj, body, ok, go) { (E.inbox = E.inbox || []).push({ t: Date.now(), subj, body, ok, go: go || null, seen: false }); save(); hooks.toast('📧 Tenés un mail nuevo en FMail (en tu celular).'); const b = document.getElementById('phoneBtn'); if (b) b.classList.add('ping'); }
+function assignLocal(b, why) { const L = (hooks.allSpecs ? hooks.allSpecs(b.kinds) : []).filter(x => x.key !== (E.job && E.job.key)); if (!L.length) return null; const q = pick(L); E.job = { key: q.key, name: q.name || b.n, kind: q.kind, brand: b.id }; save();
+  post(`${b.n}: tu local de hoy`, `${why} Tu local asignado para este día de trabajo es «${q.name || b.n}». Presentate con un compañero y tocá «Empezar turno».`, true, { n: q.name || b.n, x: q.x, z: q.z }); return q; }
+function mailTick() { const now = Date.now();
+  for (const c of E.cvs || []) if (!c.told && now >= c.t + CVWAIT) { c.told = true; save(); hooks.toast('📧 Tenés un mail nuevo en FMail (en tu celular).'); const b = document.getElementById('phoneBtn'); if (b) b.classList.add('ping'); }
+  for (const a of E.apps || []) if (!a.done && now >= a.t + CVWAIT) { a.done = true; const b = brandById(a.brand); if (!b) continue; if (a.ok) { if (!assignLocal(b, `¡Felicitaciones! Tu postulación a ${b.n} fue aceptada.`)) post(`${b.n}: postulación aceptada`, 'Quedaste, pero no tenemos locales disponibles por ahora.', true); } else { (E.banned = E.banned || {})[b.id] = true; post(`${b.n}: postulación rechazada`, `Hola, gracias por postularte a ${b.n}. Tu perfil no fue seleccionado y no vamos a poder contratarte en ninguno de nuestros locales de la provincia.`, false); } save(); }
+  if (E.drv && !E.drv.done && now >= E.drv.t + CVWAIT) { E.drv.done = true; const ok = (E.infr || 0) < 10; E.drv.ok = ok; post(ok ? 'Uber: ¡ya sos conductor!' : 'Uber: solicitud rechazada', ok ? 'Revisamos tu historial: está todo en orden. Abrí la app de Uber y tocá «Conectarse» para recibir viajes. Cuidá tus infracciones: perder la calificación puede costarte la cuenta.' : `Revisamos tu historial de manejo (${E.infr} infracciones) y no cumplís los requisitos para ser conductor. Manejá mejor y volvé a intentarlo.`, ok); save(); } }
+// postulación por web (Chrome del celular)
+export function brandState(id) { const b = brandById(id); return { banned: !!(E.banned && E.banned[id]), applied: !!(E.apps || []).find(a => a.brand === id && !a.done), working: !!(E.job && E.job.brand === id) }; }
+export function applyBrand(id) { const st = brandState(id); if (st.banned || st.applied || st.working) return false; (E.apps = E.apps || []).push({ brand: id, t: Date.now(), ok: Math.random() < WEBP, done: false }); save(); hooks.toast('📨 Postulación enviada. La respuesta llega por FMail en unos 5 minutos.'); return true; }
+export function applyUber() { if (E.drv && !E.drv.done) return 'wait'; if (E.drv && E.drv.ok) return 'ok'; E.drv = { t: Date.now(), done: false, ok: false }; save(); hooks.toast('📨 Solicitud enviada a Uber. Te responden por FMail en unos 5 minutos.'); return 'sent'; }
+export const uberDriverOk = () => !!(E.drv && E.drv.ok);
+export const addInfraction = () => { E.infr = (E.infr || 0) + 1; save(); };
+
+// ---- catálogos por tipo de local ----
+const SUPER = { beb: ['🥛 Leche', '💧 Agua', '🧃 Jugo', '🥤 Gaseosa'], com: ['🍝 Fideos', '🍚 Arroz', '🥫 Atún en lata', '🧀 Queso', '🥚 Huevos'], dul: ['🍪 Galletitas', '🍫 Alfajor', '🍬 Caramelos'], lim: ['🧼 Jabón', '🧴 Lavandina', '🧻 Papel higiénico'], fru: ['🍎 Manzanas', '🍌 Bananas', '🍋 Limones'], cong: ['🍕 Pizza congelada', '🥟 Empanadas congeladas', '🍟 Papas congeladas'] };
+const SUPERN = { beb: 'Bebidas', com: 'Almacén', dul: 'Golosinas', lim: 'Limpieza', fru: 'Frutas y verduras', cong: 'Congelados' };
+const SUPERQ = { beb: 'Buscaba algo para tomar, ¿qué tenés?', com: 'Necesito algo para cocinar, ¿qué me recomendás?', dul: 'Quiero algo dulce, ¿dónde hay?', lim: 'Busco algo para limpiar la casa.', fru: 'Quiero llevar fruta, ¿me ayudás?', cong: 'Busco algo congelado.' };
+const FARMA = { ana: ['💊 Ibuprofeno', '💊 Paracetamol'], tos: ['🍯 Jarabe para la tos', '🍬 Pastillas para la garganta'], pa: ['🩹 Curitas', '🧴 Alcohol en gel', '🩺 Vendas'], hig: ['🧼 Jabón', '🪥 Cepillo de dientes', '🧴 Shampoo'] };
+const FARMAN = { ana: 'Analgésicos', tos: 'Resfrío y tos', pa: 'Primeros auxilios', hig: 'Higiene' };
+const FARMAQ = { ana: 'Me duele la cabeza, ¿qué me das?', tos: 'Tengo tos, ¿qué me recomendás?', pa: 'Me corté el dedo, necesito algo', hig: 'Necesito algo de higiene personal' };
+const ROPA = { rem: ['👕 Remera', '👕 Musculosa', '👚 Camisa'], pan: ['👖 Jean', '🩳 Short', '👖 Pantalón de vestir'], cal: ['👟 Zapatillas', '🥾 Botas', '🩴 Ojotas'], abr: ['🧥 Campera', '🧶 Buzo', '🧣 Bufanda'] };
+const ROPAN = { rem: 'Remeras', pan: 'Pantalones', cal: 'Calzado', abr: 'Abrigos' };
+const ELEC = { cel: ['📱 Celular', '🔌 Cargador', '🎧 Auriculares'], tv: ['📺 Televisor', '📡 Antena', '🎮 Consola'], hog: ['🧺 Lavarropas', '❄ Aire acondicionado', '🍳 Microondas'], aud: ['🔊 Parlante', '🎸 Guitarra', '🎹 Teclado'] };
+const ELECN = { cel: 'Celulares', tv: 'TV y juegos', hog: 'Electrodomésticos', aud: 'Audio' };
+const LIBRO = { lib: ['📚 Novela', '📖 Cuento infantil', '📘 Diccionario'], uti: ['✏️ Lapicera', '📓 Cuaderno', '📏 Regla'], ofi: ['📎 Clips', '🗂 Carpeta', '🖨 Resma de hojas'] };
+const LIBRON = { lib: 'Libros', uti: 'Útiles', ofi: 'Oficina' };
+const PAN = { pan: ['🥖 Pan francés', '🍞 Pan lactal', '🥯 Pan de salvado'], fac: ['🥐 Medialuna', '🍩 Bolita de fraile', '🥧 Vigilante'], sal: ['🥟 Empanada', '🍕 Prepizza', '🧀 Chipá'] };
+const PANN = { pan: 'Panes', fac: 'Facturas', sal: 'Salados' };
+const OPT = { arm: ['👓 Armazón clásico', '👓 Armazón deportivo', '👓 Armazón infantil'], sol: ['🕶 Lentes de sol', '🕶 Aviador'], cui: ['🧴 Líquido para lentes', '🧽 Paño de limpieza'] };
+const OPTN = { arm: 'Armazones', sol: 'Lentes de sol', cui: 'Cuidado' };
+const VIV = { pla: ['🌱 Plantín de tomate', '🌵 Cactus', '🌿 Helecho'], mac: ['🪴 Maceta chica', '🪴 Maceta grande'], tie: ['🟫 Tierra fértil', '🧪 Fertilizante', '💧 Regadera'] };
+const VIVN = { pla: 'Plantas', mac: 'Macetas', tie: 'Tierra e insumos' };
+const mk = (D, N, Q) => ({ mode: 'fetch', D, N, Q: Q || {} });
+const FETCH = { optica: mk(OPT, OPTN), vivero: mk(VIV, VIVN), super: mk(SUPER, SUPERN, SUPERQ), farma: mk(FARMA, FARMAN, FARMAQ), ropa: mk(ROPA, ROPAN), electro: mk(ELEC, ELECN), libro: mk(LIBRO, LIBRON), pan: mk(PAN, PANN) };
+const KIND_FETCH = { open25: 'super', almacen: 'super', despensa: 'super', kiosco_mun: 'super', tucuman: 'super', rodriguez: 'super', el_sol: 'super', dia: 'super', carrefour: 'super', laanonima: 'super', chango: 'super', coto: 'super', joshua: 'super', mckio: 'super', farmacity: 'farma', zapatillas: 'ropa', marathon: 'ropa', moda: 'ropa', calzados: 'ropa', fravega: 'electro', musimundo: 'electro', electro: 'electro', libreria: 'libro', panaderia: 'pan', optica: 'optica', vivero: 'vivero' };
+// ARMAR: ingredientes en estaciones de cocina; el pedido trae variantes («sin queso», «con azúcar»)
 const REC = {
-  hamb: { n: 'Hamburguesa', e: '🍔', st: ['🍞 Pan de abajo', '🥩 Carne', '🧀 Queso', '🥬 Lechuga', '🍅 Tomate', '🍞 Pan de arriba'], opt: ['🧀 Queso', '🥬 Lechuga', '🍅 Tomate'], v: 1300 },
-  papas: { n: 'Papas fritas', e: '🍟', st: ['🥔 Papas', '🧂 Sal'], opt: ['🧂 Sal'], v: 800 },
-  gaseosa: { n: 'Gaseosa', e: '🥤', st: ['🥤 Vaso', '🧊 Hielo', '🍾 Gaseosa'], opt: ['🧊 Hielo'], v: 450 },
-  solo: { n: 'Café solo', e: '☕', st: ['☕ Taza', '🫘 Café'], opt: [], v: 700 },
-  leche: { n: 'Café con leche', e: '☕', st: ['☕ Taza', '🫘 Café', '🥛 Leche'], opt: ['🥛 Leche'], v: 800 },
-  cort: { n: 'Cortado con azúcar', e: '☕', st: ['☕ Taza', '🫘 Café', '🥛 Leche', '🍬 Azúcar'], opt: ['🍬 Azúcar'], v: 850 },
-  tostado: { n: 'Tostado', e: '🥪', st: ['🍞 Pan lactal', '🧀 Queso', '🥓 Jamón', '🍞 Pan lactal'], opt: ['🧀 Queso', '🥓 Jamón'], v: 1500 },
+  hamb: { n: 'hamburguesa', st: ['🍞 Pan de abajo', '🥩 Carne', '🧀 Queso', '🥬 Lechuga', '🍅 Tomate', '🍞 Pan de arriba'], opt: ['🧀 Queso', '🥬 Lechuga', '🍅 Tomate'], v: 1300 },
+  papas: { n: 'papas fritas', st: ['🥔 Papas', '🧂 Sal'], opt: ['🧂 Sal'], v: 800 }, gaseosa: { n: 'gaseosa', st: ['🥤 Vaso', '🧊 Hielo', '🍾 Gaseosa'], opt: ['🧊 Hielo'], v: 450 },
+  pollo: { n: 'combo de pollo', st: ['🍗 Pollo frito', '🥔 Papas', '🥫 Salsa'], opt: ['🥫 Salsa'], v: 1900 }, sandw: { n: 'sándwich', st: ['🍞 Pan de miga', '🥓 Jamón', '🧀 Queso', '🥬 Lechuga'], opt: ['🥬 Lechuga', '🧀 Queso'], v: 1100 },
+  solo: { n: 'café solo', st: ['☕ Taza', '🫘 Café'], opt: [], v: 700 }, leche: { n: 'café con leche', st: ['☕ Taza', '🫘 Café', '🥛 Leche'], opt: ['🥛 Leche'], v: 800 }, cort: { n: 'cortado con azúcar', st: ['☕ Taza', '🫘 Café', '🥛 Leche', '🍬 Azúcar'], opt: ['🍬 Azúcar'], v: 850 }, tostado: { n: 'tostado', st: ['🍞 Pan lactal', '🧀 Queso', '🥓 Jamón'], opt: ['🧀 Queso', '🥓 Jamón'], v: 1500 }, medialuna: { n: 'medialuna', st: ['🥐 Medialuna'], opt: [], v: 450 },
+  cuc: { n: 'cucurucho', st: ['🍦 Cucurucho'], opt: [], v: 900 }, vaso: { n: 'vasito', st: ['🥣 Vasito'], opt: [], v: 900 }, cuarto: { n: 'cuarto kilo', st: ['📦 Envase de 1/4'], opt: [], v: 1600 },
 };
-const ARMAR = { fast: ['hamb', 'papas', 'gaseosa'], cafe: ['solo', 'leche', 'cort', 'tostado'] };
-const SPARE = ['🍅 Tomate', '🥒 Pepino', '🧅 Cebolla', '🍳 Huevo', '🌶️ Picante', '🧈 Manteca'];
 const SAB = ['🍫 Chocolate', '🍓 Frutilla', '🍮 Dulce de leche', '🍋 Limón', '🥜 Granizado', '🍌 Banana split', '🥥 Coco', '🍦 Vainilla', '🍒 Cereza', '☕ Café'];
-const PROD = [['🥛 Leche', 'beb'], ['💧 Agua', 'beb'], ['🧃 Jugo', 'beb'], ['🥤 Gaseosa', 'beb'], ['🍝 Fideos', 'com'], ['🍚 Arroz', 'com'], ['🥫 Atún en lata', 'com'], ['🥖 Pan', 'com'], ['🧀 Queso', 'com'], ['🥚 Huevos', 'com'], ['🍪 Galletitas', 'dul'], ['🍫 Alfajor', 'dul'], ['🍬 Caramelos', 'dul'], ['🧼 Jabón', 'lim'], ['🧴 Lavandina', 'lim'], ['🧻 Papel higiénico', 'lim'], ['🍎 Manzanas', 'fru'], ['🍌 Bananas', 'fru']];
-const GENP = [['👕 Remera', 'ropa'], ['👖 Jean', 'ropa'], ['🧦 Medias', 'ropa'], ['👟 Zapatillas', 'calz'], ['🥾 Botas', 'calz'], ['🩴 Ojotas', 'calz'], ['💊 Ibuprofeno', 'med'], ['🩹 Curitas', 'med'], ['🧴 Alcohol en gel', 'med'], ['📚 Libro', 'lib'], ['✏️ Lapicera', 'lib'], ['📓 Cuaderno', 'lib'], ['🔌 Cargador', 'tec'], ['🎧 Auriculares', 'tec'], ['📱 Funda de celular', 'tec'], ['💐 Ramo de flores', 'flor'], ['🌱 Planta', 'flor']];
-const CATN = { beb: 'Bebidas', com: 'Almacén', dul: 'Golosinas', lim: 'Limpieza', fru: 'Frutas', ropa: 'Ropa', calz: 'Calzado', med: 'Farmacia', lib: 'Librería', tec: 'Tecnología', flor: 'Flores' };
-const CATQ = { beb: 'algo para tomar', dul: 'algo dulce', lim: 'algo para limpiar', fru: 'fruta', com: 'algo para cocinar', ropa: 'algo para vestir', calz: 'calzado', med: 'algo de farmacia', lib: 'algo para escribir o leer', tec: 'algo de tecnología', flor: 'algo para regalar' };
-const CVWAIT = 5 * 60 * 1000; const cvOf = (s) => (E.cvs || []).find(c => c.key === s.key);
-export function mails() { const now = Date.now(); return (E.cvs || []).filter(c => now >= c.t + CVWAIT).map(c => ({ t: c.t + CVWAIT, name: c.name, ok: c.ok, subj: c.ok ? `¡Quedaste! Respuesta de ${c.name}` : `Respuesta a tu postulación — ${c.name}`, body: c.ok ? `Hola, revisamos tu currículum y nos gustaría que te sumes al equipo de ${c.name}. Pasá por el local y hablá con un compañero para aceptar el puesto. ¡Te esperamos!` : `Hola, gracias por postularte a ${c.name}. Por ahora seguimos con otros candidatos y no vamos a avanzar con tu perfil. ¡Suerte!` })).sort((a, b) => b.t - a.t); }
-export const unreadMails = () => (E.cvs || []).filter(c => Date.now() >= c.t + CVWAIT && !c.seen).length;
-export function markMailsSeen() { let ch = false; for (const c of E.cvs || []) if (!c.seen && Date.now() >= c.t + CVWAIT) { c.seen = true; ch = true; } if (ch) save(); }
-function mailTick() { for (const c of E.cvs || []) if (!c.told && Date.now() >= c.t + CVWAIT) { c.told = true; save(); hooks.toast('📧 Tenés un mail nuevo en FMail (en tu celular).'); const b = document.getElementById('phoneBtn'); if (b) b.classList.add('ping'); } }
-const J = { sh: null, hand: null }; let act = null, actT = 0;
+const BUILD = {
+  fast: { recs: ['hamb', 'papas', 'gaseosa'], st: [['pan', '🍞 Panera', ['🍞 Pan de abajo', '🍞 Pan de arriba', '🍞 Pan de miga']], ['pla', '🔥 Plancha', ['🥩 Carne', '🍗 Pollo frito', '🥓 Jamón']], ['hel', '🧊 Heladera', ['🧀 Queso', '🥬 Lechuga', '🍅 Tomate', '🥒 Pepino', '🧅 Cebolla']], ['fre', '🍟 Freidora', ['🥔 Papas']], ['sal', '🧂 Aderezos', ['🧂 Sal', '🥫 Salsa', '🥫 Ketchup']], ['dis', '🥤 Dispenser', ['🥤 Vaso', '🧊 Hielo', '🍾 Gaseosa']], ['tac', '🗑 Tacho', []]] },
+  cafe: { recs: ['solo', 'leche', 'cort', 'tostado', 'medialuna'], st: [['caf', '☕ Cafetera', ['☕ Taza', '🫘 Café']], ['lec', '🥛 Heladera', ['🥛 Leche', '🧀 Queso', '🥓 Jamón']], ['azu', '🍬 Azúcar', ['🍬 Azúcar', '🍯 Edulcorante']], ['vit', '🥐 Vitrina', ['🥐 Medialuna', '🍞 Pan lactal', '🍰 Torta']], ['tac', '🗑 Tacho', []]] },
+  helado: { recs: ['cuc', 'vaso', 'cuarto'], st: [['env', '🍦 Envases', ['🍦 Cucurucho', '🥣 Vasito', '📦 Envase de 1/4']], ['vit', '🍨 Vitrina de sabores', SAB], ['tac', '🗑 Tacho', []]] },
+};
+const KIND_BUILD = { mcdonalds: 'fast', burgerking: 'fast', kfc: 'fast', mostaza: 'fast', wendys: 'fast', subway: 'fast', starbucks: 'cafe', cafe_aire: 'cafe', havanna: 'cafe', grido: 'helado', freddo: 'helado', tucu: 'helado', mcpostres: 'helado' };
+// SERVIR: el cliente cuenta lo que necesita y hay que llevarlo a la ventanilla/sector correcto (o contestarle, en la escuela)
+const SERVE = {
+  banco: { st: [['dep', '💵 Caja de depósitos'], ['ext', '🏧 Extracciones'], ['pre', '📑 Préstamos'], ['cuen', '🪪 Apertura de cuentas']], needs: [['Quiero depositar mi sueldo.', 'dep'], ['Necesito sacar plata.', 'ext'], ['Quisiera pedir un préstamo.', 'pre'], ['Quiero abrir una cuenta.', 'cuen']] },
+  municipalidad: { st: [['tra', '🚗 Tránsito'], ['com', '🏪 Habilitaciones'], ['reg', '📜 Registro civil'], ['imp', '🧾 Impuestos']], needs: [['Vengo a renovar mi licencia de conducir.', 'tra'], ['Quiero habilitar mi negocio.', 'com'], ['Necesito una partida de nacimiento.', 'reg'], ['Tengo que pagar la patente.', 'imp']] },
+  salud: { st: [['gua', '🚑 Guardia'], ['ped', '🧸 Pediatría'], ['lab', '🧪 Laboratorio'], ['far', '💊 Farmacia']], needs: [['¡Me duele muchísimo el pecho!', 'gua'], ['Mi hijo tiene fiebre desde ayer.', 'ped'], ['Vengo a hacerme un análisis de sangre.', 'lab'], ['Vengo a retirar mi medicación.', 'far']] },
+  kinder: { st: [['coc', '🍽 Comedor'], ['jue', '🧩 Juegos'], ['cam', '🛏 Siesta'], ['ban', '🚽 Baño']], needs: [['¡Tengo hambre!', 'coc'], ['¿Podemos jugar con los bloques?', 'jue'], ['Tengo sueño…', 'cam'], ['Seño, tengo que ir al baño.', 'ban']] },
+  biblioteca: { st: [['avn', '🗺 Aventuras'], ['cie', '🔬 Ciencias'], ['inf', '🧸 Infantil'], ['his', '🏛 Historia']], needs: [['Busco un libro de aventuras.', 'avn'], ['Necesito algo sobre el sistema solar.', 'cie'], ['Es para un nene de 5 años, algo con dibujos.', 'inf'], ['Busco la historia de Friveka.', 'his']] },
+  cef: { st: [['nat', '🏊 Pileta'], ['fut', '⚽ Cancha'], ['gim', '🏋 Gimnasio'], ['ins', '📝 Inscripciones']], needs: [['Quiero aprender a nadar.', 'nat'], ['Vengo al partido de fútbol.', 'fut'], ['Quiero entrenar con pesas.', 'gim'], ['Quiero anotarme en una actividad.', 'ins']] },
+  ypf: { st: [['naf', '⛽ Surtidor de nafta'], ['gas', '🛢 Surtidor de gasoil'], ['aire', '💨 Aire y agua'], ['tie', '🏪 Tienda']], needs: [['Cargame nafta súper, por favor.', 'naf'], ['Mi camioneta anda a gasoil.', 'gas'], ['Necesito inflar las gomas.', 'aire'], ['Quiero comprar un café.', 'tie']] },
+  cine: { st: [['bol', '🎟 Boletería'], ['can', '🍿 Candy bar'], ['sal', '🎬 Sala 1'], ['ban', '🚻 Baños']], needs: [['Quiero dos entradas.', 'bol'], ['Quiero pochoclo grande.', 'can'], ['Ya tengo entrada, ¿dónde es la sala?', 'sal'], ['¿Dónde están los baños?', 'ban']] },
+  paseo: { st: [['ent', '🚪 Entrada'], ['com', '🍔 Patio de comidas'], ['ban', '🚻 Baños'], ['est', '🅿 Estacionamiento']], needs: [['¿Dónde puedo comer algo?', 'com'], ['¿Por dónde están los baños?', 'ban'], ['Dejé el auto mal estacionado, ¿dónde queda la cochera?', 'est'], ['Me perdí, ¿por dónde se sale?', 'ent']] },
+  centro_atencion: { st: [['rec', '📬 Reclamos'], ['con', '❓ Consultas'], ['pag', '💳 Pagos'], ['tra', '🗂 Trámites']], needs: [['Vengo a hacer un reclamo.', 'rec'], ['Tengo una consulta.', 'con'], ['Vengo a pagar una factura.', 'pag'], ['Necesito iniciar un trámite.', 'tra']] },
+};
+SERVE.hospital = SERVE.salud; SERVE.teatro = SERVE.cine; SERVE.bomberos = { st: [['cam', '🚒 Autobomba'], ['rad', '📻 Sala de radio'], ['amb', '🚑 Ambulancia'], ['cap', '🎓 Capacitación']], needs: [['¡Hay un incendio en mi cocina!', 'cam'], ['Quiero avisar de un accidente.', 'rad'], ['Mi vecino se descompensó.', 'amb'], ['Quiero hacer el curso de primeros auxilios.', 'cap']] };
+SERVE.universidad = { st: [['sec', '📋 Secretaría'], ['aul', '🎓 Aulas'], ['bib', '📚 Biblioteca'], ['bec', '💰 Becas']], needs: [['Quiero inscribirme a una carrera.', 'sec'], ['¿Dónde cursa Cálculo I?', 'aul'], ['Necesito sacar un libro de la facultad.', 'bib'], ['Quiero consultar por una beca.', 'bec']] };
+SERVE.shopping = SERVE.paseo; SERVE.comunitario = SERVE.centro_atencion; SERVE.ypffull = SERVE.ypf;
+const QUIZ = [['Seño, ¿cuánto es 7 × 8?', ['54', '56', '64'], 1], ['¿Cuál es la capital de Friveka?', ['Laguna Grande', 'Ciudad de Friveka', 'Valle Hondo'], 1], ['¿Cuánto es 100 ÷ 4?', ['20', '25', '40'], 1], ['¿De qué color es el cielo despejado?', ['Verde', 'Rojo', 'Azul'], 2], ['¿Cuántos lados tiene un triángulo?', ['3', '4', '5'], 0], ['¿Qué animal hace «muuu»?', ['La vaca', 'El perro', 'El gato'], 0], ['¿Cuánto es 9 + 6?', ['14', '15', '16'], 1], ['¿Cuántos días tiene una semana?', ['5', '6', '7'], 2]];
+const kindDef = (k) => KIND_BUILD[k] ? { mode: 'build', def: BUILD[KIND_BUILD[k]] } : KIND_FETCH[k] ? { mode: 'fetch', def: FETCH[KIND_FETCH[k]] } : k === 'escuela' ? { mode: 'quiz' } : k === 'comisaria' ? { mode: 'patrol' } : SERVE[k] ? { mode: 'serve', def: SERVE[k] } : null;
+
+const J = { sh: null, hand: null, tray: [] }; let act = null, actT = 0;
 const P = () => hooks.player();
 const staffNearP = () => { const p = P(), out = []; hooks.staffNear(p.x, p.z, 4.5, out); return out; };
 function curG() { const s = hooks.spec && hooks.spec(); if (!s || !staffNearP().length) return null; return KIND2G[s.kind] || null; }
-const modeOf = (g) => g === 'fast' || g === 'cafe' ? 'armar' : g === 'helado' ? 'sabores' : 'buscar';
-// punto del mundo en coordenadas del local (u a lo ancho, v desde la puerta hacia adentro)
 function pt(s, u, v) { const [x0, z0, x1, z1] = s.rect, ox = s.tile[0] * 4000, oz = s.tile[1] * 4000; let x, z; switch (s.door) { case 'N': x = x1 - u; z = z0 + v; break; case 'S': x = x0 + u; z = z1 - v; break; case 'W': x = x0 + v; z = z0 + u; break; default: x = x1 - v; z = z1 - u; } return [x + ox, z + oz]; }
-const wid = (s) => (s.door === 'N' || s.door === 'S') ? s.rect[2] - s.rect[0] : s.rect[3] - s.rect[1];
-const listOf = (g) => g === 'almacen' || g === 'pan' ? PROD : GENP;
-function cats(s, g) { const L = listOf(g), all = [...new Set(L.map(x => x[1]))]; const n = Math.max(2, Math.min(all.length, (s.gond || []).length || all.length)); return all.slice(0, n); }
-function gondNear(s) { const g = s.gond || []; if (!g.length) return -1; const p = P(), ox = s.tile[0] * 4000, oz = s.tile[1] * 4000; let best = undefined, bd = 2.2 * 2.2;
-  g.forEach((r, i) => { const dx = Math.max(r[0] + ox - p.x, 0, p.x - r[2] - ox), dz = Math.max(r[1] + oz - p.z, 0, p.z - r[3] - oz), d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }); return best; }
+const wid = (s) => (s.door === 'N' || s.door === 'S') ? s.rect[2] - s.rect[0] : s.rect[3] - s.rect[1], dep = (s) => (s.door === 'N' || s.door === 'S') ? s.rect[3] - s.rect[1] : s.rect[2] - s.rect[0];
+function labelSprite(text, col) { const c = document.createElement('canvas'); c.width = 384; c.height = 80; const g = c.getContext('2d'); g.fillStyle = col || 'rgba(11,31,63,.88)'; g.beginPath(); g.roundRect(4, 6, 376, 68, 22); g.fill(); g.fillStyle = '#fff'; g.font = '700 34px system-ui,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 192, 42); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true })); sp.scale.set(3.2, 0.67, 1); return sp; }
+function staffOf(s) { const [x0, z0, x1, z1] = s.rect, ox = s.tile[0] * 4000, oz = s.tile[1] * 4000, c = pt(s, wid(s) / 2, dep(s) / 2), out = []; hooks.staffNear(c[0], c[1], Math.max(wid(s), dep(s)), out); return out.filter(q => q.x > x0 + ox && q.x < x1 + ox && q.z > z0 + oz && q.z < z1 + oz); }
+// ---- estaciones físicas del turno ----
+function mkStations(sh) { const s = sh.spec, d = sh.def, grp = new THREE.Group(), st = []; hooks.scene.add(grp); sh.marks = grp; const Wd = wid(s), Dp = dep(s);
+  const add = (id, name, x, z, items, big) => { const m = new THREE.Mesh(new THREE.BoxGeometry(big ? 1.6 : 1.0, 0.95, 0.8), new THREE.MeshStandardMaterial({ color: 0xe8edf5, roughness: 0.6 })); m.position.set(x, 0.25 + 0.48, z); grp.add(m); const lb = labelSprite(name); lb.position.set(x, 2.15, z); grp.add(lb); st.push({ id, name, x, z, items }); };
+  if (sh.mode === 'build') { const sf = staffOf(s)[0], c0 = sf ? [sf.x, sf.z] : pt(s, Wd / 2, Math.min(Dp - 3, 9)), dv = pt(s, 0, 1), du = pt(s, 1, 0), o = pt(s, 0, 0); const lx = du[0] - o[0], lz = du[1] - o[1], bx = dv[0] - o[0], bz = dv[1] - o[1]; const n = d.st.length;
+    d.st.forEach(([id, name, items], i) => { const k = i - (n - 1) / 2; add(id, name, c0[0] + lx * k * 2.2 + bx * 1.4, c0[1] + lz * k * 2.2 + bz * 1.4, items); }); }
+  else if (sh.mode === 'serve') { const n = d.st.length; d.st.forEach(([id, name], i) => { const [x, z] = pt(s, Wd * (i + 1) / (n + 1), Math.max(6, Math.min(Dp - 3, Dp * 0.5))); add(id, name, x, z, null, true); }); }
+  else if (sh.mode === 'fetch') { const gs = s.gond || [], ox = s.tile[0] * 4000, oz = s.tile[1] * 4000; sh.cats.forEach((cat, i) => { const name = '📦 ' + sh.def.N[cat]; if (gs.length) { const r = gs[i % gs.length]; const lb = labelSprite(name, 'rgba(170,40,40,.9)'); lb.position.set((r[0] + r[2]) / 2 + ox, 3.0, (r[1] + r[3]) / 2 + oz); grp.add(lb); st.push({ id: cat, name, x: (r[0] + r[2]) / 2 + ox, z: (r[1] + r[3]) / 2 + oz, items: sh.def.D[cat], phys: r, ox, oz }); } else { const [x, z] = pt(s, Wd * (i + 1) / (sh.cats.length + 1), Math.max(6, Math.min(Dp - 3, Dp * 0.5))); add(cat, name, x, z, sh.def.D[cat], true); } }); }
+  sh.st = st; }
+function nearStation(sh) { const p = P(); let best = null, bd = 1e9; for (const q of sh.st || []) { let d; if (q.phys) { const r = q.phys, dx = Math.max(r[0] + q.ox - p.x, 0, p.x - r[2] - q.ox), dz = Math.max(r[1] + q.oz - p.z, 0, p.z - r[3] - q.oz); d = Math.hypot(dx, dz); } else d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 2.4 && d < bd) { bd = d; best = q; } } return best; }
 function setAct(a) { act = a; const b = $('ecoAct'); if (!b) return; const show = a && dlg.classList.contains('hidden'); b.classList.toggle('hidden', !show); if (show) b.textContent = a.label; }
-function computeAct() { const s = hooks.spec && hooks.spec(), sh = J.sh; let a = null;
-  if (sh && sh.c && sh.c.state === 'asking' && s && s.key === sh.spec.key) { const c = sh.c, p = P(), o = c.person.o, dc = Math.hypot(p.x - o.x, p.z - o.z);
-    if (sh.mode === 'buscar') { if (J.hand && dc <= 4.5) a = { kind: 'deliver', label: `🤝 Entregar ${J.hand[0]} (T)` }; else { const gi = gondNear(s); if (gi !== undefined) a = { kind: 'grab', gi, label: gi >= 0 ? `🧺 Góndola: ${CATN[sh.cats[gi % sh.cats.length]]} (T)` : '🧺 Agarrar producto (T)' }; } }
-    else if (dc <= 9) a = { kind: 'prep', label: '👨‍🍳 Preparar pedido (T)' }; }
+function computeAct() { const s = hooks.spec && hooks.spec(), sh = J.sh; let a = hooks.extraAct && hooks.extraAct();
+  if (!a && sh && s && s.key === sh.spec.key) { const c = sh.c, p = P(), q = nearStation(sh), dc = c ? Math.hypot(p.x - c.person.o.x, p.z - c.person.o.z) : 99;
+    if (c && c.state === 'asking') {
+      if (sh.mode === 'build') { if (J.tray.length && dc <= 5) a = { kind: 'deliver', label: `🤝 Entregar bandeja (${J.tray.length}) (T)` }; else if (q) a = { kind: 'station', q, label: q.items && q.items.length ? `${q.name} (T)` : `${q.name}: tirar bandeja (T)` }; }
+      else if (sh.mode === 'fetch') { if (c.type === 'guide') { if (q && q.id === c.cat && dc <= 7) a = { kind: 'show', q, label: `👉 Mostrarle ${q.name} (T)` }; } else if (J.hand && dc <= 5) a = { kind: 'deliver', label: `🤝 Entregar ${J.hand} (T)` }; else if (q) a = { kind: 'station', q, label: `${q.name} (T)` }; }
+      else if (sh.mode === 'serve') { if (q) a = { kind: 'station', q, label: `${q.name}: derivar al cliente (T)` }; }
+      else if (sh.mode === 'quiz' && dc <= 4) a = { kind: 'answer', label: '🙋 Responderle (T)' }; } }
   if (!a && s && staffNearP().length) a = { kind: 'talk', label: '💬 Hablar con el empleado (T)' };
   setAct(a); }
 function tickJobs(dt) { mailTick(); if (J.sh) stepShift(dt); actT -= dt; if (actT > 0) return; actT = 0.3; computeAct(); }
-function doAct() { if (!act || !dlg.classList.contains('hidden')) return; if (act.kind === 'talk') openTalk(); else if (act.kind === 'grab') openGond(act.gi); else if (act.kind === 'deliver') deliver(); else if (act.kind === 'prep') drawPrep(); }
-function openTalk() { const s = hooks.spec(), g = KIND2G[s.kind], mine = E.job && E.job.key === s.key, nm = esc(s.name || 'Local');
-  const cv = cvOf(s); const hello = mine ? '¡Ey, compañero! ¿Arrancamos el turno?' : cv && !E.job ? (Date.now() < cv.t + CVWAIT ? 'Ya recibimos tu currículum. Te avisamos por mail, tené paciencia.' : cv.ok ? '¡Ah, vos! Revisamos tu currículum y quedaste. ¿Arrancás?' : 'Revisamos tu currículum, pero por ahora no. Probá en otro lado.') : E.job ? `Ya laburás en ${esc(E.job.name)}.` : canWork(s) ? '¡Hola! ¿Querés comprar algo? Si buscás trabajo, podés dejarme tu currículum.' : '¡Hola! ¿En qué te ayudo?';
-  open(`<h3>🧑 ${nm}</h3><p>«${hello}»</p><div style="display:flex;gap:8px;flex-wrap:wrap">${g ? '<button id="tBuy">🛒 Comprar</button>' : ''}${!E.job && canWork(s) && !cvOf(s) ? '<button id="tHire">📄 Entregar currículum</button>' : ''}${!E.job && cvOf(s) && cvOf(s).ok && Date.now() >= cvOf(s).t + CVWAIT ? '<button id="tTake">✅ Aceptar el empleo</button>' : ''}${mine ? '<button id="tStart">▶ Empezar turno</button>' : ''}${E.job ? '<button class="g" id="tQuit">Renunciar a ' + esc(E.job.name) + '</button>' : ''}<button class="g" id="ecoX">Cerrar</button></div>`);
+function doAct() { if (!act || !dlg.classList.contains('hidden')) return; const k = act.kind; if (act.run) act.run(); else if (k === 'talk') openTalk(); else if (k === 'station') useStation(act.q); else if (k === 'deliver') deliver(); else if (k === 'show') result(true, 600 + rnd(300), '¡Ahí está, gracias!'); else if (k === 'answer') openQuiz(); }
+// ---- hablar / empleo ----
+function openTalk() { const s = hooks.spec(), g = KIND2G[s.kind], mine = E.job && E.job.key === s.key, nm = esc(s.name || 'Local'), br = brandOf(s), banned = br && E.banned && E.banned[br.id], cv = cvOf(s), def = kindDef(s.kind);
+  const hello = mine ? '¡Ey, compañero! ¿Arrancamos el turno?' : banned ? `Lo siento: ${br.n} rechazó tu postulación y no podemos contratarte en ningún local.` : E.job ? `Ya laburás en ${esc(E.job.name)}.` : cv ? (Date.now() < cv.t + CVWAIT ? 'Ya recibimos tu currículum. Te avisamos por mail, tené paciencia.' : cv.ok ? '¡Ah, vos! Revisamos tu currículum y quedaste. ¿Arrancás?' : 'Revisamos tu currículum, pero por ahora no. Probá en otro lado.') : br && br.d.endsWith('.fri') === false ? `Acá se entra por la web de ${br.n} (${br.d}). Podés dejar un currículum, pero tenés menos chances.` : '¡Hola! ¿En qué te ayudo? Si buscás trabajo podés dejar tu currículum.';
+  open(`<h3>🧑 ${nm}</h3><p>«${hello}»</p><div style="display:flex;gap:8px;flex-wrap:wrap">${g ? '<button id="tBuy">🛒 Comprar</button>' : ''}${!E.job && !banned && def && !cv ? '<button id="tHire">📄 Entregar currículum (40%)</button>' : ''}${!E.job && !banned && cv && cv.ok && Date.now() >= cv.t + CVWAIT ? '<button id="tTake">✅ Aceptar el empleo</button>' : ''}${mine ? '<button id="tStart">▶ Empezar turno</button>' : ''}${E.job ? '<button class="g" id="tQuit">Renunciar a ' + esc(E.job.name) + '</button>' : ''}<button class="g" id="ecoX">Cerrar</button></div>`);
   $('ecoX').onclick = closeDlg; if ($('tBuy')) $('tBuy').onclick = () => { closeDlg(); openShop(); };
-  if ($('tHire')) $('tHire').onclick = () => { E.cvs = E.cvs || []; E.cvs.push({ key: s.key, name: s.name || 'Local', t: Date.now(), ok: Math.random() < 0.4, seen: false }); save(); closeDlg(); hooks.toast('📄 Dejaste tu currículum. La respuesta llega por mail (FMail) en unos 5 minutos. Probá en varios lugares.'); };
-  if ($('tTake')) $('tTake').onclick = () => { E.job = { key: s.key, name: s.name || 'Local', kind: s.kind }; save(); closeDlg(); hooks.toast(`✅ ¡Ya trabajás en ${s.name}! Hablá con un compañero y tocá «Empezar turno».`); };
-  if ($('tStart')) $('tStart').onclick = () => { closeDlg(); startShift(s, g); };
-  if ($('tQuit')) $('tQuit').onclick = () => { E.job = null; save(); if (J.sh) endShift('Renunciaste.'); else closeDlg(); hooks.toast('📄 Renunciaste a tu empleo.'); }; }
-function startShift(s, g) { J.hand = null; J.sh = { spec: s, g, mode: modeOf(g), n: 0, N: 5, ok: 0, total: 0, wait: 3, c: null, away: 0, cats: cats(s, g) }; hooks.toast('▶ Turno iniciado: van a llegar clientes. Atendelos.'); }
+  if ($('tHire')) $('tHire').onclick = () => { E.cvs = E.cvs || []; E.cvs.push({ key: s.key, name: s.name || 'Local', t: Date.now(), ok: Math.random() < CVP, seen: false }); save(); closeDlg(); hooks.toast('📄 Dejaste tu currículum. La respuesta llega por FMail en unos 5 minutos. Probá en varios lugares.'); };
+  if ($('tTake')) $('tTake').onclick = () => { E.job = { key: s.key, name: s.name || 'Local', kind: s.kind }; save(); closeDlg(); hooks.toast(`✅ ¡Ya trabajás en ${s.name}! Tocá «Empezar turno» cuando quieras.`); };
+  if ($('tStart')) $('tStart').onclick = () => { closeDlg(); startShift(s); };
+  if ($('tQuit')) $('tQuit').onclick = () => { E.job = null; save(); endShift('Renunciaste.', true); hooks.toast('📄 Renunciaste a tu empleo.'); }; }
+// ---- turno ----
+function startShift(s) { const kd = kindDef(s.kind); if (!kd) { hooks.toast('💼 Este lugar todavía no tiene turnos de trabajo.'); return; }
+  if (kd.mode === 'patrol') { if (hooks.patrolStart) hooks.patrolStart(); return; }
+  J.hand = null; J.tray = []; const sh = { spec: s, mode: kd.mode, def: kd.def, n: 0, N: 5, ok: 0, total: 0, wait: 3, c: null, away: 0, br: brandOf(s) };
+  if (sh.mode === 'fetch') { const all = Object.keys(sh.def.D), n = Math.max(2, Math.min(all.length, (s.gond || []).length || all.length)); sh.cats = all.slice(0, n); }
+  J.sh = sh; if (sh.mode !== 'quiz') mkStations(sh); hooks.toast(sh.mode === 'build' ? '▶ Turno: recorré las estaciones de la cocina y armá cada pedido.' : sh.mode === 'fetch' ? '▶ Turno: buscá lo que pidan en las góndolas (están rotuladas).' : sh.mode === 'serve' ? '▶ Turno: derivá a cada persona al sector correcto.' : '▶ Turno: atendé a los alumnos.'); }
 function stepShift(dt) { const sh = J.sh, s = hooks.spec && hooks.spec();
   if (!s || s.key !== sh.spec.key) { sh.away += dt; if (sh.away > 60) { endShift('Te fuiste del local: se terminó el turno.'); return; } } else sh.away = 0;
   const c = sh.c; if (!c) { if (sh.n >= sh.N) { endShift(); return; } sh.wait -= dt; if (sh.wait <= 0) spawnCust(); return; }
-  if (c.state === 'asking') { c.pat -= dt; if (c.pat <= 0) { c.person.say('😠 ¡Me cansé de esperar!', 3); leave(false); } } }
+  if (c.state === 'asking') { c.pat -= dt; if (c.type === 'guide') c.follow(dt); if (c.pat <= 0) { c.person.say('😠 ¡Me cansé de esperar!', 3); leave(false); } } }
 function spawnCust() { const sh = J.sh, s = sh.spec, W = wid(s), u = s.doorU ?? W / 2, [sx, sz] = pt(s, u, -1.8), [ix, iz] = pt(s, u, 2.2);
-  const p = spawnPerson(sx, sz), c = { person: p, state: 'coming', pat: 120 }; sh.c = c;
-  const sp = []; const cx = pt(s, W / 2, 6); hooks.staffNear(cx[0], cx[1], Math.max(W, 30), sp); const mine = sp.filter(q => { const [x0, z0, x1, z1] = s.rect, ox = s.tile[0] * 4000, oz = s.tile[1] * 4000; return q.x > x0 + ox && q.x < x1 + ox && q.z > z0 + oz && q.z < z1 + oz; });
-  let tx, tz; if (mine.length) { mine.sort((a, b) => Math.hypot(a.x - ix, a.z - iz) - Math.hypot(b.x - ix, b.z - iz)); const q = mine[0], dx = ix - q.x, dz = iz - q.z, d = Math.hypot(dx, dz) || 1; tx = q.x + dx / d * 2.8; tz = q.z + dz / d * 2.8; } else [tx, tz] = pt(s, u, 5);
-  if (sh.mode === 'armar') { const ids = shuf(ARMAR[sh.g]).slice(0, 1 + rnd(2)); c.its = ids.map(id => { const r = REC[id]; const skip = r.opt.length && rnd(3) === 0 ? pick(r.opt) : null; return { id, skip, all: shuf([...new Set([...r.st, ...SPARE.slice(0, 3)])]) }; }); c.k = 0; c.stack = [];
-    c.say = `Hola, quiero ${c.its.map(x => REC[x.id].n.toLowerCase() + (x.skip ? ' sin ' + x.skip.replace(/^\S+ /, '').toLowerCase() : '')).join(' y ')}.`; }
-  else if (sh.mode === 'sabores') { const k = 1 + rnd(3); c.want = shuf(SAB).slice(0, k); c.got = []; c.say = `Quiero un ${pick(['cucurucho', 'vasito', 'cuarto kilo'])} de ${c.want.map(x => x.replace(/^\S+ /, '')).join(', ')}.`; }
-  else { const L = listOf(sh.g), ok = L.filter(x => sh.cats.includes(x[1])), t = pick(ok); c.target = t; if (rnd(2)) { c.say = `Buenas, ¿tenés ${t[0].replace(/^\S+ /, '').toLowerCase()}?`; c.ok = (x) => x[0] === t[0]; } else { c.say = `Buscaba ${CATQ[t[1]]}, ¿qué me recomendás?`; c.ok = (x) => x[1] === t[1]; } }
-  p.goto(ix, iz, () => p.goto(tx, tz, () => { c.state = 'asking'; p.say(c.say, 999); hooks.toast('🧑 Llegó un cliente: acercate y atendelo.'); })); }
-function leave(ok) { const sh = J.sh, c = sh && sh.c; if (!c) return; c.state = 'leaving'; const s = sh.spec, u = s.doorU ?? wid(s) / 2, [ix, iz] = pt(s, u, 2.2), [ox, oz] = pt(s, u, -3);
+  const p = spawnPerson(sx, sz), c = { person: p, state: 'coming', pat: 130, type: 'bring' }; sh.c = c; let tx, tz;
+  if (sh.mode === 'build') { const sf = staffOf(s)[0]; if (sf) { const dx = ix - sf.x, dz = iz - sf.z, d = Math.hypot(dx, dz) || 1; tx = sf.x + dx / d * 3.6; tz = sf.z + dz / d * 3.6; } else [tx, tz] = pt(s, u, 5);
+    const recs = shuf(sh.def.recs).slice(0, 1 + rnd(2)); c.its = recs.map(id => { const r = REC[id], skip = r.opt.length && rnd(3) === 0 ? pick(r.opt) : null; return { id, skip, need: r.st.filter(x => x !== skip) }; }); c.say = 'Hola, quiero ' + c.its.map(x => REC[x.id].n + (x.skip ? ' sin ' + x.skip.replace(/^\S+ /, '').toLowerCase() : '')).join(' y ') + '.'; }
+  else if (sh.mode === 'fetch') { [tx, tz] = pt(s, u, Math.min(dep(s) - 3, 5)); const cat = pick(sh.cats), item = pick(sh.def.D[cat]), nm = item.replace(/^\S+ /, '').toLowerCase(); c.cat = cat; c.item = item;
+    if (sh.def === FETCH.super && rnd(2)) { c.type = 'guide'; c.say = `Disculpá, ¿dónde encuentro ${nm}? No lo veo.`; c.follow = (dt) => { c.ft = (c.ft || 0) - dt; if (c.ft > 0) return; c.ft = 0.5; const pl = P(), o = c.person.o, d = Math.hypot(pl.x - o.x, pl.z - o.z); if (d > 3.2) c.person.goto(pl.x - (pl.x - o.x) / d * 2.4, pl.z - (pl.z - o.z) / d * 2.4, null, 3.2); }; }
+    else { const q = sh.def.Q[cat]; c.say = rnd(2) || !q ? `Buenas, ¿tenés ${nm}?` : q; c.ok = (x) => x === item || (c.say === q && sh.def.D[cat].includes(x)); } }
+  else if (sh.mode === 'serve') { [tx, tz] = pt(s, W / 2, 5); const n = pick(sh.def.needs); c.say = n[0]; c.need = n[1]; }
+  else { [tx, tz] = pt(s, W / 2, Math.min(dep(s) - 3, 6)); c.q = pick(QUIZ); c.say = c.q[0]; }
+  p.goto(ix, iz, () => p.goto(tx, tz, () => { c.state = 'asking'; p.say(c.say, 999); hooks.toast(sh.mode === 'quiz' ? '🧒 Un alumno levantó la mano: acercate.' : '🧑 Llegó alguien: escuchá lo que necesita.'); })); }
+function leave() { const sh = J.sh, c = sh && sh.c; if (!c || c.state === 'leaving') return; c.state = 'leaving'; const s = sh.spec, u = s.doorU ?? wid(s) / 2, [ix, iz] = pt(s, u, 2.2), [ox, oz] = pt(s, u, -3);
   c.person.goto(ix, iz, () => c.person.goto(ox, oz, () => { c.person.remove(); if (J.sh === sh) { sh.c = null; sh.n++; sh.wait = 4 + rnd(5); if (sh.n >= sh.N) sh.wait = 1.5; } }), 3); }
-function result(ok, val) { const sh = J.sh, c = sh.c; closeDlg(); J.hand = null;
-  if (ok) { const pay = Math.max(100, Math.round(val / 10) * 10); sh.total += pay; sh.ok++; earn(pay); c.person.say('¡Gracias! 😊', 3); hooks.toast(`✅ Cliente conforme: +${fmt(pay)}`); } else { c.person.say('¡Eso no es lo que pedí! 😠', 3); hooks.toast('❌ Te equivocaste: el cliente se va enojado'); } leave(ok); }
-function endShift(msg) { const sh = J.sh; J.sh = null; J.hand = null; if (!sh) return; if (sh.c) { sh.c.person.remove(); } const t = sh.total; open(`<h3>💼 Fin del turno</h3>${msg ? '<p>' + esc(msg) + '</p>' : ''}<p>Atendiste bien a <b>${sh.ok}</b> de ${sh.n} clientes.<br>Ganaste <b>${fmt(t)}</b> en este turno. Tu dinero: ${fmt(E.money)}</p><button id="ecoX">Listo</button>`); $('ecoX').onclick = closeDlg; }
-function deliver() { const c = J.sh.c; result(c.ok(J.hand), 500 + rnd(500)); }
-function openGond(gi) { const sh = J.sh, cs = sh.cats, cat = gi >= 0 ? cs[gi % cs.length] : null, L = listOf(sh.g).filter(x => cat ? x[1] === cat : cs.includes(x[1]));
-  open(`<h3>🧺 ${cat ? 'Góndola: ' + CATN[cat] : 'Productos del local'}</h3><p>Elegí qué llevarle al cliente:</p><div class="wb">${L.map(x => `<button data-i="${esc(x[0])}">${x[0]}</button>`).join('')}</div><button class="g" id="ecoX">Cerrar</button>`);
-  $('ecoX').onclick = closeDlg; dlg.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { J.hand = L.find(x => x[0] === b.dataset.i); closeDlg(); hooks.toast(`🧺 Llevás: ${J.hand[0]}. Buscá al cliente y entregáselo.`); }); }
-function drawPrep() { const sh = J.sh, c = sh.c; let body = '';
-  if (sh.mode === 'armar') { const it = c.its[c.k], r = REC[it.id];
-    body = `<p>Armando <b>${r.e} ${r.n}</b> (${c.k + 1}/${c.its.length}). Apilá los ingredientes en el orden correcto, de abajo hacia arriba:</p><div class="wb">${it.all.map(x => `<button data-i="${esc(x)}">${x}</button>`).join('')}</div><p>Pila: <b>${c.stack.length ? c.stack.join(' → ') : '—'}</b></p><div class="wr"><button id="wOk">Entregar ✔</button><button class="g" id="wClr">Tirar y rehacer</button><button class="g" id="ecoX">Cerrar</button></div>`; }
-  else { body = `<div class="wb">${SAB.map(x => `<button data-i="${x}" class="${c.got.includes(x) ? 'sel' : ''}">${x}</button>`).join('')}</div><p>En el envase: <b>${c.got.length ? c.got.join(', ') : '—'}</b></p><div class="wr"><button id="wOk">Entregar ✔</button><button class="g" id="wClr">Vaciar</button><button class="g" id="ecoX">Cerrar</button></div>`; }
-  open(`<h3>👨‍🍳 ${esc(sh.spec.name || 'Cocina')}</h3><p class="wc">🧑 «${esc(c.say)}»</p>` + body + '<style>.wc{font-size:16px;background:#eef3fb;border-radius:12px;padding:10px}.wb{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.wb button.sel{background:#1c9b4f}.wr{display:flex;gap:8px;flex-wrap:wrap}</style>');
-  $('ecoX').onclick = closeDlg; dlg.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const v = b.dataset.i; if (sh.mode === 'armar') c.stack.push(v); else { const k = c.got.indexOf(v); if (k >= 0) c.got.splice(k, 1); else c.got.push(v); } drawPrep(); });
-  $('wClr').onclick = () => { c.stack = []; c.got = []; drawPrep(); };
-  $('wOk').onclick = () => { if (sh.mode === 'armar') { const it = c.its[c.k], r = REC[it.id], want = r.st.filter(x => x !== it.skip); const good = want.length === c.stack.length && want.every((x, i) => x === c.stack[i]); if (!good) { result(false, 0); return; } c.k++; c.stack = []; if (c.k < c.its.length) { drawPrep(); return; } result(true, c.its.reduce((a, x) => a + REC[x.id].v, 0) * 0.3); }
-    else { const good = c.got.length === c.want.length && c.want.every(x => c.got.includes(x)); result(good, 700 + c.want.length * 250); } }; }
+function result(ok, val, thanks) { const sh = J.sh, c = sh.c; if (!c || c.state !== 'asking') return; closeDlg(); J.hand = null; J.tray = [];
+  if (ok) { const pay = Math.max(100, Math.round(val * (sh.br ? 1.15 : 1) / 10) * 10); sh.total += pay; sh.ok++; earn(pay); c.person.say(thanks || '¡Gracias! 😊', 3); hooks.toast(`✅ Bien atendido: +${fmt(pay)}`); } else { c.person.say('¡Eso no es lo que pedí! 😠', 3); hooks.toast('❌ Te equivocaste: se va enojado'); } leave(); }
+function endShift(msg, quit) { const sh = J.sh; J.sh = null; J.hand = null; J.tray = []; if (!sh) return; if (sh.c) sh.c.person.remove(); if (sh.marks) hooks.scene.remove(sh.marks); const t = sh.total; let nxt = '';
+  if (!quit && sh.n >= sh.N && E.job && E.job.brand) { const b = brandById(E.job.brand); const q = b && assignLocal(b, 'Terminaste tu turno de hoy. ¡Gracias!'); if (q) nxt = `<p>📧 Te mandamos por FMail el local de tu próximo día de trabajo: <b>${esc(q.name || b.n)}</b>.</p>`; }
+  open(`<h3>💼 Fin del turno</h3>${msg ? '<p>' + esc(msg) + '</p>' : ''}<p>Atendiste bien a <b>${sh.ok}</b> de ${sh.n} personas.<br>Ganaste <b>${fmt(t)}</b> en este turno. Tu dinero: ${fmt(E.money)}</p>${nxt}<button id="ecoX">Listo</button>`); $('ecoX').onclick = closeDlg; }
+function deliver() { const sh = J.sh, c = sh.c; if (sh.mode === 'build') { const need = c.its.flatMap(x => x.need).slice().sort().join('|'), got = J.tray.slice().sort().join('|'); result(need === got, c.its.reduce((a, x) => a + REC[x.id].v, 0) * 0.3); } else result(c.ok(J.hand), 500 + rnd(500)); }
+function useStation(q) { const sh = J.sh;
+  if (sh.mode === 'serve') { const c = sh.c; result(q.id === c.need, 600 + rnd(300), '¡Gracias por la ayuda!'); return; }
+  if (sh.mode === 'build' && !(q.items && q.items.length)) { J.tray = []; hooks.toast('🗑 Tiraste la bandeja.'); return; }
+  open(`<h3>${esc(q.name)}</h3><p>${sh.mode === 'build' ? 'Agarrá el ingrediente (de a uno). Bandeja: <b>' + (J.tray.join(', ') || 'vacía') + '</b>' : 'Elegí el producto que vas a llevar:'}</p><div class="wb">${q.items.map(x => `<button data-i="${esc(x)}">${x}</button>`).join('')}</div><button class="g" id="ecoX">Cerrar</button><style>.wb{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}</style>`);
+  $('ecoX').onclick = closeDlg; dlg.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const v = b.dataset.i; closeDlg(); if (sh.mode === 'build') { if (J.tray.length >= 10) { hooks.toast('Bandeja llena.'); return; } J.tray.push(v); hooks.toast(`🧺 Agarraste ${v}. Bandeja: ${J.tray.length}`); } else { J.hand = v; hooks.toast(`🧺 Llevás: ${v}. Buscá al cliente y entregáselo.`); } }); }
+function openQuiz() { const c = J.sh.c, q = c.q; open(`<h3>🧒 ${esc(q[0])}</h3><div class="wb">${q[1].map((x, i) => `<button data-i="${i}">${esc(x)}</button>`).join('')}</div><style>.wb{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}</style>`); dlg.querySelectorAll('[data-i]').forEach(b => b.onclick = () => result(+b.dataset.i === q[2], 700, '¡Gracias, seño!')); }

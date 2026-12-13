@@ -32,8 +32,9 @@ scene.add(camera);
 
 import { initGfx } from './gfx.js';
 import { T, buildTile, inPoly } from './city.js';
-import { loadInteriors, staffUpdate, staffNear, specAt, tillAt } from './ix/index.js';
-import { initEcon, tickEcon, speedMul, pay, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails } from './econ.js';
+import { loadInteriors, staffUpdate, staffNear, specAt, tillAt, allSpecs } from './ix/index.js';
+import { initEcon, tickEcon, speedMul, pay, earn, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails, applyBrand, brandState, applyUber, uberDriverOk, addInfraction } from './econ.js';
+import { brandByDomain, pageHtml } from './web.js';
 import { createUber, fareFor } from './uber.js';
 import * as FIGHT from './fight.js';
 import { initPeople, updatePeople, spawnPerson } from './people.js';
@@ -420,13 +421,51 @@ function ubRender() { if (!DEST) return; const q = norm($('ubQ').value.trim()); 
   $('ubList').innerHTML = list.map((d, i) => `<button data-i="${i}" class="${ubSel === d ? 'on' : ''}"><span>${d.n.replace(/</g, '&lt;')}<br><small>${TYPE_ES[d.t] || d.t}</small></span><small>${fmtD(d.d)}</small></button>`).join('') || '<p style="padding:14px;color:#5d6d88">Sin resultados</p>'; $('ubList')._l = list; }
 function ubSelect(d) { ubSel = d; $('ubSel').classList.toggle('hidden', !d); if (d) { $('ubName').textContent = d.n; const dist = Math.hypot(d.x - player.x, d.z - player.z) * 1.3; $('ubInfo').textContent = `Tarifa estimada ${fmtMoney(fareFor(dist))} · ~${Math.max(1, Math.round(dist / 9 / 60))} min`; } ubRender(); }
 function ubButtons() { const act = UB.state !== 'idle'; $('ubGo').classList.toggle('hidden', act); $('ubCancel').classList.toggle('hidden', !act); }
-function phoneApp(a) { for (const k of ['maps', 'uber', 'mail']) $('app' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== a); document.querySelectorAll('#phTabs button').forEach(b => b.classList.toggle('on', b.dataset.app === a));
-  if (a === 'uber') loadDest().then(() => { ubRender(); ubButtons(); }); if (a === 'mail') { renderMail(); markMailsSeen(); $('mailDot').classList.add('hidden'); $('phoneBtn').classList.remove('ping'); } }
-function renderMail() { const L = mails(); $('mailList').innerHTML = L.length ? L.map(m => `<div class="ml ${m.ok ? 'ok' : 'no'}"><b>${m.subj.replace(/</g, '&lt;')}</b><small>${new Date(m.t).toLocaleString('es-AR')}</small><p>${m.body.replace(/</g, '&lt;')}</p></div>`).join('') : '<p style="padding:14px;color:#5d6d88">No tenés mails. Si dejás currículums en locales, las respuestas llegan acá (tardan unos 5 minutos).</p>'; }
+function phoneApp(a) { for (const k of ['maps', 'uber', 'chrome', 'mail']) $('app' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== a); document.querySelectorAll('#phTabs button').forEach(b => b.classList.toggle('on', b.dataset.app === a));
+  if (a === 'uber') loadDest().then(() => { ubRender(); ubButtons(); drvRender(); }); if (a === 'chrome') chRender(); if (a === 'mail') { renderMail(); markMailsSeen(); $('mailDot').classList.add('hidden'); $('phoneBtn').classList.remove('ping'); } }
+function renderMail() { const L = mails(); $('mailList').innerHTML = L.length ? L.map(m => `<div class="ml ${m.ok ? 'ok' : 'no'}"><b>${m.subj.replace(/</g, '&lt;')}</b><small>${new Date(m.t).toLocaleString('es-AR')}</small><p>${m.body.replace(/</g, '&lt;')}</p>${m.go ? `<button data-go="${m.go.x},${m.go.z}" data-n="${m.go.n.replace(/"/g, '')}">📍 Ir con el GPS</button>` : ''}</div>`).join('') : '<p style="padding:14px;color:#5d6d88">No tenés mails. Si dejás currículums en locales, las respuestas llegan acá (tardan unos 5 minutos).</p>'; }
+$('mailList').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; const [x, z] = b.dataset.go.split(',').map(Number); togglePhone(false); startTrip({ n: b.dataset.n, x, z, t: 'shop' }); });
 document.querySelectorAll('#phTabs button').forEach(b => b.onclick = () => phoneApp(b.dataset.app)); document.querySelectorAll('.phx').forEach(b => b.onclick = () => togglePhone(false));
 $('ubQ').addEventListener('input', ubRender); $('ubList').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b && $('ubList')._l) ubSelect($('ubList')._l[+b.dataset.i]); });
 $('ubGo').onclick = async () => { if (!ubSel) return; const ok = await UB.request(ubSel); ubButtons(); if (ok) togglePhone(false); }; $('ubCancel').onclick = () => { UB.cancel(); ubButtons(); };
 setInterval(() => { if (unreadMails() > 0) { $('mailDot').classList.remove('hidden'); } if (!$('phone').classList.contains('hidden')) { if (!$('appMail').classList.contains('hidden')) renderMail(); ubButtons(); } }, 1500);
+
+// ---- Chrome (webs de las franquicias) ----
+function chRender() { const raw = $('chUrl').value.trim(); if (!raw) { $('chPage').innerHTML = '<div style="padding:18px;color:#34445f"><h3>🌐 Chrome</h3><p>Escribí la dirección de una franquicia para ver su web y postularte.</p><p style="opacity:.7;font-size:13px">Las cadenas internacionales terminan en <b>.com</b>, las nacionales en <b>.ar</b> y las provinciales en <b>.fri</b>.</p></div>'; return; }
+  const b = brandByDomain(raw); if (!b) { $('chPage').innerHTML = '<div style="padding:22px;color:#34445f"><h3>😕 No se puede acceder a este sitio</h3><p>No encontramos <b>' + raw.replace(/</g, '&lt;') + '</b>. Revisá que esté bien escrita (¿.com, .ar o .fri?).</p></div>'; return; }
+  $('chPage').innerHTML = pageHtml(b, brandState(b.id)); }
+$('chGo').onclick = chRender; $('chUrl').addEventListener('keydown', e => { if (e.key === 'Enter') chRender(); });
+$('chPage').addEventListener('click', e => { const b = e.target.closest('[data-ap]'); if (b) { applyBrand(b.dataset.ap); chRender(); } });
+// ---- conductor de Uber ----
+const DR = { on: false, state: 'idle', req: null, person: null, t: 20, infr0: 0 };
+function drvRender() { const e = $('ubDrv'); if (!e) return; const d = ECO.drv;
+  if (!d) e.innerHTML = '<b>🚗 Manejá con Uber</b><br><small>Te aceptan según tu historial de infracciones (' + (ECO.infr || 0) + ' hasta ahora).</small><button id="drvApply">Postularme como conductor</button>';
+  else if (!d.done) e.innerHTML = '<b>🚗 Solicitud en revisión…</b><br><small>La respuesta llega por FMail.</small>';
+  else if (!d.ok) e.innerHTML = '<b>🚫 Solicitud rechazada</b><br><small>Tenés ' + (ECO.infr || 0) + ' infracciones.</small><button id="drvApply">Volver a postularme</button>';
+  else e.innerHTML = `<b>🟢 Sos conductor de Uber</b><br><small>Infracciones acumuladas: ${ECO.infr || 0}. ${DR.on ? 'Conectado: esperá pedidos manejando tu auto.' : ''}</small><button id="drvOn">${DR.on ? '⏸ Desconectarse' : '▶ Conectarse'}</button>`;
+  const a = $('drvApply'); if (a) a.onclick = () => { if (ECO.drv && ECO.drv.done) ECO.drv = null; applyUber(); drvRender(); }; const o = $('drvOn'); if (o) o.onclick = () => { DR.on = !DR.on; if (!DR.on) drvStop(); else DR.t = 8; drvRender(); toast(DR.on ? '🟢 Conectado: te van a llegar pedidos.' : '⏸ Desconectado'); }; }
+function drvStop() { if (DR.person) { DR.person.remove(); DR.person = null; } DR.state = 'idle'; DR.req = null; if (trip) endTrip('Viaje cancelado'); }
+function drvNew() { if (!DEST || !DEST.length) { loadDest(); return; } const near = DEST.filter(d => { const k = Math.hypot(d.x - player.x, d.z - player.z); return k > 150 && k < 900 && !d.polys; }), far = DEST.filter(d => { const k = Math.hypot(d.x - player.x, d.z - player.z); return k > 700 && k < 3000 && !d.polys; }); if (!near.length || !far.length) return;
+  const a = near[Math.floor(Math.random() * near.length)], b = far[Math.floor(Math.random() * far.length)]; const len = Math.hypot(b.x - a.x, b.z - a.z) * 1.25; const fare = Math.round((1200 + 0.4 * len) / 50) * 50; DR.state = 'offer';
+  ask('🚖 Nuevo pedido de Uber', `Recoger en <b>${a.n}</b> y llevar a <b>${b.n}</b> (~${(len / 1000).toFixed(1)} km). Pago: <b>${fmtMoney(fare)}</b>.`, 'Aceptar', () => { DR.req = { a, b, fare }; DR.state = 'toPickup'; DR.person = spawnPerson(a.x, a.z, 0); DR.person.say('¡Acá estoy, Uber!', 999); startTrip({ n: 'Pasajero en ' + a.n, x: a.x, z: a.z, t: a.t }); toast('🧭 Seguí el GPS hasta el pasajero (en tu auto).'); }); setTimeout(() => { if (DR.state === 'offer') DR.state = 'idle'; DR.t = 25; }, 15000); }
+function driverTick(dt) { if (!DR.on) return; if (DR.state === 'idle') { DR.t -= dt; if (DR.t <= 0 && drive && !drive.passenger) { DR.t = 40; drvNew(); } }
+  if (DR.state === 'toDest' && DR.req && Math.hypot(player.x - DR.req.b.x, player.z - DR.req.b.z) < 35) { const bad = (ECO.infr || 0) - DR.infr0; const pay0 = DR.req.fare; const p = bad >= 2 ? Math.round(pay0 / 2 / 50) * 50 : pay0; earn(p); toast(bad >= 2 ? `🚖 Llegaron, pero te infraccionaron ${bad} veces: calificación baja. Cobrás ${fmtMoney(p)}.` : `🚖 ¡Viaje completo! Cobraste ${fmtMoney(p)}.`); if (trip) endTrip(); DR.state = 'idle'; DR.req = null; DR.t = 20; if (DR.person) { DR.person.remove(); DR.person = null; } } }
+// ---- policía: patrullaje ----
+const PAT = { on: false, caught: 0, err: 0 }; const INF = ['Exceso de velocidad', 'Cruce en rojo', 'Contramano', 'Mal estacionado', 'Sin VTV', 'Luces apagadas']; let radarEl = null, radarT = 0, radarCar = null;
+function recOf(c) { if (!c.rec) { const h = Math.abs(Math.sin(c.x * 12.9898 + c.z * 78.233)) * 43758.5453 % 1, n = h < 0.25 ? 3 + (h < 0.08 ? 1 : 0) : Math.floor(h * 3.2); c.rec = { n, list: INF.slice().sort(() => Math.random() - 0.5).slice(0, n), plate: String.fromCharCode(65 + (h * 26 | 0)) + String.fromCharCode(65 + (h * 677 % 26 | 0)) + ' ' + (100 + (h * 899 | 0)) + ' ' + String.fromCharCode(65 + (h * 17389 % 26 | 0)) + String.fromCharCode(65 + (h * 9731 % 26 | 0)), done: false }; } return c.rec; }
+function patrolStart() { if (PAT.on) { toast('🚔 Ya estás de patrulla.'); return; } PAT.on = true; PAT.caught = 0; PAT.err = 0; const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw); spawnOwn(0, 0xf6f6f6, player.x + fx * 5, player.z + fz * 5, Math.atan2(-fz, fx)); toast('🚔 Turno de patrulla: subite al patrullero y buscá autos con 3 o más infracciones. Detenelos con T.'); radarEnsure(); }
+function radarEnsure() { if (!radarEl) { radarEl = document.createElement('div'); radarEl.id = 'radar'; document.body.appendChild(radarEl); } }
+function patrolTick(dt) { if (!PAT.on) { if (radarEl) radarEl.style.display = 'none'; return; } radarT -= dt; if (radarT > 0) return; radarT = 0.4; radarEnsure(); const px = drive ? Math.cos(drive.car.h) : -Math.sin(player.yaw), pz = drive ? -Math.sin(drive.car.h) : -Math.cos(player.yaw); let best = null, bd = 1e9;
+  for (const c of carsAround(player.x, player.z, 45)) { if (!c.path || c.gone || (c.rec && c.rec.done)) continue; const dx = c.x - player.x, dz = c.z - player.z, d = Math.hypot(dx, dz); if (d < bd && (dx * px + dz * pz) / (d || 1) > 0.2) { bd = d; best = c; } }
+  radarCar = best && bd < 45 ? best : null; if (!radarCar) { radarEl.style.display = 'none'; return; } const r = recOf(radarCar); radarEl.style.display = 'block'; radarEl.className = r.n >= 3 ? 'red' : ''; radarEl.innerHTML = `📡 ${r.plate} · ${Math.round(bd)} m<br>${r.n ? r.n + ' infracciones: ' + r.list.join(', ') : 'Sin infracciones'}${r.n >= 3 ? '<br>🚨 BUSCADO' : ''}`; }
+function extraAct() {
+  if (PAT.on && radarCar && !radarCar.rec.done && Math.hypot(radarCar.x - player.x, radarCar.z - player.z) < 9) return { label: `🚔 Detener ${radarCar.rec.plate} (T)`, run: () => { const c = radarCar, r = c.rec; r.done = true; c.stun = 90; c.v = 0;
+    if (r.n >= 3) { PAT.caught++; earn(2000); toast(`🚔 ¡Detenido! ${r.n} infracciones. Cobrás $2.000 (${PAT.caught}/3).`); } else { PAT.err++; toast(`❌ Tenía solo ${r.n} infracción(es): no correspondía detenerlo (${PAT.err}/3 errores).`); }
+    if (PAT.caught >= 3) { PAT.on = false; toast('🚔 Turno de patrulla completo. ¡Buen trabajo!'); } else if (PAT.err >= 3) { PAT.on = false; toast('🚔 Demasiados errores: te sacaron de la patrulla.'); } } };
+  if (DR.on && DR.state === 'toPickup' && DR.req && drive && !drive.passenger && Math.hypot(DR.req.a.x - player.x, DR.req.a.z - player.z) < 10) return { label: '🚖 Subir al pasajero (T)', run: () => { if (DR.person) { DR.person.remove(); DR.person = null; } DR.state = 'toDest'; DR.infr0 = ECO.infr || 0; startTrip({ n: DR.req.b.n, x: DR.req.b.x, z: DR.req.b.z, t: DR.req.b.t }); toast('🚖 Pasajero a bordo. Llevalo al destino respetando las reglas.'); } };
+  return null; }
+{ const _inf = law.infraction; law.infraction = (w) => { if (drive && !drive.passenger && S.law === 'manual') addInfraction(); return _inf(w); }; }
+setInterval(() => { if (started && !intro) { driverTick(1); patrolTick(0.4); } }, 1000);
 const clock = new THREE.Clock(); let t0 = 0; let frame = 0;
 const IS_VR = !!window.FRIVEKA_VR; let vr = null;
 function loop() {
@@ -472,7 +511,7 @@ function loop() {
 }
 $('go').disabled = true;
 initPeople(scene, camera);
-initEcon({ toast, spec: () => (started && !intro ? specAt(player.x, player.z) : null), player: () => player, staffNear });
+initEcon({ toast, spec: () => (started && !intro ? specAt(player.x, player.z) : null), player: () => player, staffNear, scene, allSpecs, extraAct: () => extraAct(), patrolStart: () => patrolStart() });
 FIGHT.hooks.hurt = () => { AU.sfx.crash(0.5); toast('💢 ¡Te pegó!'); }; FIGHT.hooks.hit = () => AU.sfx.crash(0.25); FIGHT.hooks.ko = () => toast('🥊 ¡KO!'); FIGHT.hooks.lost = () => { const l = Math.min(ECO.money, 500); pay(l); toast(`Te molieron a golpes: perdiste ${fmtMoney(l)}`); };
 loadAddr().then(() => { try { window.__welcomeN = buildWelcome(scene); } catch (e) { console.warn('welcome', e); } }).catch(() => {});
 loadManifest().then(async () => {

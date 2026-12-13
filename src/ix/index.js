@@ -18,6 +18,7 @@ export async function loadInteriors(url = './data/interiors.json') {
 // ¿el punto está cerca de una caja/mostrador del local? (si el local no tiene ninguna registrada, vale estar adentro)
 export function tillAt(x, z) { const s = specAt(x, z); if (!s) return null; const t = s.tills || [], ox = s.tile[0] * 4000, oz = s.tile[1] * 4000; if (!t.length) return { spec: s, near: true };
   for (const r of t) { const dx = Math.max(r[0] + ox - x, 0, x - r[2] - ox), dz = Math.max(r[1] + oz - z, 0, z - r[3] - oz); if (dx * dx + dz * dz < 9) return { spec: s, near: true }; } return { spec: s, near: false }; }
+export function allSpecs(kinds) { const out = []; for (const sp of BY_ID.values()) { if (!kinds.includes(sp.kind) || !sp.rect) continue; const r = sp.rect, ox = sp.tile[0] * 4000, oz = sp.tile[1] * 4000; out.push({ key: sp.key, name: sp.name, kind: sp.kind, x: (r[0] + r[2]) / 2 + ox, z: (r[1] + r[3]) / 2 + oz }); } return out; }
 export function inMall(i, j, flat) { const L = BY_TILE.get(i + '_' + j); if (!L || !flat.length) return false; let cx = 0, cz = 0; const n = flat.length / 2; for (let k = 0; k < n; k++) { cx += flat[2 * k]; cz += flat[2 * k + 1]; } cx /= n; cz /= n;
   for (const s of L) if ((s.kind === 'paseo' || String(s.kind).startsWith('shopping')) && cx > s.rect[0] && cx < s.rect[2] && cz > s.rect[1] && cz < s.rect[3]) return true; return false; }
 export const isCustom = (id) => BY_ID.has(id);
