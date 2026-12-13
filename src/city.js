@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import * as TEX from './tex.js';
 import { Q } from './quality.js';
-import { isCustom, buildTileInteriors } from './ix/index.js';
+import { isCustom, inMall, buildTileInteriors } from './ix/index.js';
 
 export const T = 4000;
 const std = (o = {}) => new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, ...o });
@@ -176,7 +176,7 @@ export function buildTile(data) {
   const WA = wallMats.map(() => new Acc()), SH = shopMats.map(() => new Acc()), ROOF = new Acc(), TRIM = new Acc(); const aoParts = [];
   const col = new THREE.Color();
   for (const [id, h, type, flat] of data.b) {
-    if (isCustom(id)) continue; const n = flat.length / 2; if (n < 3) continue; const c = []; for (let i = 0; i < n; i++) c.push(new THREE.Vector2(flat[2 * i], flat[2 * i + 1]));
+    if (isCustom(id) || inMall(data.i | 0, data.j | 0, flat)) continue; const n = flat.length / 2; if (n < 3) continue; const c = []; for (let i = 0; i < n; i++) c.push(new THREE.Vector2(flat[2 * i], flat[2 * i + 1]));
     let area = 0; for (let i = 0; i < n; i++) { const a = c[i], b = c[(i + 1) % n]; area += a.x * b.y - b.x * a.y; } if (Math.abs(area) < 4) continue;
     const pal = BCOL[type] || BCOL.yes, hs = hash(id); col.set(pal[Math.floor(hs * pal.length) % pal.length]); const sh = 0.94 + 0.12 * hash(id + 'x'); const wr = col.r * sh, wg = col.g * sh, wb = col.b * sh;
     const hh = Math.max(h * (1 + Math.min(Math.sqrt(Math.abs(area) / 2) / 70, 2.2)), 3);

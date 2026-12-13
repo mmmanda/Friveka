@@ -15,6 +15,8 @@ const BY_ID = new Map(), BY_TILE = new Map(); let LOADED = false;
 export async function loadInteriors(url = './data/interiors.json') {
   try { const list = await (await fetch(url)).json(); for (const s of list) { BY_ID.set(s.id, s); const k = s.tile[0] + '_' + s.tile[1]; (BY_TILE.get(k) || BY_TILE.set(k, []).get(k)).push(s); } LOADED = true; } catch (e) { console.warn('interiores', e); }
 }
+export function inMall(i, j, flat) { const L = BY_TILE.get(i + '_' + j); if (!L || !flat.length) return false; let cx = 0, cz = 0; const n = flat.length / 2; for (let k = 0; k < n; k++) { cx += flat[2 * k]; cz += flat[2 * k + 1]; } cx /= n; cz /= n;
+  for (const s of L) if ((s.kind === 'paseo' || String(s.kind).startsWith('shopping')) && cx > s.rect[0] && cx < s.rect[2] && cz > s.rect[1] && cz < s.rect[3]) return true; return false; }
 export const isCustom = (id) => BY_ID.has(id);
 const KINDS = {
   open25: (b) => SH.open25(b), almacen: (b, s) => SH.almacen(b, s.name, s.roads), mckio: (b, s) => s.mall ? ML.local(b, s) : SH.mckio(b), tucuman: (b) => SH.tucuman(b),
