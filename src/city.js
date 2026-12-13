@@ -149,7 +149,7 @@ export function buildTile(data) {
         for (let s = 1.3; s < L; s += 2.6) { const px = ax + tx * s, pz = az + tz * s; for (const sg of [-1, 1]) lineWs.push(ribbon([px + nx * sg * 2.7, pz + nz * sg * 2.7, px + nx * sg * 8.2, pz + nz * sg * 8.2], 0.14, 0.12)); } }
       continue; }
     (byRoad[cls] ||= []).push(ribbon(flat, w, 0.1));
-    if (SIDEWALK.has(cls)) { for (const sgn of [-1, 1]) for (const piece of cutPieces(flat, w, rg, rid, sgn * (w / 2 + 1.25))) { walks.push(ribbon(piece, 2.5, 0.2, sgn * (w / 2 + 1.25), 4.8)); curbs.push(wall(piece, sgn * (w / 2), 0.08, 0.2)); } }
+    if (SIDEWALK.has(cls) && !/^Ruta (Provincial|Nacional)/i.test(name || '')) { for (const sgn of [-1, 1]) for (const piece of cutPieces(flat, w, rg, rid, sgn * (w / 2 + 1.25))) { walks.push(ribbon(piece, 2.5, 0.2, sgn * (w / 2 + 1.25), 4.8)); curbs.push(wall(piece, sgn * (w / 2), 0.08, 0.2)); } }
     if (cls === 'runway') lineWs.push(...dashes(flat, 30, 20, 1.4, 0.13));
     else if (w >= 10 && cls !== 'river') { for (const off of [0.25, -0.25]) for (const pc of cutPieces(flat, w, rg, rid, off, true)) lineYs.push(ribbon(pc, 0.18, 0.13, off)); }
     else if (w >= 6 && w < 10 && SIDEWALK.has(cls)) { for (const pc of cutPieces(flat, w, rg, rid, 0, true)) lineWs.push(...dashes(pc, 3, 5, 0.16, 0.13)); }
