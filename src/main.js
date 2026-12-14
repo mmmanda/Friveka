@@ -34,7 +34,7 @@ import { initGfx } from './gfx.js';
 import { T, buildTile, inPoly } from './city.js';
 import { loadInteriors, staffUpdate, staffNear, specAt, tillAt, allSpecs } from './ix/index.js';
 import { initEcon, tickEcon, speedMul, pay, earn, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails, applyBrand, applyBrandWeb, resetAll, brandState, applyUber, applyUberNow, uberDriverOk, addInfraction } from './econ.js';
-import { brandByDomain, pageHtml, govHtml } from './web.js';
+import { BRANDS, brandByDomain, pageHtml, govHtml } from './web.js';
 import { createUber, fareFor } from './uber.js';
 import * as FIGHT from './fight.js';
 import { initPeople, updatePeople, spawnPerson } from './people.js';
@@ -538,7 +538,8 @@ window.__friveka = { startTrip, FIGHT, wheel, joy, getTrip: () => trip, dbgCar: 
 if (IS_VR) {
   touchMode = true; setTouchMode(true); loadDest();
   vr = initVR({ renderer, scene, camera, player, joy, setBtn: (k, v) => { if (k === 'up') upBtn = v; else if (k === 'down') downBtn = v; else if (k === 'run') runBtn = v; else if (k === 'acc') accBtn = v; else if (k === 'brk') brkBtn = v; },
-    act: { drive: () => !!drive, car: () => toggleCar(), fly: () => toggleFly(), cancel: () => { if (trip) endTrip('Viaje cancelado'); }, start: () => { if (intro) $('go').click(); },
+    act: { phone: v => togglePhone(v), sites: () => ['www.friveka.ar', ...BRANDS.map(b => b.d)], site: d => { phoneApp('chrome'); $('chUrl').value = d; chRender(); }, action: () => { const b = $('ecoAct'); if (b && !b.classList.contains('hidden')) b.click(); else toast('No hay nada para hacer acá'); }, actLabel: () => { const b = $('ecoAct'); return b && !b.classList.contains('hidden') ? b.textContent : ''; }, inv: () => $('ecoInv').click(), shop: () => $('ecoShop').click(), isFly: () => player.fly, closeDom: r => { if (!r) return; if (r.id === 'phone') togglePhone(false); else { r.classList.add('hidden'); r.innerHTML = ''; } },
+      drive: () => !!drive, car: () => toggleCar(), fly: () => toggleFly(), cancel: () => { if (trip) endTrip('Viaje cancelado'); }, start: () => { if (intro) $('go').click(); },
       law: () => S.law, setLaw: v => { S.law = v; save(); if (v === 'auto' && law.wanted) law.clear('Modo automático: la persecución terminó'); toast(v === 'auto' ? '🚦 Regulación automática' : '🚦 Regulación manual'); },
       blink: v => { if (!drive) { toast('Los guiños se usan dentro del auto'); return; } toggleBlink(v); }, trip: () => trip,
       cats: () => CATS.map(c => c[0]),
@@ -547,7 +548,7 @@ if (IS_VR) {
       intro: () => intro, ready: () => !$('go').disabled,
       near: (x, z, r) => { const out = []; for (const t of tiles.values()) { const bl = t.props && t.props.userData.balls; if (bl) for (const b of bl) if (Math.abs(b.x - x) < r && Math.abs(b.z - z) < r && b.g.visible) out.push({ o: b, off: [0, 0], x: b.x, z: b.z }); } staffNear(x, z, r, out); return out; },
       fightHud: () => FIGHT.PL.hp < FIGHT.PL.max || FIGHT.ACTIVE.size ? '  ❤'.repeat(0) + '❤'.repeat(FIGHT.PL.hp) + '·'.repeat(FIGHT.PL.max - FIGHT.PL.hp) : '',
-      hud: () => `${$('place').textContent}\n${$('coords').textContent || ''}\n` + (drive ? $('speedo').textContent : $('mode').textContent + (carsNear(player.x, player.z, 14) ? '\n🚗 B: subir al auto' : '\nY: menú')) + (trip ? `\n→ ${trip.n.slice(0, 22)} ${$('gDist').textContent}` : '') } });
+      hud: () => `${$('place').textContent}\n${$('coords').textContent || ''}\n` + (drive ? $('speedo').textContent : $('mode').textContent + (carsNear(player.x, player.z, 14) ? '\n🚗 B: subir al auto' : '\nY: menú')) + (trip ? `\n→ ${trip.n.slice(0, 22)} ${$('gDist').textContent}` : '') + (($('ecoAct') && !$('ecoAct').classList.contains('hidden')) ? '\nX: ' + $('ecoAct').textContent.slice(0, 26) : '') } });
   FIGHT.hooks.hurt = () => { AU.sfx.crash(0.5); toast('💢 ¡Te pegó!'); vr.buzz(1, 160); }; FIGHT.hooks.hit = () => { AU.sfx.crash(0.25); }; FIGHT.hooks.ko = () => toast('🥊 ¡KO!'); FIGHT.hooks.lost = () => toast('Perdiste la pelea. El Countryball se calmó.');
   $('vrBtn')?.addEventListener('click', () => vr.enter());
   renderer.setAnimationLoop(loop);
