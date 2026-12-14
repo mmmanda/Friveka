@@ -13,8 +13,30 @@ export function initVR(o) {
   const panelC = document.createElement('canvas'); panelC.width = 512; panelC.height = 256; const pg = panelC.getContext('2d');
   const panelT = new THREE.CanvasTexture(panelC); panelT.colorSpace = THREE.SRGBColorSpace;
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), new THREE.MeshBasicMaterial({ map: panelT, transparent: true, depthTest: false })); panel.renderOrder = 99; panel.position.set(0, 0.03, 0.1); panel.rotation.x = -Math.PI / 2.4;
-  for (let i = 0; i < 2; i++) { const g = renderer.xr.getControllerGrip(i); const m = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.13), new THREE.MeshStandardMaterial({ color: 0x2a3a5a })); m.position.z = 0.03; g.add(m); rig.add(g);
-    g.addEventListener('connected', e => { g.userData.hand = e.data.handedness; if (e.data.handedness === 'left') g.add(panel); }); }
+  // manos con guante (en los controles): palma + 5 dedos que se cierran con el gatillo y el agarre
+  const skin = new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.6 });
+  const gloves = {};
+  function makeGlove() {
+    const G = new THREE.Group(), fingers = [];
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), skin); palm.scale.set(0.95, 0.5, 1.05); palm.position.z = -0.01; G.add(palm);
+    const mk = (x, z, len, rad, ry) => { const f = new THREE.Group(); f.position.set(x, 0, z); f.rotation.y = ry || 0; const geo = new THREE.CapsuleGeometry(rad, len, 4, 8); geo.rotateX(Math.PI / 2); const m = new THREE.Mesh(geo, skin); m.position.z = -(len / 2 + rad); f.add(m); G.add(f); return f; };
+    const idx = mk(-0.026, -0.05, 0.05, 0.011), mid = mk(-0.008, -0.055, 0.058, 0.0115), ring = mk(0.01, -0.052, 0.05, 0.0108), pnk = mk(0.027, -0.045, 0.036, 0.0098), th = mk(0.05, -0.012, 0.04, 0.0125, -0.7);
+    return { G, idx, rest: [mid, ring, pnk], th, set(trig, sq, thumb) { this.idx.scale.z = 1 - 0.62 * trig; for (const f of this.rest) f.scale.z = 1 - 0.62 * sq; this.th.scale.z = 1 - 0.45 * thumb; } };
+  }
+  for (let i = 0; i < 2; i++) { const g = renderer.xr.getControllerGrip(i); const gl = makeGlove(); g.add(gl.G); rig.add(g);
+    g.addEventListener('connected', e => { const hnd = e.data.handedness; g.userData.hand = hnd; gloves[hnd] = gl; gl.G.visible = !e.data.hand; gl.G.scale.x = hnd === 'left' ? -1 : 1; if (hnd === 'left') g.add(panel); }); }
+  // manos reales (seguimiento de dedos): huesos y palma entre las articulaciones
+  const FING = [['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'], ['index-finger-metacarpal', 'index-finger-phalanx-proximal', 'index-finger-phalanx-intermediate', 'index-finger-phalanx-distal', 'index-finger-tip'], ['middle-finger-metacarpal', 'middle-finger-phalanx-proximal', 'middle-finger-phalanx-intermediate', 'middle-finger-phalanx-distal', 'middle-finger-tip'], ['ring-finger-metacarpal', 'ring-finger-phalanx-proximal', 'ring-finger-phalanx-intermediate', 'ring-finger-phalanx-distal', 'ring-finger-tip'], ['pinky-finger-metacarpal', 'pinky-finger-phalanx-proximal', 'pinky-finger-phalanx-intermediate', 'pinky-finger-phalanx-distal', 'pinky-finger-tip']];
+  const segGeo = new THREE.CylinderGeometry(1, 1, 1, 8), UP = new THREE.Vector3(0, 1, 0), dd = new THREE.Vector3(), q2 = new THREE.Quaternion();
+  function buildHand(h) { const segs = [], balls = [], pal = new THREE.BufferGeometry(); pal.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9 * 3), 3)); pal.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]); const pm = new THREE.Mesh(pal, new THREE.MeshStandardMaterial({ color: 0xf6f2ea, side: THREE.DoubleSide, roughness: 0.6 })); pm.frustumCulled = false; h.add(pm);
+    for (const ch of FING) for (let k = 0; k < ch.length - 1; k++) { const m = new THREE.Mesh(segGeo, skin); m.frustumCulled = false; h.add(m); segs.push([m, ch[k], ch[k + 1], k]); const b = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), skin); b.frustumCulled = false; h.add(b); balls.push([b, ch[k + 1], k]); }
+    h.userData.m = { segs, pal, pm, balls }; }
+  function updHand(h) { if (!h.userData.m) buildHand(h); const { segs, pal, pm, balls } = h.userData.m, J = h.joints; if (!J['wrist']) return;
+    for (const [m, a, b, k] of segs) { const A = J[a], B = J[b]; if (!A || !B) { m.visible = false; continue; } m.visible = true; dd.subVectors(B.position, A.position); const len = dd.length() || 0.001; m.position.addVectors(A.position, B.position).multiplyScalar(0.5); q2.setFromUnitVectors(UP, dd.multiplyScalar(1 / len)); m.quaternion.copy(q2); const r = 0.0105 - k * 0.0012; m.scale.set(r, len, r); }
+    for (const [b, n, k] of balls) { const B = J[n]; if (!B) { b.visible = false; continue; } b.visible = true; b.position.copy(B.position); const r = 0.0112 - k * 0.0012; b.scale.setScalar(Math.max(r, 0.0065)); }
+    const P = ['wrist', 'thumb-phalanx-proximal', 'index-finger-metacarpal', 'middle-finger-metacarpal', 'ring-finger-metacarpal', 'pinky-finger-metacarpal', 'pinky-finger-phalanx-proximal', 'ring-finger-phalanx-proximal', 'middle-finger-phalanx-proximal'], arr = pal.attributes.position.array;
+    const pts = [J['wrist'], J['index-finger-phalanx-proximal'], J['middle-finger-phalanx-proximal'], J['ring-finger-phalanx-proximal'], J['pinky-finger-phalanx-proximal'], J['pinky-finger-metacarpal']]; let ok = true; pts.forEach((p, i) => { if (!p) ok = false; else { arr[i * 3] = p.position.x; arr[i * 3 + 1] = p.position.y; arr[i * 3 + 2] = p.position.z; } }); pm.visible = ok; pal.attributes.position.needsUpdate = true; pal.computeVertexNormals(); }
+
   // seguimiento de dedos (hand tracking): esferitas en cada articulación; pellizcos = gatillo / caminar / menú
   const hands = [0, 1].map(i => { const h = renderer.xr.getHand(i); rig.add(h); h.addEventListener('connected', e => { h.userData.h = e.data.handedness; h.userData.on = !!e.data.hand; }); h.addEventListener('disconnected', () => { h.userData.on = false; }); return h; });
   const jGeo = new THREE.SphereGeometry(0.007, 8, 6), jMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, depthTest: false });
@@ -37,11 +59,12 @@ export function initVR(o) {
     const edge = (k, v) => { const r = v && !prev[k]; prev[k] = v; return r; };
     // dirección relativa a hacia dónde mirás
     { const xc = renderer.xr.getCamera(), cc = (xc.cameras && xc.cameras[0]) || xc; cc.matrixWorld.decompose(hv, hq, hs); } eul.setFromQuaternion(hq); const h = eul.y - player.yaw; // hacia donde mira la cabeza (pose real del visor)
-    let hl = null, hr = null; for (const h of hands) { if (!h.userData.on) continue; for (const k in h.joints) { const j = h.joints[k]; if (!j.userData.s) { j.userData.s = 1; const m = new THREE.Mesh(jGeo, jMat); m.renderOrder = 98; j.add(m); } } if (h.joints['thumb-tip']) { if (h.userData.h === 'left') hl = h; else hr = h; } }
+    let hl = null, hr = null; for (const h of hands) { if (!h.userData.on) continue; updHand(h); if (h.joints['thumb-tip']) { if (h.userData.h === 'left') hl = h; else hr = h; } }
     const pn = (h, f) => !!(h && h.joints['thumb-tip'] && h.joints[f] && h.joints[f].position.distanceTo(h.joints['thumb-tip'].position) < 0.025);
     const pLi = pn(hl, 'index-finger-tip'), pLm = pn(hl, 'middle-finger-tip'), pRi = pn(hr, 'index-finger-tip'), pRm = pn(hr, 'middle-finger-tip');
     let sx = ax(L, 2), sy = -ax(L, 3); if (!L && hl && !menu.isOpen()) { sx = 0; sy = pLi ? 1 : 0; } if (Math.hypot(sx, sy) < 0.15) { sx = 0; sy = 0; }
     const fx = -Math.sin(h) * sy + Math.cos(h) * sx, fz = -Math.cos(h) * sy - Math.sin(h) * sx;
+    for (const [nm, gp] of [['left', L], ['right', R]]) { const gl = gloves[nm]; if (gl && gp) gl.set(gp.buttons[0] ? gp.buttons[0].value : 0, gp.buttons[1] ? gp.buttons[1].value : 0, (gp.buttons[4] && gp.buttons[4].pressed) || (gp.buttons[5] && gp.buttons[5].pressed) ? 1 : 0); }
     const mo = menu.isOpen(); if (mo) { sx = sy = 0; }
     if (act.drive()) { joy.x = sx; joy.y = 0; } else { joy.x = mo ? 0 : fx; joy.y = mo ? 0 : -fz; }
     // derecha: giro por saltos de 30° (comodidad) y subir/bajar si volás
