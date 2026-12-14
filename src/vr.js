@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as FIGHT from './fight.js';
 import { createMenu } from './vrmenu.js';
+import { setVR } from './people.js';
 export function initVR(o) {
   const { renderer, scene, camera, player, joy, setBtn, act } = o;
   const qs = new URLSearchParams(location.search), SCALE = +(qs.get('scale') || 0.85);
@@ -53,7 +54,7 @@ export function initVR(o) {
   }
   // llamar cada cuadro, después de applyCam
   function update(dt, t) {
-    const s = renderer.xr.getSession(); if (!s) return; on = true;
+    const s = renderer.xr.getSession(); if (!s) return; on = true; setVR(true);
     let L = null, R = null; for (const src of s.inputSources) { if (!src.gamepad) continue; if (src.handedness === 'left') L = src.gamepad; else if (src.handedness === 'right') R = src.gamepad; }
     const ax = (g, i) => (g && g.axes[i]) || 0, bt = (g, i) => !!(g && g.buttons[i] && g.buttons[i].pressed);
     const edge = (k, v) => { const r = v && !prev[k]; prev[k] = v; return r; };
@@ -91,7 +92,7 @@ export function initVR(o) {
     for (const opt of [{ optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }, { optionalFeatures: ['local-floor', 'bounded-floor'] }, {}]) { try { s = await navigator.xr.requestSession('immersive-vr', opt); break; } catch (e) { err = e; } }
     if (!s) { alert('No se pudo iniciar la sesión VR: ' + (err && (err.name + ' · ' + err.message)) + '\n' + info); return; }
     try {
-      s.addEventListener('end', () => { on = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); joy.x = joy.y = 0; for (const k of ['up', 'down', 'run', 'acc', 'brk']) setBtn(k, false); });
+      s.addEventListener('end', () => { on = false; setVR(false); rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); joy.x = joy.y = 0; for (const k of ['up', 'down', 'run', 'acc', 'brk']) setBtn(k, false); });
       await renderer.xr.setSession(s); act.start();
     } catch (e) { alert('Error al arrancar VR: ' + e.name + ' · ' + e.message); try { s.end(); } catch (_) {} }
   }
