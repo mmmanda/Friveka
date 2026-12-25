@@ -66,3 +66,5 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - Si el nivel cercano pasa el máximo de triángulos, `hacer.py` lo simplifica sin avisar y puede romper formas: quedarse por debajo.
 - Con `version_alta`, donde el rayo no toca nada quedan manchas de otras piezas.
 - Con `solo_relieve`, las piezas que se tocan se estampan una en la textura de otra (alternativa: dibujarlo en una imagen).
+- Con `tinte`, el borde entre zona teñida y oscura deja un filete claro: dar tinte también a las oscuras vecinas.
+- El nivel lejano mezcla texels entre piezas vecinas: si se nota, unirlas en una pieza multimaterial.
