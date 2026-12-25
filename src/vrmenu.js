@@ -20,7 +20,7 @@ export function createMenu(renderer, rig, camera, act, scene, buzz) {
       if (n.nodeType !== 1 || out.length > 140) continue; const tag = n.tagName; if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'svg' || tag === 'CANVAS' || tag === 'IMG' || !vis(n)) continue;
       if (n.classList && (n.classList.contains('phead') || n.id === 'phTabs')) continue;
       if (tag === 'INPUT' || tag === 'TEXTAREA') { out.push({ t: 'b', s: '⌨ ' + (n.value || n.placeholder || 'Escribir…'), el: n, kb: true }); continue; }
-      if (tag === 'BUTTON' || (n.dataset && (n.dataset.go !== undefined || n.dataset.ap !== undefined))) { const s = (n.innerText || '').replace(/\s+/g, ' ').trim() || n.getAttribute('aria-label') || '•'; out.push({ t: 'b', s, el: n }); continue; }
+      if (tag === 'BUTTON' || tag === 'A' || n.hasAttribute('onclick') || n.getAttribute('role') === 'button' || (n.dataset && (n.dataset.go !== undefined || n.dataset.ap !== undefined))) { const s = (n.innerText || '').replace(/\s+/g, ' ').trim() || n.getAttribute('aria-label') || '•'; out.push({ t: 'b', s, el: n }); continue; }
       ext(n, out);
     }
   }
@@ -110,7 +110,7 @@ export function createMenu(renderer, rig, camera, act, scene, buzz) {
     rays.forEach((ray, ri) => { ray.updateMatrixWorld(true); ray.getWorldPosition(o); ray.getWorldQuaternion(q); d.set(0, 0, -1).applyQuaternion(q); rc.set(o, d); const r = rc.intersectObject(panel)[0]; let h = -1; if (r && r.uv) { const px = r.uv.x * W, py = (1 - r.uv.y) * H; h = btns.findIndex(b => px >= b.x - 8 && px <= b.x + b.w + 8 && py >= b.y - 6 && py <= b.y + b.h + 6 && (page === 'phone' ? (b.y > 930 || b.y < 112 || (py > 116 && py < 930) || ph.kb) : (page !== 'dom' || b.y < 76 || (py > 78)))); hits[ri] = { h, p: r.point.clone() }; if (hitRay < 0 || h >= 0 && hit < 0) { hitRay = ri; hit = h; pt = r.point; } } else hits[ri] = { h: -1 }; });
     if (pt) { dot.position.copy(pt); dot.visible = true; } else dot.visible = false;
     if (hit !== hover) { hover = hit; dirty = true; if (hit >= 0 && buzz) buzz(hitRay === 0 ? 0 : 1, 25); }
-    const tr = rays.map((r, i) => r.userData.hand === 'left' ? tL : r.userData.hand === 'right' ? tR : (i ? tR : tL)); for (let ri = 0; ri < 2; ri++) { if (!tr[ri]) continue; const hh = (hits[ri] && hits[ri].h >= 0) ? hits[ri].h : -1; const use = hh >= 0 ? hh : -1; if (use >= 0) { const b = btns[use]; if (buzz) buzz(ri, 60); b.fn(); dirty = true; domT = 0.05; return true; } }
+    const tr = rays.map((r, i) => r.userData.hand === 'left' ? tL : r.userData.hand === 'right' ? tR : (i ? tR : tL)); for (let ri = 0; ri < 2; ri++) { if (!tr[ri]) continue; const hh = (hits[ri] && hits[ri].h >= 0) ? hits[ri].h : -1; const use = hh >= 0 ? hh : -1; if (use >= 0) { const b = btns[use]; if (buzz) buzz(ri, 60); b.fn(); hover = -1; dirty = true; domT = 0.05; return true; } }
     if (dirty) draw(); return true; }
   return { toggle, frame, isOpen: () => open, rays, press: l => { build(); const b = btns.find(x => (x.label || '').includes(l)); if (b) { b.fn(); dirty = true; } return !!b; }, dump: () => (build(), btns.map(b => b.label)) };
 }

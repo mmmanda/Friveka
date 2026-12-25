@@ -8,7 +8,7 @@ let VR = false; export function setVR(v) { VR = v; }
 function bubbleSprite(text) { const c = document.createElement('canvas'), W = 512; c.width = W; const g = c.getContext('2d'); g.font = 'bold 34px sans-serif'; const words = String(text).split(' '), L = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > W - 56 && cur) { L.push(cur); cur = w; } else cur = t; } if (cur) L.push(cur);
   const H = L.length * 44 + 44 + 24; c.height = H; g.fillStyle = '#fff'; g.strokeStyle = '#12203a'; g.lineWidth = 4; g.beginPath(); g.roundRect(4, 4, W - 8, H - 28, 26); g.fill(); g.stroke(); g.beginPath(); g.moveTo(W / 2 - 18, H - 25); g.lineTo(W / 2, H - 2); g.lineTo(W / 2 + 18, H - 25); g.fill();
   g.fillStyle = '#12203a'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; L.forEach((l, i) => g.fillText(l, W / 2, 34 + i * 44 + 22)); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); sp.renderOrder = 99; sp.scale.set(1.6, 1.6 * H / W, 1); sp.center.set(0.5, 0); return sp; }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false })); sp.renderOrder = 99; sp.scale.set(1.6, 1.6 * H / W, 1); sp.center.set(0.5, 0); return sp; }
 export function spawnPerson(x, z, y = 0.25) { const o = makePerson('Cliente'); o.x = x; o.z = z; o.g.position.set(x, y, z); o.tag.visible = false; scene.add(o.g);
   const p = { o, y, tx: null, tz: null, cb: null, el: null, tt: 0, speed: 2.6, dead: false };
   p.goto = (tx, tz, cb, sp) => { p.tx = tx; p.tz = tz; p.cb = cb || null; p.speed = sp || 2.6; };

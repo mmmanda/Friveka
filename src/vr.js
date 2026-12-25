@@ -25,7 +25,8 @@ export function initVR(o) {
     return { G, idx, rest: [mid, ring, pnk], th, set(trig, sq, thumb) { this.idx.scale.z = 1 - 0.62 * trig; for (const f of this.rest) f.scale.z = 1 - 0.62 * sq; this.th.scale.z = 1 - 0.45 * thumb; } };
   }
   for (let i = 0; i < 2; i++) { const g = renderer.xr.getControllerGrip(i); const gl = makeGlove(); g.add(gl.G); rig.add(g);
-    g.addEventListener('connected', e => { const hnd = e.data.handedness; g.userData.hand = hnd; gloves[hnd] = gl; gl.G.visible = !e.data.hand; gl.G.scale.x = hnd === 'left' ? -1 : 1; if (hnd === 'left') g.add(panel); }); }
+    g.addEventListener('connected', e => { const hnd = e.data.handedness; g.userData.hand = hnd; gloves[hnd] = gl; gl.G.visible = !e.data.hand; gl.G.scale.x = hnd === 'left' ? -1 : 1; if (hnd === 'left') g.add(panel); else if (panel.parent === g) g.remove(panel); });
+    g.addEventListener('disconnected', () => { gl.G.visible = false; if (gloves[g.userData.hand] === gl) delete gloves[g.userData.hand]; }); }
   // manos reales (seguimiento de dedos): huesos y palma entre las articulaciones
   const FING = [['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'], ['index-finger-metacarpal', 'index-finger-phalanx-proximal', 'index-finger-phalanx-intermediate', 'index-finger-phalanx-distal', 'index-finger-tip'], ['middle-finger-metacarpal', 'middle-finger-phalanx-proximal', 'middle-finger-phalanx-intermediate', 'middle-finger-phalanx-distal', 'middle-finger-tip'], ['ring-finger-metacarpal', 'ring-finger-phalanx-proximal', 'ring-finger-phalanx-intermediate', 'ring-finger-phalanx-distal', 'ring-finger-tip'], ['pinky-finger-metacarpal', 'pinky-finger-phalanx-proximal', 'pinky-finger-phalanx-intermediate', 'pinky-finger-phalanx-distal', 'pinky-finger-tip']];
   const segGeo = new THREE.CylinderGeometry(1, 1, 1, 8), UP = new THREE.Vector3(0, 1, 0), dd = new THREE.Vector3(), q2 = new THREE.Quaternion();
@@ -41,16 +42,19 @@ export function initVR(o) {
   // seguimiento de dedos (hand tracking): esferitas en cada articulación; pellizcos = gatillo / caminar / menú
   const hands = [0, 1].map(i => { const h = renderer.xr.getHand(i); rig.add(h); h.addEventListener('connected', e => { h.userData.h = e.data.handedness; h.userData.on = !!e.data.hand; }); h.addEventListener('disconnected', () => { h.userData.on = false; }); return h; });
   const jGeo = new THREE.SphereGeometry(0.007, 8, 6), jMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, depthTest: false });
+  // avisos (toast) flotando delante de la cabeza
+  const tc = document.createElement('canvas'); tc.width = 1024; tc.height = 160; const tg2 = tc.getContext('2d'), tt = new THREE.CanvasTexture(tc); tt.colorSpace = THREE.SRGBColorSpace; const tsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tt, transparent: true, depthTest: false, fog: false })); tsp.renderOrder = 97; tsp.scale.set(1.3, 0.203, 1); tsp.visible = false; scene.add(tsp); let toastT = 0;
+  function toastVR(txt) { tg2.clearRect(0, 0, 1024, 160); tg2.fillStyle = 'rgba(11,31,63,.92)'; tg2.beginPath(); tg2.roundRect(4, 4, 1016, 152, 30); tg2.fill(); tg2.fillStyle = '#fff'; tg2.font = 'bold 40px sans-serif'; tg2.textAlign = 'center'; tg2.textBaseline = 'middle'; const w = String(txt).split(' '), L = []; let c = ''; for (const x of w) { const t2 = c ? c + ' ' + x : x; if (tg2.measureText(t2).width > 960 && c) { L.push(c); c = x; } else c = t2; } if (c) L.push(c); L.slice(0, 2).forEach((l, i) => tg2.fillText(l, 512, 80 + (i - (Math.min(L.length, 2) - 1) / 2) * 50)); tt.needsUpdate = true; toastT = 4; tsp.visible = true; }
   const menu = createMenu(renderer, rig, camera, act, scene, (i, ms) => buzz(i, ms));
   let lastHud = '', hudT = 0, snapLock = false, prev = {}, on = false;
   function drawPanel(txt) { if (txt === lastHud) return; lastHud = txt; pg.clearRect(0, 0, 512, 256); pg.fillStyle = 'rgba(11,31,63,.85)'; pg.beginPath(); pg.roundRect(0, 0, 512, 256, 28); pg.fill(); pg.fillStyle = '#fff'; pg.font = 'bold 34px sans-serif'; pg.textBaseline = 'top'; txt.split('\n').forEach((l, i) => pg.fillText(l, 22, 18 + i * 46, 470)); panelT.needsUpdate = true; }
-  const hv = new THREE.Vector3(), hq = new THREE.Quaternion(), hs = new THREE.Vector3(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), hp = [new THREE.Vector3(), new THREE.Vector3()], hl = [null, null], hc = [0, 0];
+  const pinchState = {}, tmpL = new THREE.Vector3(), hv = new THREE.Vector3(), hq = new THREE.Quaternion(), hs = new THREE.Vector3(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), hp = [new THREE.Vector3(), new THREE.Vector3()], hl = [null, null], hc = [0, 0];
   function buzz(i, ms) { const s = renderer.xr.getSession(); if (!s) return; for (const src of s.inputSources) { const a = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if (a && a.pulse && (i === 2 || src.handedness === (i === 0 ? 'left' : 'right'))) a.pulse(0.9, ms); } }
   // golpes: mover rápido una mano contra un countryball
   function punches(dt) {
-    for (let i = 0; i < 2; i++) { const g = renderer.xr.getControllerGrip(i); g.getWorldPosition(hp[i]); hc[i] -= dt; const p = hp[i];
-      if (hl[i] && dt > 0) { const v = p.distanceTo(hl[i]) / dt; if (v > 2.2 && hc[i] <= 0) { for (const tg of act.near(p.x, p.z, 1.1)) { const o = tg.o, cy = o.g.position.y + 0.7; if (Math.hypot(tg.x - p.x, tg.z - p.z) < 0.85 && Math.abs(p.y - cy) < 0.95) { if (FIGHT.punch(tg, player.x, player.z)) { hc[i] = 0.4; buzz(2, 60); } break; } } } }
-      (hl[i] || (hl[i] = new THREE.Vector3())).copy(p); }
+    for (let i = 0; i < 2; i++) { const g = renderer.xr.getControllerGrip(i); g.getWorldPosition(hp[i]); hc[i] -= dt; const p = hp[i]; const pl = rig.worldToLocal(tmpL.copy(p));
+      if (hl[i] && dt > 0) { const v = pl.distanceTo(hl[i]) / dt; if (v > 2.2 && hc[i] <= 0) { for (const tg of act.near(p.x, p.z, 1.1)) { const o = tg.o, cy = o.g.position.y + 0.7; if (Math.hypot(tg.x - p.x, tg.z - p.z) < 0.85 && Math.abs(p.y - cy) < 0.95) { if (FIGHT.punch(tg, player.x, player.z)) { hc[i] = 0.4; buzz(2, 60); } break; } } } }
+      (hl[i] || (hl[i] = new THREE.Vector3())).copy(pl); }
   }
   // llamar cada cuadro, después de applyCam
   function update(dt, t) {
@@ -61,7 +65,7 @@ export function initVR(o) {
     // dirección relativa a hacia dónde mirás
     { const xc = renderer.xr.getCamera(), cc = (xc.cameras && xc.cameras[0]) || xc; cc.matrixWorld.decompose(hv, hq, hs); } eul.setFromQuaternion(hq); const h = eul.y - player.yaw; // hacia donde mira la cabeza (pose real del visor)
     let hl = null, hr = null; for (const h of hands) { if (!h.userData.on) continue; updHand(h); if (h.joints['thumb-tip']) { if (h.userData.h === 'left') hl = h; else hr = h; } }
-    const pn = (h, f) => !!(h && h.joints['thumb-tip'] && h.joints[f] && h.joints[f].position.distanceTo(h.joints['thumb-tip'].position) < 0.025);
+    const pn = (h, f) => { if (!h || !h.visible || !h.joints['thumb-tip'] || !h.joints[f]) return false; const d = h.joints[f].position.distanceTo(h.joints['thumb-tip'].position), k = (h.userData.h || '') + f; const on2 = pinchState[k] ? d < 0.04 : d < 0.025; pinchState[k] = on2; return on2; };
     const pLi = pn(hl, 'index-finger-tip'), pLm = pn(hl, 'middle-finger-tip'), pRi = pn(hr, 'index-finger-tip'), pRm = pn(hr, 'middle-finger-tip');
     let sx = ax(L, 2), sy = -ax(L, 3); if (!L && hl && !menu.isOpen()) { sx = 0; sy = pLi ? 1 : 0; } if (Math.hypot(sx, sy) < 0.15) { sx = 0; sy = 0; }
     const fx = -Math.sin(h) * sy + Math.cos(h) * sx, fz = -Math.cos(h) * sy - Math.sin(h) * sx;
@@ -70,7 +74,7 @@ export function initVR(o) {
     if (act.drive()) { joy.x = sx; joy.y = 0; } else { joy.x = mo ? 0 : fx; joy.y = mo ? 0 : -fz; }
     // derecha: giro por saltos de 30° (comodidad) y subir/bajar si volás
     const rx = ax(R, 2), ry = -ax(R, 3);
-    if (Math.abs(rx) > 0.7) { if (!snapLock) { player.yaw -= Math.sign(rx) * Math.PI / 6; snapLock = true; } } else if (Math.abs(rx) < 0.4) snapLock = false;
+    if (Math.abs(rx) > 0.7 && !mo) { if (!snapLock) { player.yaw -= Math.sign(rx) * Math.PI / 6; snapLock = true; } } else if (Math.abs(rx) < 0.4) snapLock = false;
     setBtn('up', bt(R, 4) || (player.fly && ry > 0.5)); setBtn('down', player.fly && ry < -0.5);
     setBtn('run', !act.drive() && (bt(L, 1) || bt(R, 1) || bt(L, 3) || pRm));
     setBtn('acc', !mo && bt(R, 0)); setBtn('brk', !mo && bt(L, 0));
@@ -79,6 +83,7 @@ export function initVR(o) {
     // posición del rig: el jugador se mueve, la cabeza se suma
     if (act.drive()) { rig.position.set(camera.position.x, camera.position.y - 1.5, camera.position.z); } else rig.position.set(player.x, player.y - 1.7, player.z);
     rig.rotation.y = player.yaw;
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) tsp.visible = false; else { const xc = renderer.xr.getCamera(), cc = (xc.cameras && xc.cameras[0]) || xc; cc.matrixWorld.decompose(hv, hq, hs); const fw = new THREE.Vector3(0, 0, -1).applyQuaternion(hq); fw.y = 0; fw.normalize(); tsp.position.set(hv.x + fw.x * 1.2, hv.y - 0.38, hv.z + fw.z * 1.2); } }
     menu.frame(tL, tR, mo ? -ry : 0, dt); if (!menu.isOpen()) punches(dt);
     if (act.intro() && act.ready()) act.start();
     hudT -= dt; if (hudT <= 0) { hudT = 0.25; drawPanel(act.hud() + act.fightHud()); }
@@ -92,9 +97,9 @@ export function initVR(o) {
     for (const opt of [{ optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }, { optionalFeatures: ['local-floor', 'bounded-floor'] }, {}]) { try { s = await navigator.xr.requestSession('immersive-vr', opt); break; } catch (e) { err = e; } }
     if (!s) { alert('No se pudo iniciar la sesión VR: ' + (err && (err.name + ' · ' + err.message)) + '\n' + info); return; }
     try {
-      s.addEventListener('end', () => { on = false; setVR(false); rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); joy.x = joy.y = 0; for (const k of ['up', 'down', 'run', 'acc', 'brk']) setBtn(k, false); });
+      s.addEventListener('end', () => { on = false; setVR(false); menu.toggle(false); prev = {}; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); joy.x = joy.y = 0; for (const k of ['up', 'down', 'run', 'acc', 'brk']) setBtn(k, false); });
       await renderer.xr.setSession(s); act.start();
     } catch (e) { alert('Error al arrancar VR: ' + e.name + ' · ' + e.message); try { s.end(); } catch (_) {} }
   }
-  return { update, enter, buzz, rig, isOn: () => on };
+  return { update, enter, buzz, toast: toastVR, rig, isOn: () => on };
 }

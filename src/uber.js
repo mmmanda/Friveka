@@ -13,8 +13,8 @@ export function createUber(G) {
   function at(d) { const p = R.pts; d = Math.max(0, Math.min(total, d)); let i = 0; while (i < cum.length - 2 && cum[i + 1] < d) i++; const seg = cum[i + 1] - cum[i] || 1, u = (d - cum[i]) / seg, dx = p[2 * i + 2] - p[2 * i], dz = p[2 * i + 3] - p[2 * i + 1], L = Math.hypot(dx, dz) || 1; return { x: p[2 * i] + dx * u, z: p[2 * i + 1] + dz * u, hx: dx / L, hz: dz / L }; }
   const status = (t) => { U.msg = t; G.status && G.status(t); };
   U.request = async (dest) => {
-    if (U.state !== 'idle') { G.toast('🚖 Ya tenés un viaje en curso.'); return false; }
-    await loadRoads(); const P = G.player;
+    if (U.state !== 'idle' || U.busy) { G.toast('🚖 Ya tenés un viaje en curso.'); return false; }
+    U.busy = true; try { await loadRoads(); } finally { U.busy = false; } if (U.state !== 'idle') return false; const P = G.player;
     const est = findRoute(P.x, P.z, dest.x, dest.z, 'car'); if (!est) { G.toast('🚖 No hay ruta en auto hasta ese destino.'); return false; }
     const fare = fareFor(est.len); if (G.money() < fare) { G.toast(`💸 No te alcanza para el viaje (${G.fmt(fare)}).`); return false; }
     // buscar autos reales cerca y elegir el que llega más rápido
