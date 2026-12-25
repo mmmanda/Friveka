@@ -53,6 +53,13 @@ def junquillo(K, x0, x1, z0, z1, y0, y1, mat, **kw):
     s = 1 if y1 > y0 else -1; q = [(0, y0), (.006, y0), (.012, y0 + s * .004), (.014, y0 + s * .010), (.014, y1), (.004, y1)]   # la última cara, contra el vidrio, se ve desde el otro lado
     return barrido(K, rect(x0, x1, z0, z1), q if s > 0 else q[::-1], mat, True, False, **{'uv': .7, 'suave': 60, 'detalle': 1, **kw})
 
+def tablero(K, x0, x1, z0, z1, y, mat, s=1):
+    """solo horneado (0 triángulos): copia achatada de la moldura (para el nivel lejano, donde la moldura no está)
+    y el bisel del tablero realzado del medio. s = 1 cara de calle, -1 cara de adentro"""
+    for nom, perf in (('moldura_h', [(0, 0), (.003, .0024), (.012, .0024), (.015, 0)]), ('tablero_h', [(.030, 0), (.043, .0024), (.047, .0024), (.050, 0)])):
+        q = [(d, y - s * h) for d, h in perf]
+        K.solo_relieve(barrido(K, rect(x0, x1, z0, z1), q if s > 0 else q[::-1], mat, True, False, nombre=nom))
+
 def sin_tapa(K, o, *cuales):
     """saca las tapas que quedan contra otra pieza (nunca se ven). cuales: 0 = la de abajo en Z propia, 1 = la de arriba"""
     m = bmesh.new(); m.from_mesh(o.data); t = sorted((f for f in m.faces if len(f.verts) > 4), key=lambda f: f.calc_center_median().z); bmesh.ops.delete(m, geom=[t[-1] if c else t[0] for c in cuales], context='FACES_ONLY'); m.to_mesh(o.data); m.free(); return o
@@ -62,9 +69,14 @@ def vidrio(K, x0, x1, z0, z1, y, mat):
     K.pieza([(x0, y - e, z0), (x1, y - e, z0), (x1, y - e, z1), (x0, y - e, z1), (x0, y + e, z0), (x1, y + e, z0), (x1, y + e, z1), (x0, y + e, z1)], [(0, 1, 2, 3), (5, 4, 7, 6)], mat, nombre='vidrio')
 
 def chapita(t):
-    S = 8; im = Image.new('RGB', (92 * S, 30 * S), (206, 164, 82)); d = ImageDraw.Draw(im); f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17 * S)
-    d.rounded_rectangle((2 * S, 2 * S, 90 * S, 28 * S), 3 * S, outline=(120, 86, 34), width=S); d.text((46 * S, 15 * S), t, (38, 28, 14), f, 'mm')
-    for x in (8, 84): d.ellipse(((x - 2) * S, 13 * S, (x + 2) * S, 17 * S), (120, 86, 34)); d.line(((x - 1.4) * S, 16 * S, (x + 1.4) * S, 14 * S), (50, 36, 16), S // 2)
+    """chapa de bronce grabada de 96×30 mm: canto biselado, letras grabadas y dos tornillos ranurados"""
+    S = 8; W, H = 96, 30; im = Image.new('RGB', (W * S, H * S), (212, 170, 86)); d = ImageDraw.Draw(im); f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', int(14.5 * S))
+    for y in range(H * S): k = 1 + .14 * cos(y / (H * S) * 2.6 * pi); d.line((0, y, W * S, y), tuple(min(255, int(c * k)) for c in (208, 166, 84)))
+    d.rectangle((0, 0, W * S, 1.6 * S), (250, 224, 150)); d.rectangle((0, (H - 1.8) * S, W * S, H * S), (112, 80, 32))
+    d.text((W / 2 * S, 15.9 * S), t, (255, 228, 160), f, 'mm'); d.text((W / 2 * S, 15.1 * S), t, (34, 24, 10), f, 'mm')
+    for x in (6, W - 6):
+        d.ellipse(((x - 2.4) * S, 12.6 * S, (x + 2.4) * S, 17.4 * S), (110, 78, 30)); d.ellipse(((x - 1.9) * S, 13 * S, (x + 1.6) * S, 16.5 * S), (240, 204, 124))
+        d.line(((x - 1.7) * S, 16.2 * S, (x + 1.7) * S, 13.8 * S), (60, 42, 16), int(.8 * S))
     return im
 
 def frente(bocas):
@@ -74,11 +86,36 @@ def frente(bocas):
     for c, h, col in bocas: d.rectangle((5 * S, (c - h / 2 - 1) * S, 19 * S, (c + h / 2 + 1) * S), (40, 30, 16)); d.rectangle((6 * S, (c - h / 2) * S, 18 * S, (c + h / 2) * S), col)
     return im
 
+def laca(N, realce=0):
+    """hierro pintado negro satinado. La luz va un poco horneada según hacia dónde mira cada cara, para que molduras,
+    escalones y cantos se sigan leyendo en negro y de lejos; polvo y roces suaves abajo (zona de pies).
+    realce = 1 en molduras y tableros: más contraste para que el zócalo no se vea liso a la distancia"""
+    a = lin(0x33363b); n = N.n('NewGeometry').outputs['Normal']; nx, ny, nz = N.xyz(n)
+    r = N.ruido(7, 4, .6); col = N.mezcla(N.rango(r, .35, .7, 0, .12), a, mezcla(a, (0, 0, 0), .5))
+    col = N.mezcla(N.mat('MULTIPLY', N.rango(nz, .2, .75, 0, .6), N.rango(nz, .93, .995, 1, .3)), col, lin(0x61656d))   # biseles que miran arriba: reflejan el cielo (las tapas planas, apenas)
+    col = N.mezcla(N.rango(nz, -.85, -.2, .7, 0), col, lin(0x131416))       # caras que miran abajo: en sombra
+    col = N.mezcla(N.rango(nx, -.9, -.25, .45, 0), col, lin(0x5a5e66)); col = N.mezcla(N.rango(nx, .25, .9, 0, .45), col, lin(0x1a1b1e))
+    if realce:
+        col = N.mezcla(N.rango(nz, .15, .7, 0, .55), col, lin(0x8b909a)); col = N.mezcla(N.rango(nz, -.7, -.15, .5, 0), col, lin(0x08090a))
+        col = N.mezcla(N.rango(nx, -.7, -.15, .45, 0), col, lin(0x737882)); col = N.mezcla(N.rango(nx, .15, .7, 0, .4), col, lin(0x0c0d0f))
+    # sin desgaste de canto con N.borde(): a 6 mm por texel salía como puntitos; los cantos ya los marca la normal
+    z = N.xyz(N.pos())[2]; roce = N.mat('MULTIPLY', N.rango(z, .02, .09, 1, 0), N.rango(N.ruido(45, 4, .7, 0, N.coord((1, 1, 3))), .54, .74))
+    col = N.mezcla(N.mat('MULTIPLY', roce, .3), col, lin(0x6e6a62))
+    return dict(color=col, rug=N.mat('ADD', N.rango(r, .3, .7, .24, .4), N.mat('MULTIPLY', roce, .3), lim=True), relieve=N.ruido(60, 2, .5), prof=.00012)
+
+def laton(N):
+    """dorado pulido: el reflejo (franja clara y costados oscuros) va horneado según la normal; sin él se lee como pintura ocre"""
+    nx, ny, nz = N.xyz(N.n('NewGeometry').outputs['Normal'])
+    luz_ = N.mat('ADD', N.mat('ADD', N.mat('MULTIPLY', nx, -.5), N.mat('MULTIPLY', N.mat('ABSOLUTE', ny), .83)), N.mat('MULTIPLY', nz, .26))
+    col = N.rampa(luz_, [(.0, lin(0xa8741c)), (.3, lin(0xdca534)), (.6, lin(0xf2bc44)), (.82, lin(0xffd364)), (.94, lin(0xfff0b4)), (1.0, lin(0xffd56c))])
+    col = N.mezcla(N.rango(N.ruido(5, 3, .6), .4, .68, 0, .14), col, lin(0xc99a3c))
+    return dict(color=col, rug=.33, metal=.8)
+
 def modelo(K):
     K.jaula = .0028; K.fuerza_ao = .55; K.ao = .3
-    negro = K.pintura(0x33363b, brillo=.3, desgaste=.6)
-    oro = K.metal('dorado', 0xf4c870, eje='Z', brillo=.17)
-    acero = K.metal('acero', 0xa3a5a6, eje='X', brillo=.45)
+    negro = K.material('laca_herreria', laca); realce = K.material('laca_molduras', lambda N: laca(N, 1))
+    oro = K.material('laton_pulido', laton)
+    acero = K.metal('aluminio', 0xd6d9dc, eje='X', brillo=.5)
     hueco = K.liso(0x0b0b0c, .8)
     vid = K.vidrio(0xbfe0ee, .2)
     rot180 = lambda x, y: [((2 * x, 2 * y, 0), 180)]
@@ -88,16 +125,19 @@ def modelo(K):
     s = JX - X0
     pf = [(0, B), (0, F)] + arco((s - .005, F + .005), .005, -90, 0, 2) + arco((s - .003, HI - .003), .003, 0, 90, 1) + [(.034, HI)] + arco((.031, B - .003), .003, 0, 90, 1)
     barrido(K, [(X1, 0), (X1, Z1), (X0, Z1), (X0, 0)], pf, negro, nombre='marco', uv=.8, ocultas=(0,))
+    # filete rebajado en la cara del marco (horneado): perfil de herrería, no un tablón liso
+    K.solo_relieve(barrido(K, [(X1, 0), (X1, Z1), (X0, Z1), (X0, 0)], [(s - .034, F), (s - .031, F - .0024), (s - .021, F - .0024), (s - .018, F)], realce, perf_cerrado=False, nombre='filete'))
     # travesaño y parante central: tubo con cantos redondeados
-    def tubo(w, y0=F + .0006, r=.005): return arco((r, HI - .003), .003, 90, 180, 1) + arco((r, y0 + r), r, 180, 270, 2) + arco((w - r, y0 + r), r, 270, 360, 2) + arco((w - r, HI - .003), .003, 0, 90, 1)
+    def tubo(w, y0=F + .0006, r=.005): return arco((.003, HI - .003), .003, 90, 180, 1) + arco((r, y0 + r), r, 180, 270, 2) + arco((w - r, y0 + r), r, 270, 360, 2) + arco((w - .003, HI - .003), .003, 0, 90, 1)   # los dos arcos de atrás llegan a d=0 y d=w: sin rendija contra el contravidrio
     barrido(K, [(X0 + s - .005, TZ0), (JD + .005, TZ0)], tubo(TZ1 - TZ0), negro, nombre='travesano', uv=.8)
     barrido(K, [(MX1, 0), (MX1, TZ0 + .005)], tubo(MX1 - MX0), negro, nombre='parante', uv=.8)
     # zócalo del paño fijo, alineado con el de la hoja
     yv = YH - .008; zf = yv - .021
     K.pieza([(MX1 - .004, zf, 0), (JD + .004, zf, 0), (JD + .004, zf, ZOC), (MX1 - .004, zf, ZOC), (MX1 - .004, 2 * yv - zf, 0), (JD + .004, 2 * yv - zf, 0), (JD + .004, 2 * yv - zf, ZOC), (MX1 - .004, 2 * yv - zf, ZOC)], [(0, 1, 2, 3), (5, 4, 7, 6), (3, 2, 6, 7)], negro, nombre='zocalo_fijo', uv=.8)
     def moldura(x0, x1, z0, z1, y, **kw):
-        return barrido(K, rect(x0, x1, z0, z1), [(0, y), (.003, y - .005), (.009, y - .005), (.015, y)], negro, True, False, uv=.7, suave=70, detalle=1, nombre='moldura', **kw)
+        return barrido(K, rect(x0, x1, z0, z1), [(0, y), (.003, y - .005), (.009, y - .005), (.015, y)], realce, True, False, uv=.7, suave=70, detalle=1, nombre='moldura', **kw)
     cx = (MX1 + JD) / 2; K.copias(moldura(MX1 + .05, JD - .05, .062, ZOC - .05, zf), rot180(cx, yv))
+    tablero(K, MX1 + .05, JD - .05, .062, ZOC - .05, zf, realce); tablero(K, MX1 + .05, JD - .05, .062, ZOC - .05, 2 * yv - zf, realce, -1)
     # contravidrios y vidrios fijos
     K.copias(junquillo(K, MX1, JD, ZOC, TZ0, zf, yv - .003, negro, nombre='junq_lateral'), rot180(cx, yv)); vidrio(K, MX1 + .012, JD - .012, ZOC + .012, TZ0 - .012, yv, vid)
     K.copias(junquillo(K, JX, JD, TZ1, Z1 - s, zf, yv - .003, negro, nombre='junq_superior'), rot180(0, yv)); vidrio(K, JX + .012, JD - .012, TZ1 + .012, Z1 - s - .012, yv, vid)
@@ -123,12 +163,13 @@ def modelo(K):
     piel(K, G, fuera, negro, True, True, nombre='bastidor', uv=.8)
     hx = (HX0 + HX1) / 2; vx = (VX0 + VX1) / 2
     K.copias(moldura(HX0 + .055, HX1 - .055, HZ0 + .05, ZOC - .05, HF), rot180(hx, YH))
+    tablero(K, HX0 + .055, HX1 - .055, HZ0 + .05, ZOC - .05, HF, realce); tablero(K, HX0 + .055, HX1 - .055, HZ0 + .05, ZOC - .05, HI, realce, -1)
     K.copias(junquillo(K, *I, HF + .003, YH - .003, negro, nombre='junq_hoja'), rot180(vx, YH)); vidrio(K, VX0 + .012, VX1 - .012, VZ0 + .012, VZ1 - .012, YH, vid)
     # barral: caño con remates torneados y dos soportes con roseta, igual de los dos lados
     yb, zb, lb, rb = HF - .0485, .50, 1.16, .0135
     K.copias(sin_tapa(K, K.torno([(rb, .02), (rb, lb - .02)], (XB, yb, zb), oro, 12, nombre='barral', uv=1.4), 0, 1), rot180(XB, YH))
-    t = sin_tapa(K, K.torno([(0, 0), (.0095, .0012), (.0150, .007), (.0150, .020), (rb - .0004, .0225)], (XB, yb, zb), oro, 14, nombre='remate', uv=1.7, suave=60, detalle=1), 1); K.copias(t, [((0, 2 * yb, 2 * zb + lb), (180, 0, 0)), ((2 * XB, 2 * YH, 0), 180), ((2 * XB, 2 * YH - 2 * yb, 2 * zb + lb), (180, 0, 180))])
-    sop = sin_tapa(K, K.torno([(.0215, -.0015), (.0208, .003), (.0120, .0062), (.0085, .010), (.0085, .042)], (XB, HF, zb + .16), oro, 10, rot=(90, 0, 0), nombre='soporte', uv=1.7, suave=60, detalle=1), 0, 1); K.copias(sop, [((0, 0, lb - .32), 0)] + [((2 * XB, 2 * YH, z), 180) for z in (0, lb - .32)])
+    t = sin_tapa(K, K.torno([(0, 0), (.0100, .0014), (.0150, .0075), (.0150, .0200), (rb - .0006, .0225)], (XB, yb, zb), oro, 12, nombre='remate', uv=1.7, suave=60, detalle=1), 1); K.copias(t, [((0, 2 * yb, 2 * zb + lb), (180, 0, 0)), ((2 * XB, 2 * YH, 0), 180), ((2 * XB, 2 * YH - 2 * yb, 2 * zb + lb), (180, 0, 180))])
+    sop = sin_tapa(K, K.torno([(.0220, -.0015), (.0200, .0050), (.0088, .0095), (.0088, .042)], (XB, HF, zb + .16), oro, 16, rot=(90, 0, 0), nombre='soporte', uv=1.7, suave=60, detalle=1), 0, 1); K.copias(sop, [((0, 0, lb - .32), 0)] + [((2 * XB, 2 * YH, z), 180) for z in (0, lb - .32)])
     # cerradura: bocallave ovalada con cilindro
     aro = lambda w, h, y: [(XC + a, y, ZC + b) for a, b in rrect(w, h, w / 2 - .0002, 4)]
     q = K.loft([aro(.031, .078, HF + .0015), aro(.031, .078, HF - .0035), aro(.028, .075, HF - .005)], oro, nombre='bocallave', uv=3, detalle=1); m = bmesh.new(); m.from_mesh(q.data); bmesh.ops.delete(m, geom=[max(m.faces, key=lambda f: f.calc_center_median().y)], context='FACES'); bmesh.ops.recalc_face_normals(m, faces=m.faces); c0 = max(m.faces, key=lambda f: len(f.verts)); c0.normal_update()
@@ -142,9 +183,12 @@ def modelo(K):
         for z in (zb + .16, zb + lb - .16): K.solo_relieve(K.cil(.018, .0006, (XB, y, z), oro, rot=(g, 0, 0), b=0, seg=16, nombre='roseta_lejos'))
     # frente de cerradura en el canto, con pestillo y cerrojo
     K.cartel(frente([(80, 26, (176, 178, 180)), (135, 40, (176, 178, 180))]), .024, .20, (HX1 + .0008, YH, ZC), rot=(0, 0, 90), rug=.32, metal=.8, uv=2.6, detalle=1, nombre='frente_cerradura')
+    # pestillo biselado asomando del canto (la cara inclinada mira hacia donde se cierra); cerrada, entra en el parante
+    zp = ZC + .02; V = [(x, y, z) for z in (zp - .011, zp + .011) for x, y in ((HX1 - .001, YH - .007), (HX1 + .009, YH + .001), (HX1 + .009, YH + .006), (HX1 - .001, YH + .006))]
+    K.pieza(V, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (4, 5, 6, 7), (3, 2, 1, 0)], acero, nombre='pestillo', uv=2.5, detalle=0, suave=30)
     # chapitas grabadas
-    K.cartel(chapita('EMPUJE'), .086, .028, (.167, HF - .0034, 1.735), rug=.3, metal=.85, uv=5, detalle=1, nombre='empuje')
-    K.cartel(chapita('TIRE'), .086, .028, (.167, HI + .0034, 1.735), rot=(0, 0, 180), rug=.3, metal=.85, uv=5, detalle=1, nombre='tire')
+    K.cartel(chapita('EMPUJE'), .090, .028, (.167, HF - .0034, 1.735), rug=.3, metal=.7, uv=5, detalle=1, nombre='empuje')
+    K.cartel(chapita('TIRE'), .090, .028, (.167, HI + .0034, 1.735), rot=(0, 0, 180), rug=.3, metal=.7, uv=5, detalle=1, nombre='tire')
     # bisagras: mitad de arriba soldada a la hoja
     b = sin_tapa(K, K.torno([(.009, .002), (.009, .054), (.0055, .0588), (0, .06)], (XE, 0, ZB[0]), negro, 10, nombre='pomela_hoja', uv=.7, detalle=0), 0); K.copias(b, [((0, 0, z - ZB[0]), 0) for z in ZB[1:]])
     a = K.torno([(.0085, -.0022), (.0102, -.0012), (.0102, .0012), (.0085, .0022)], (XE, 0, ZB[0]), oro, 8, nombre='arandela', uv=1.5, detalle=0, suave=60); sin_tapa(K, a, 0, 1); K.copias(a, [((0, 0, z - ZB[0]), 0) for z in ZB[1:]])
