@@ -191,6 +191,9 @@ def pintar_vidriera():
     s.l.ellipse((cx - R, cy - R, cx + R, cy + R), fill=60)
     cx, cy = s.P((x0 + XM) / 2, .558, 0)
     d.text((cx, cy), 'TARJETAS · CUOTAS', font=fuente(.040 * px), fill=(246, 240, 228), anchor='mm')
+    W_, H_ = im.size; vg = Image.new('L', (W_, H_), 0); g_ = ImageDraw.Draw(vg); b_ = int(.035 * px)
+    g_.rectangle((0, 0, W_, H_), fill=70); g_.rectangle((b_, int(b_ * 1.6), W_ - b_, H_ - b_), fill=0); vg = vg.filter(ImageFilter.GaussianBlur(b_ * .8))
+    im.paste((10, 9, 9), (0, 0), vg)
     s.im = reflejos(im, ((-.12, .13, .11), (.05, .035, .08), (.56, .09, .09)))
     return s.final(800)
 
@@ -543,7 +546,7 @@ def modelo(K):
     XB = 1.955  # casi al filo: en la unión de dos módulos las dos placas se leen como un solo anclaje
     A_, B_ = Vector((XB, .432, 3.315)), Vector((XB, -.462, 3.540)); E = A_.lerp(B_, .50) + Vector((0, 0, -.050))
     for p, q, r, nom in ((A_, E, .021, 'brazo_a'), (E, B_, .018, 'brazo_b')):
-        o = K.cano([tuple(p), tuple(q)], r, cano_t, seg=6, nombre=nom, tapas=False, detalle=2, uv=.55); K.espejo(o)
+        o = K.cano([tuple(p), tuple(q)], r, cano_t, seg=6, nombre=nom, tapas=False, detalle=1, uv=.55); K.espejo(o)
     o = K.cil(.031, .060, (XB - .030, E.y, E.z), negro, eje='X', seg=8, b=0, nombre='codo', detalle=1); K.espejo(o)
     K.solo_relieve(K.cil(.010, .004, (XB + .031, E.y, E.z), acero, eje='X', seg=8, b=.001, nombre='perno'))
     o = K.cil(.030, .052, (XB - .026, B_.y - .004, 3.553), negro, eje='X', seg=8, b=0, nombre='abrazadera', detalle=1); K.espejo(o)
