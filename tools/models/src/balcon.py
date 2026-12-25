@@ -106,8 +106,8 @@ def modelo(K):
 
     # ================= LOSA (media, reflejada) =================
     PL = [(-.048, 0), (-.043, .011), (-.031, .016), (-.019, .034), (-.012, .048), (-.012, .056), (0, .061), (0, .110), (-.004, .1175), (-.012, ZL)]
-    K.espejo(barrido(K, PL, XL, YF, losa, 'moldura', suave=50, detalle=CM, uv=1.4))
-    for z, d, nz, nom, dens in ((ZL, .012, 1, 'losa_arriba', .42), (0, .048, -1, 'losa_abajo', .85)):
+    K.espejo(barrido(K, PL, XL, YF, losa, 'moldura', suave=50, detalle=CM, uv=1.05))
+    for z, d, nz, nom, dens in ((ZL, .012, 1, 'losa_arriba', .32), (0, .048, -1, 'losa_abajo', .70)):
         pts = [(-XL + d, YW, z), (-XL + d, YF + d, z), (0, YF + d, z), (0, YW, z)]
         K.espejo(lamina_tira(K, pts, losa, (0, 0, nz), nom, detalle=CM, uv=dens, suave=30))
 
@@ -115,12 +115,12 @@ def modelo(K):
     def seccion(hw, z0, z1): return [(-hw, z0), (hw, z0), (hw, z1), (-hw, z1)]        # aristas: 0 abajo, 1 frente, 2 arriba, 3 atrás
     PM = [(-.022, ZP), (.022, ZP), (.025, ZP + .003), (.025, ZT - .003), (.022, ZT), (-.022, ZT), (-.025, ZT - .003), (-.025, ZP + .003)]
     def tira_u(perfil, aristas, nom, det, dens): K.espejo(barrido(K, perfil, XB, YB, hierro, nom, aristas=aristas, detalle=det, uv=dens * .55, suave=50))
-    tira_u(PM, (0, 2, 4), 'pasamanos', CM, 1.0); tira_u(PM, (1, 3, 5, 6, 7), 'pasamanos_cantos', CERCA, .8)
-    P2 = seccion(.010, ZF - .0055, ZF + .0055); tira_u(P2, (1,), 'friso', CM, .7); tira_u(P2, (0, 2, 3), 'friso_resto', CERCA, .5)
-    P3 = seccion(.014, ZI - .006, ZI + .006); tira_u(P3, (1,), 'zocalo', CM, .7); tira_u(P3, (0, 2, 3), 'zocalo_resto', CERCA, .5)
+    tira_u(PM, (0, 2, 4), 'pasamanos', CM, 1.0); tira_u(PM, (1, 5, 6, 7), 'pasamanos_cantos', CERCA, .8)
+    P2 = seccion(.010, ZF - .0055, ZF + .0055); tira_u(P2, (1,), 'friso', CM, .7); tira_u(P2, (0, 2), 'friso_resto', CERCA, .5)
+    P3 = seccion(.014, ZI - .006, ZI + .006); tira_u(P3, (1,), 'zocalo', CM, .7); tira_u(P3, (0, 2), 'zocalo_resto', CERCA, .5)
     # rosetas de amure contra la pared
     ro = K.caja((.066, .008, .028), (0, 0, 0), hierro, r=0, nombre='amure', detalle=CERCA, uv=.6)
-    repetir(K, ro, [T(sx * XB, YW - .004, ZP - .004) for sx in (-1, 1)])
+    repetir(K, ro, [T(sx * XB, YW - .004, ZP - .004) for sx in (-1, 1)]); K.solo_relieve(ro)
 
     # ================= PARANTES Y BARROTES =================
     def prisma(w, z0, z1, caras, nom, det, lugares, dens=.55):
@@ -194,21 +194,22 @@ def modelo(K):
     lm = Image.new('RGB', (256, 256), (58, 104, 42)); d = ImageDraw.Draw(lm); az = random.Random(3)
     def redonda(x, y, rr, g, col):
         pts = [(x + rr * (1 + .07 * cos(9 * a)) * cos(a), y + rr * (1 + .07 * cos(9 * a)) * sin(a) * .9) for a in (2 * pi * k / 36 for k in range(36)) ]
-        d.polygon([(px + 1, py + 2) for px, py in pts], fill=(52, 94, 38)); d.polygon(pts, fill=col, outline=tuple(min(255, c + 34) for c in col))
+        d.polygon([(px + 1, py + 2) for px, py in pts], fill=(34, 70, 28)); d.polygon(pts, fill=col, outline=tuple(min(255, c + 40) for c in col))
         for k in range(5): a = g + (k - 2) * .75 - pi / 2; d.line([(x, y + rr * .25), (x + rr * .72 * cos(a), y + rr * .72 * sin(a))], fill=tuple(min(255, c + 16) for c in col), width=2)
-    for capa, (n, base_) in enumerate(((110, (70, 122, 48)), (90, (84, 138, 52)), (64, (102, 156, 60)))):
+    for capa, (n, base_) in enumerate(((60, (56, 104, 40)), (50, (80, 136, 50)), (40, (108, 164, 62)))):
         for i in range(n):
-            j = az.randint(-14, 14); redonda(az.uniform(0, 256), az.uniform(0, 256), az.uniform(14, 21), az.uniform(-.8, .8), (base_[0] + j, base_[1] + j, base_[2] + j // 2))
+            j = az.randint(-14, 14); redonda(az.uniform(0, 256), az.uniform(0, 256), az.uniform(20, 30), az.uniform(-.8, .8), (base_[0] + j, base_[1] + j, base_[2] + j // 2))
     mata = K.lamina(lm.filter(ImageFilter.GaussianBlur(.6)), rug=.74)
     hoja = K.hoja(0x579a3c, 0x8cc04c)
     im = Image.new('RGB', (128, 128), (150, 26, 22)); d = ImageDraw.Draw(im); az = random.Random(7)
     puestos = [(64 + rr * cos(a), 64 + rr * sin(a)) for rr, n, a0 in ((44, 7, 0), (0, 1, 0)) for a in (a0 + 2 * pi * k / n for k in range(n))]
     for x, y in puestos:
         g = az.random() * 6.3; col = az.choice(((222, 42, 34), (236, 66, 48), (244, 98, 74), (204, 30, 30)))
-        d.ellipse((x - 25, y - 25, x + 25, y + 25), fill=(92, 10, 14))
+        d.ellipse((x - 26, y - 26, x + 26, y + 26), fill=(110, 12, 16))
         for k in range(5):
-            a = g + 2 * pi * k / 5; cx, cy = x + 12 * cos(a), y + 12 * sin(a); d.ellipse((cx - 11, cy - 11, cx + 11, cy + 11), fill=col)
-        d.ellipse((x - 5, y - 5, x + 5, y + 5), fill=(252, 196, 130))
+            a = g + 2 * pi * k / 5; cx, cy = x + 14 * cos(a), y + 14 * sin(a); d.ellipse((cx - 12, cy - 12, cx + 12, cy + 12), fill=col)
+            for k in range(5): a = g + 2 * pi * (k + .5) / 5; d.ellipse((x + 20 * cos(a) - 4, y + 20 * sin(a) - 4, x + 20 * cos(a) + 4, y + 20 * sin(a) + 4), fill=(176, 20, 26))
+        d.ellipse((x - 5, y - 5, x + 5, y + 5), fill=(236, 150, 96))
     flor = K.lamina(im.filter(ImageFilter.GaussianBlur(.7)), rug=.62)
     rng = K.rng
     # masa de hojas: tres matas redondeadas de distinta altura, que se encajan (cada una con su propio centro de luz)
@@ -240,7 +241,7 @@ def modelo(K):
             a, b, d_ = (Vector(V[i]) for i in f[:3]); n = (b - a).cross(d_ - a); k = max(range(3), key=lambda j: abs(n[j])); i0, i1 = ((1, 2), (0, 2), (0, 1))[k]
             return [(.5 + (V[i][i0] - (cx, 0, ZR)[i0]) / .66 + k * .13, .5 + (V[i][i1] - (cx, 0, ZR + .06)[i1]) / .66) for i in f]
         foto = [plano_de(f) for f in F]
-        o = K.pieza(W, G, mata, cartel=foto, nombre='mata%d' % q, detalle=CM, uv=1.6, suave=180); repetir(K, o, PP)
+        o = K.pieza(W, G, mata, cartel=foto, nombre='mata%d' % q, detalle=CM, uv=2.1, suave=180); repetir(K, o, PP)
     # hojas sueltas que rompen la silueta y cuelgan sobre el borde
     V, F, U = [], [], []
     def una_hoja(base, fuera, largo, ancho, caida):
@@ -261,10 +262,10 @@ def modelo(K):
         V, F, U, C = [], [], [], []
         for x, y, z, r, g in lista:
             c = Vector((x, y, z)); eje = Vector((x * .2, -.62, .7)).normalized(); ex = eje.cross(Vector((0, 0, 1))).normalized(); ey = ex.cross(eje)
-            ang = [2 * pi * k / 6 + g for k in range(6)]; rr = [r * rng.uniform(.9, 1.15) * (1.08 if k % 2 == 0 else .88) for k in range(6)]
+            ang = [2 * pi * k / 8 + g for k in range(8)]; rr = [r * rng.uniform(.95, 1.1) * (1.04 if k % 2 == 0 else .92) for k in range(8)]
             aro = [c + (ex * cos(a) + ey * sin(a)) * q for a, q in zip(ang, rr)]; top = c + eje * r * .24
-            for k in range(6):
-                l = (k + 1) % 6; n0 = len(F); pts = [aro[k], aro[l], top]
+            for k in range(8):
+                l = (k + 1) % 8; n0 = len(F); pts = [aro[k], aro[l], top]
                 cara(V, F, U, pts, [((p - c).dot(ex), (p - c).dot(ey)) for p in pts], sum(pts, Vector()) / 3 - (c - eje * r))
                 C.append([(.5 + uu / (2.4 * r), .5 + vv / (2.4 * r)) for uu, vv in U[n0]]); U[n0] = [(uu + x, vv + z) for uu, vv in U[n0]]
         W, G, mapa = [], [], {}
@@ -276,7 +277,7 @@ def modelo(K):
                 g_.append(mapa[q])
             G.append(g_)
         o = K.pieza(W, G, flor, uvs=U, cartel=C, nombre=nom, detalle=det, uv=dens, suave=180); return repetir(K, o, PP)
-    ramillete([(-.232, -.082, ZR + .140, .056, .2), (.030, -.098, ZR + .096, .046, 1.1), (.222, -.076, ZR + .168, .060, .6)], 'flores', CM, 2.0)
+    ramillete([(-.232, -.082, ZR + .140, .056, .2), (.030, -.098, ZR + .096, .046, 1.1), (.222, -.076, ZR + .168, .060, .6)], 'flores', CM, 2.5)
     ramillete([(.325, -.094, ZR + .072, .040, .4)], 'flores_chica', CERCA, 1.4)
 
     # ================= NIVEL LEJANO (tiras planas, horneado apartado) =================
@@ -289,7 +290,7 @@ def modelo(K):
     aparte(K, barrido(K, [(.012, ZI - .008), (.012, ZI + .008)], XB, YB, hierro_l, 'l_zocalo', entero=True, detalle=LEJOS, uv=.2))
     def barra_l(w, lugares, nom):
         aparte(K, lamina_tira(K, [(-w / 2, 0, ZL), (w / 2, 0, ZL), (w / 2, 0, ZP), (-w / 2, 0, ZP)], hierro_l, (0, -1, 0), nom, detalle=LEJOS, uv=.35), lugares)
-    barra_l(.026, [T(c + (k - 2.5) * 2 * XM / 5, YB - .007, 0) for c in (0, -2 * XM, 2 * XM) for k in range(1, 5)], 'l_barrote')
+    barra_l(.026, [T(c + (k - 2.5) * 2 * XM / 5, YB - .007, 0) for c in (0, -2 * XM, 2 * XM) for k in (.6, 1.5, 2.5, 3.5, 4.4)], 'l_barrote')
     barra_l(.040, [T(x, YB - .012, 0) for x in (-XB, -XM, XM, XB)], 'l_parante')
     barra_l(.028, [T(sx * (XB + .012), y, 0) @ Rz(sx * 32) for sx in (-1, 1) for y in (-.07, .10)], 'l_costado')
     PL_J = [T(-XJ, YJ, 0), T(XJ, YJ, 0)]                    # sin girar: las caras planas miran a la calle
@@ -303,18 +304,6 @@ def modelo(K):
         cara(V, F, U, pts, [(p.x, p.z + p.y + .4) for p in pts], (0, .3, 1))
     aparte(K, malla(K, V, F, U, lejana, 'l_mata', detalle=LEJOS, uv=.5, suave=50), PL_J)
 
-    if os.environ.get('CNT'):
-        tot = {}
-        for nm, q in K.P.items():
-            if q['horno']: continue
-            o = q['o']; me = o.data; tr = sum(len(pl.vertices) - 2 for pl in me.polygons) * (1 + len(q['cop']))
-            if 0 in q['det']: tot[nm] = tr
-        sh = {}
-        for nm, q in K.P.items():
-            if q['horno']: continue
-            me = q['o'].data; a3 = sum(pl.area for pl in me.polygons); sh[nm] = (a3 * q['uv'] ** 2, a3, q['uv'])
-        T_ = sum(v[0] for v in sh.values()); print('SHARE', [(k, round(100 * v[0] / T_, 1), round(v[1], 3), v[2]) for k, v in sorted(sh.items(), key=lambda t: -t[1][0])])
-        print('RAW0', sum(tot.values()), sorted(tot.items(), key=lambda t: -t[1]))
     K.ao = .16; K.fuerza_ao = .8
     K.vista('frente', (-1.95, -1.55, .72), (-1.15, -.05, .33), 36)
     K.vista('desde_abajo', (-2.75, -1.55, -.95), (-1.25, -.08, .12), 40)
