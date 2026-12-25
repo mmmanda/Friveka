@@ -7,7 +7,6 @@ INTER = '/usr/share/fonts/opentype/inter/'
 def fuente(n, peso='Black'): return ImageFont.truetype(INTER + f'Inter-{peso}.otf', int(n))
 def rgb(c): return (c >> 16 & 255, c >> 8 & 255, c & 255)
 def tono(c, f): return tuple(int(max(0, min(255, v * f if f <= 1 else v + (255 - v) * (f - 1)))) for v in (rgb(c) if isinstance(c, int) else c))
-CUENTA = True
 ARCO = radians(204)     # los envases solo tienen el frente: nunca se les ve la espalda
 
 # ---------- envases: (alto, radio, perfil [(r, z)] relativo, arte) ----------
@@ -38,7 +37,7 @@ def arte_botella(liquido, tapa, etiqueta, letra, nombre, sub, W, H, banda=None, 
 def arte_lata(fondo, franja, letra, nombre, sub, W, H):
     im = Image.new('RGB', (W, H), rgb(fondo)); d = ImageDraw.Draw(im); Y = lambda z: int(H * (1 - z))
     d.polygon([(0, Y(.16)), (W, Y(.42)), (W, Y(.24)), (0, Y(.0))], fill=rgb(franja)); d.polygon([(0, Y(.86)), (W, Y(.92)), (W, Y(.86)), (0, Y(.78))], fill=rgb(franja))
-    centrado(d, nombre, W / 2, Y(.60), W * .385, H * .19, rgb(letra)); centrado(d, sub, W / 2, Y(.47), W * .3, H * .062, rgb(letra), 'Bold')
+    centrado(d, nombre, W / 2, Y(.60), W * .40, H * .21, rgb(letra)); centrado(d, sub, W / 2, Y(.47), W * .34, H * .07, rgb(letra), 'Bold')
     d.rectangle([0, 0, W, Y(.955)], fill=(206, 210, 214)); d.rectangle([0, Y(.957), W, Y(.945)], fill=(138, 143, 148)); d.rectangle([0, Y(.02), W, H], fill=(178, 182, 187)); return brillo_vertical(im, .2)
 
 def arte_caja(fondo, base, nombre, fruta, hoja, W, H):
@@ -64,13 +63,13 @@ def envases():
     bot('pomelo', .236, .0335, BOT, 5, 1.1, 0xf3cf55, 0xe9b400, 0xffe26a, 0xffffff, 'POMELO', '500 ml', banda=0xd2452c)
     bot('cola5', .236, .0335, BOT, 5, 1.1, 0x35180e, 0xc3202a, 0xc3202a, 0xffffff, 'COLA', '500 ml', banda=0x7d1018)
     bot('sport', .236, .0335, BOT2, 5, 1.1, 0x2b8fd6, 0xf26a1b, 0x14243c, 0xffffff, 'SPORT', '500 ml', banda=0xf26a1b, zona=(.24, .60))
-    for id, a in dict(l_cola=(0xc3202a, 0x8c121b, 0xffffff, 'COLA', '473 ml'), l_lima=(0x1f8c46, 0xb9d63a, 0xffffff, 'LIMA', '473 ml'), l_tonica=(0xf0b41c, 0x22262c, 0x22262c, 'TÓNICA', '473 ml')).items(): E[id] = dict(h=.165, r=.033, pf=LATA, seg=5, uv=1.15, im=arte_lata(*a, 420, int(420 * .165 / (ARCO * .033))))
+    for id, a in dict(l_cola=(0xc3202a, 0x8c121b, 0xffffff, 'COLA', '473 ml'), l_lima=(0x1f8c46, 0xb9d63a, 0xffffff, 'LIMA', '473 ml'), l_anana=(0xf6c21c, 0x2f7a34, 0x3a2406, 'ANANÁ', '473 ml')).items(): E[id] = dict(h=.165, r=.033, pf=LATA, seg=5, uv=1.15, im=arte_lata(*a, 420, int(420 * .165 / (ARCO * .033))))
     for id, a in dict(j_nar=(0xf08a1a, 0xc9560c, 'NARANJA', 0xf7941d, 0x2f8a38), j_man=(0x6fae34, 0x3f7a1f, 'MANZANA', 0xcf2f2a, 0x2f8a38)).items(): E[id] = dict(h=.262, r=.0365, pf=None, seg=0, uv=1.0, im=arte_caja(*a, 660, int(660 * .262 / .219)))
     return E
 
 # estantes: (altura del piso del estante, [envases de izquierda a derecha])
 X0 = .388                                                   # medio ancho interior
-FILAS = [(.292, ['cola'] * 4 + ['naranja'] * 3), (.667, ['lima'] * 4 + ['agua'] * 4), (1.012, ['cola5'] * 4 + ['sport'] * 3 + ['pomelo'] * 3), (1.297, ['l_tonica'] * 3 + ['l_cola'] * 4 + ['l_lima'] * 3), (1.517, ['j_nar'] * 5 + ['j_man'] * 4)]
+FILAS = [(.318, ['cola'] * 4 + ['naranja'] * 3), (.667, ['lima'] * 4 + ['agua'] * 4), (1.012, ['cola5'] * 4 + ['sport'] * 3 + ['pomelo'] * 3), (1.297, ['l_anana'] * 3 + ['l_cola'] * 4 + ['l_lima'] * 3), (1.517, ['j_nar'] * 5 + ['j_man'] * 4)]
 Z0, Z1 = .27, 1.868; Y_FILA, Y_FONDO = -.372, -.250           # frente de los envases y lámina del fondo
 def lugares(n): p = 2 * X0 / n; return [-X0 + p * (i + .5) for i in range(n)]
 
@@ -130,7 +129,7 @@ def envase(K, e, x, y, z, nombre):
 
 def marco(K, a, z0, z1, anillos, mat, n=3, lados=1, panza=0, **kw):
     """medio marco redondeado (se espeja). anillos = [(cuánto entra, y, radio de esquina, cuánto sigue la panza)] de atrás-afuera a atrás-adentro"""
-    cz, b = (z0 + z1) / 2, (z1 - z0) / 2; V, F = [], []; 
+    cz, b = (z0 + z1) / 2, (z1 - z0) / 2; V, F = [], []
     for d, y, r, s in anillos:
         A, B = a - d, b - d; r = r if n else 0; E = [(A - r + r * sin(pi / 2 * i / n), B - r + r * cos(pi / 2 * i / n)) for i in range(n + 1)] if n else [(A, B)]
         P = [(0, B)] + E + [(A, (B - r) * (1 - 2 * i / lados)) for i in range(1, lados)] + [(x, -z) for x, z in E[::-1]] + [(0, -B)]
@@ -141,7 +140,7 @@ def marco(K, a, z0, z1, anillos, mat, n=3, lados=1, panza=0, **kw):
 
 def modelo(K):
     K.ao = .22; K.fuerza_ao = .62; K.jaula = .005
-    blanco = K.pintura(0xf1f2f0, brillo=.32, desgaste=.35); grafito = K.pintura(0x2a2c30, brillo=.38, desgaste=.7); negro = K.plastico(0x1f2124, brillo=.5); goma = K.goma(0x26272a); acero = K.metal('acero', eje='Z'); gris = K.pintura(0xb4babf, brillo=.45, desgaste=.2)
+    blanco = K.pintura(0xf1f2f0, brillo=.32, desgaste=.35); grafito = K.pintura(0x2a2c30, brillo=.40, desgaste=.15, grano=.25); negro = K.plastico(0x1f2124, brillo=.5); goma = K.goma(0x26272a); acero = K.metal('acero', eje='Z'); gris = K.pintura(0xb4babf, brillo=.45, desgaste=.2)
     interior = K.liso(0xe6ecef, rug=.45, luz=.22)
     # --- mueble: laterales de chapa plegada, lisos para poner varias en fila
     r = .008; pl = [(.380, -.400)] + [(.449 - r + r * sin(pi / 2 * i / 2) + .001, -.400 + r - r * cos(pi / 2 * i / 2)) for i in range(3)] + [(.450, .492), (.442, .500)]
@@ -150,11 +149,19 @@ def modelo(K):
         V = [(x - d, y + (d if y < 0 else -d), z) for z, d in aros for x, y in pl]; F = [(j * q + i, j * q + i + 1, (j + 1) * q + i + 1, (j + 1) * q + i) for j in range(len(aros) - 1) for i in range(q - 1)]; K.espejo(K.pieza(V, F, mt, nombre=nom, uv=du, suave=50))
     K.solo_relieve(*[K.caja((.006, .46, .009), (.45, .14, .085 + .022 * i), negro, r=0) for i in range(6)])
     K.espejo(K.pieza([(0, -.40, 2.199), (.444, -.394, 2.199), (.436, .494, 2.199), (0, .494, 2.199)], [(0, 1, 2, 3)], blanco, nombre='techo', uv=.18))
-    K.pieza([(.442, .5, .042), (-.442, .5, .042), (-.442, .5, 2.193), (.442, .5, 2.193), (-.436, .494, 2.199), (.436, .494, 2.199)], [(0, 1, 2, 3), (3, 2, 4, 5)], gris, nombre='espalda', uv=.24)
+    K.pieza([(.442, .5, .042), (-.442, .5, .042), (-.442, .5, 2.193), (.442, .5, 2.193), (-.436, .494, 2.199), (.436, .494, 2.199)], [(0, 1, 2, 3), (3, 2, 4, 5)], gris, nombre='espalda', uv=.3)
     K.solo_relieve(*[K.caja((.62, .008, .012), (0, .5, .13 + .034 * i), negro, r=0) for i in range(9)])
     for z0, z1 in ((.20, .29), (1.85, 1.95)): K.pieza([(-.39, -.4005, z0), (.39, -.4005, z0), (.39, -.4005, z1), (-.39, -.4005, z1)], [(0, 1, 2, 3)], goma, nombre='travesano', uv=.2)
+    # --- espalda: tapa de servicio atornillada, chapa de datos y cable recogido (todo horneado)
+    etq = Image.new('RGB', (320, 200), (232, 233, 230)); d = ImageDraw.Draw(etq); d.rectangle([0, 0, 319, 44], fill=(40, 44, 50)); d.text((160, 23), 'EXHIBIDORA 400 L', font=fuente(28, 'Bold'), fill='white', anchor='mm')
+    for k, t in enumerate(('220 V ~ 50 Hz   340 W', 'GAS R290   75 g', 'INDUSTRIA ARGENTINA')): d.text((16, 70 + 36 * k), t, font=fuente(23, 'Bold'), fill=(30, 32, 36), anchor='lm')
+    for k in range(46): d.rectangle([20 + 6 * k, 170, 20 + 6 * k + 1 + k * 7 % 3, 194], fill=(20, 20, 22))
+    K.solo_relieve(K.cartel(etq, .24, .15, (-.20, .502, .72), rot=(0, 0, 180), rug=.5, nombre='chapa_datos'),
+        *[K.caja((w, .004, h), (x, .501, z), gris, r=0) for x, z, w, h in ((0, .50, .74, .007), (0, .09, .74, .007), (-.37, .295, .007, .417), (.37, .295, .007, .417), (0, 1.90, .80, .006))],
+        *[K.cil(.008, .003, (x, .500, z), acero, seg=8, rot=(-90, 0, 0)) for x in (-.405, .405) for z in (.09, .50, 1.20, 1.90, 2.15)],
+        K.cano(curvar([(.30, .501, .16), (.34, .501, .16), (.34, .501, 1.02), (.27, .501, 1.02), (.27, .501, .62)], .03, 3), .0038, negro, seg=6), K.caja((.030, .004, .046), (.27, .501, .60), negro, r=0))
     # --- patas niveladoras
-    p = K.torno([(.024, 0), (.024, .010), (.011, .016), (.011, .044)], (.385, -.33, 0), negro, 7, nombre='pata', uv=.5, detalle=1); K.copias(p, [((0, .76, 0), 0)]); K.espejo(p)
+    p = K.torno([(.024, 0), (.024, .010), (.011, .016), (.011, .044)], (.385, -.33, 0), negro, 6, nombre='pata', uv=.5, detalle=1); K.copias(p, [((0, .76, 0), 0)]); K.espejo(p)
     # --- rejilla inferior: marco y persianas inclinadas
     marco(K, .447, .048, .226, [(0, -.400, .010, 0), (0, -.443, .010, 0), (.006, -.449, .008, 0), (.015, -.449, .006, 0), (.018, -.425, .005, 0)], grafito, n=2, nombre='marco_rejilla', uv=.4, detalle=0)
     marco(K, .447, .048, .226, [(.0015, -.399, 0, 0), (.0035, -.4455, 0, 0), (.0165, -.4455, 0, 0), (.0195, -.4235, 0, 0)], grafito, n=0, nombre='alma_rejilla', uv=.3)
@@ -171,8 +178,10 @@ def modelo(K):
     # --- manija de caño, cerradura y bisagras
     K.cano(curvar([(-.421, -.450, .84), (-.421, -.4885, .84), (-.421, -.4885, 1.42), (-.421, -.450, 1.42)], .026, 3), .0112, acero, seg=7, tapas=False, nombre='manija', uv=.8, detalle=1); K.pieza([(-.429, -.484, .85), (-.429, -.493, .85), (-.413, -.493, .85), (-.429, -.484, 1.41), (-.429, -.493, 1.41), (-.413, -.493, 1.41)], [(0, 1, 4, 3), (1, 2, 5, 4)], acero, nombre='alma_manija', uv=.4)
     K.solo_relieve(*[K.cil(.0185, .004, (-.421, -.4545, z), acero, eje='Y', rot=(90, 0, 0), seg=20) for z in (.84, 1.42)], K.cil(.010, .003, (-.421, -.4545, .70), acero, eje='Y', rot=(90, 0, 0), seg=20))
+    # pivotes de la puerta (del lado opuesto a la manija), asomados en las juntas
+    for z in (.2315, 1.8995): K.caja((.062, .030, .011), (.400, -.433, z), acero, r=0, nombre='pivote', uv=.6, detalle=0)
     # --- visera luminosa: caja curva con marco
-    marco(K, .449, 1.905, 2.200, [(0, -.399, .012, 0), (0, -.444, .012, 1), (.007, -.451, .010, 1), (.018, -.451, .008, 1), (.021, -.445, .006, 1)], grafito, n=2, lados=4, panza=.018, nombre='marco_visera', uv=.4, detalle=0)
+    marco(K, .449, 1.905, 2.200, [(0, -.399, .012, 0), (0, -.444, .012, 1), (.007, -.451, .010, 1), (.018, -.451, .008, 1), (.021, -.445, .006, 1)], grafito, n=2, lados=4, panza=.018, nombre='marco_visera', uv=.55, detalle=0)
     marco(K, .449, 1.905, 2.200, [(.0015, -.397, 0, 0), (.0035, -.4465, 0, 1), (.0205, -.4465, 0, 1)], grafito, n=0, lados=2, panza=.018, nombre='alma_visera', uv=.3)
     cz, b = 2.0525, .1475; A, B = .429, .1275; ns = 4; zs = [-B + 2 * B * i / ns for i in range(ns + 1)]
     K.pieza([(x, -.4455 - .018 * (1 - (z / b) ** 2), cz + z) for z in zs for x in (-A, A)], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(ns)], K.lamina(arte_visera(), rug=.3, luz=.55), nombre='visera', uv=1.0, uvs=[[(-A, zs[i]), (A, zs[i]), (A, zs[i + 1]), (-A, zs[i + 1])] for i in range(ns)], cartel=[[(0, i / ns), (1, i / ns), (1, (i + 1) / ns), (0, (i + 1) / ns)] for i in range(ns)])
@@ -192,9 +201,4 @@ def modelo(K):
             if t not in usados: usados[t] = (envase(K, e, *en, t), en)
             else: o, p0 = usados[t]; K.copias(o, [((en[0] - p0[0], en[1] - p0[1], en[2] - p0[2]), 0)])
     w = X0 + .004; K.pieza([(-w, Y_FONDO, Z0), (w, Y_FONDO, Z0), (w, Y_FONDO, Z1), (-w, Y_FONDO, Z1)], [(0, 1, 2, 3)], K.lamina(arte_fondo(E), rug=.4, luz=.5), nombre='fondo', uv=.6, uvs=[[(0, 0), (2 * w, 0), (2 * w, Z1 - Z0), (0, Z1 - Z0)]], cartel=[[(0, 0), (1, 0), (1, 1), (0, 1)]])
-    K.vista('puerta de cerca', (.55, -1.75, 1.45), (.02, -.40, 1.12), 38); K.vista('visera y estantes de arriba', (-.62, -1.35, 1.75), (-.04, -.42, 1.80), 40); K.vista('abajo: rejilla y botellas', (.75, -1.35, .95), (.08, -.42, .34), 38); K.vista('frente', (0, -3.7, 1.15), (0, 0, 1.1), 34)
-    if CUENTA:
-        n = 0
-        for a, q in K.P.items():
-            me = q['o'].evaluated_get(bpy.context.evaluated_depsgraph_get()).data; me.calc_loop_triangles(); t = len(me.loop_triangles) * (1 + len(q['cop'])) * (not q['horno']); n += t; print(a, t, end=' | ')
-        print('CRUDO', n)
+    K.vista('puerta de cerca', (.55, -1.75, 1.45), (.02, -.40, 1.12), 38); K.vista('visera y estantes de arriba', (-.62, -1.35, 1.75), (-.04, -.42, 1.80), 40); K.vista('abajo: rejilla y botellas', (.75, -1.35, .95), (.08, -.42, .34), 38); K.vista('atrás', (-.9, 2.1, 1.3), (-.05, .5, .62), 36)
