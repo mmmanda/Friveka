@@ -77,3 +77,5 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - `antes/banquito.png` es en realidad la imagen vieja de la mesita de jardín.
 - `curvar` falla con una lista de radios: usar un radio único.
 - `K.torno` agrega tapas en los extremos del perfil: borrarlas si no se quieren.
+- Una lámina a menos de `K.jaula` de otra se estampa en la de abajo (bajar la jaula).
+- De lejos el simplificador borra láminas de ~4 cm de alto.
