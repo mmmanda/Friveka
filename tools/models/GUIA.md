@@ -68,3 +68,7 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - Con `solo_relieve`, las piezas que se tocan se estampan una en la textura de otra (alternativa: dibujarlo en una imagen).
 - Con `tinte`, el borde entre zona teñida y oscura deja un filete claro: dar tinte también a las oscuras vecinas.
 - El nivel lejano mezcla texels entre piezas vecinas: si se nota, unirlas en una pieza multimaterial.
+- `hacer.py` recorta solo, sin avisar, si las piezas pasan el máximo de triángulos.
+- En el nivel lejano `hacer.py` elimina piezas chicas sueltas (PRUNE) aunque tengan detalle=3.
+- El aviso "caras hacia adentro" es falso positivo en piezas de pared.
+- `hacer.py` recalcula normales en niveles 1 y 2: `K.follaje` solo vale en el cercano.
