@@ -76,3 +76,4 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - `kxyz` es relativo a cada pieza, no al modelo.
 - `antes/banquito.png` es en realidad la imagen vieja de la mesita de jardín.
 - `curvar` falla con una lista de radios: usar un radio único.
+- `K.torno` agrega tapas en los extremos del perfil: borrarlas si no se quieren.
