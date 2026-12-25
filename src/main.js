@@ -39,7 +39,7 @@ import { createUber, fareFor } from './uber.js';
 import * as FIGHT from './fight.js';
 import { initPeople, updatePeople, spawnPerson } from './people.js';
 import { loadRoads, findRoute, progress } from './route.js';
-import { loadAddr, addressOf, nearestStreet } from './addr.js';
+import { loadAddr, addressOf, nearestStreet, crossings } from './addr.js';
 import { createAccident } from './accident.js';
 import { createHome } from './home.js';
 import { buildWelcome } from './welcome.js';
@@ -312,7 +312,7 @@ function updateFish(dt) {
 }
 // ---- celular: Friveka Maps ----
 const CATS = [['Todos', null], ['Ciudades', ['city', 'village', 'county']], ['Comisarías', ['police']], ['Salud', ['clinic', 'hospital', 'pharmacy', 'optician']], ['Educación', ['school', 'kindergarten', 'university', 'library']], ['Comercios', ['convenience', 'supermarket', 'mall', 'department_store', 'shoes', 'electronics', 'sports', 'bakery', 'books', 'clothes', 'hardware', 'garden_centre', 'fast_food', 'ice_cream', 'cafe', 'food_court', 'bank', 'atm']], ['Servicios', ['townhall', 'fire_station', 'fuel', 'bus_station', 'courthouse', 'community_centre', 'place_of_worship', 'recycling']], ['Ocio', ['cinema', 'theatre', 'arts_centre']], ['Otros lugares', ['lugar']]];
-const TYPE_ES = { city: 'Ciudad', village: 'Pueblo', county: 'Departamento', police: 'Comisaría', clinic: 'Clínica', hospital: 'Hospital', pharmacy: 'Farmacia', optician: 'Óptica', school: 'Escuela', kindergarten: 'Jardín', university: 'Universidad', library: 'Biblioteca', convenience: 'Kiosco', supermarket: 'Supermercado', mall: 'Shopping', department_store: 'Tienda', shoes: 'Zapatería', electronics: 'Electrónica', sports: 'Deportes', bakery: 'Panadería', books: 'Librería', clothes: 'Ropa', hardware: 'Ferretería', garden_centre: 'Vivero', fast_food: 'Comida rápida', ice_cream: 'Heladería', cafe: 'Café', food_court: 'Patio de comidas', bank: 'Banco', atm: 'Cajero', townhall: 'Municipalidad', fire_station: 'Bomberos', fuel: 'Estación de servicio', bus_station: 'Terminal', courthouse: 'Tribunales', community_centre: 'Centro comunitario', place_of_worship: 'Templo', recycling: 'Reciclaje', cinema: 'Cine', theatre: 'Teatro', arts_centre: 'Centro cultural', lugar: 'Lugar' };
+const TYPE_ES = { casa: 'Tu departamento', cruce: 'Intersección', city: 'Ciudad', village: 'Pueblo', county: 'Departamento', police: 'Comisaría', clinic: 'Clínica', hospital: 'Hospital', pharmacy: 'Farmacia', optician: 'Óptica', school: 'Escuela', kindergarten: 'Jardín', university: 'Universidad', library: 'Biblioteca', convenience: 'Kiosco', supermarket: 'Supermercado', mall: 'Shopping', department_store: 'Tienda', shoes: 'Zapatería', electronics: 'Electrónica', sports: 'Deportes', bakery: 'Panadería', books: 'Librería', clothes: 'Ropa', hardware: 'Ferretería', garden_centre: 'Vivero', fast_food: 'Comida rápida', ice_cream: 'Heladería', cafe: 'Café', food_court: 'Patio de comidas', bank: 'Banco', atm: 'Cajero', townhall: 'Municipalidad', fire_station: 'Bomberos', fuel: 'Estación de servicio', bus_station: 'Terminal', courthouse: 'Tribunales', community_centre: 'Centro comunitario', place_of_worship: 'Templo', recycling: 'Reciclaje', cinema: 'Cine', theatre: 'Teatro', arts_centre: 'Centro cultural', lugar: 'Lugar' };
 const AREA_ES = { a_parking: 'Estacionamiento', a_park: 'Parque / plaza', a_barrio: 'Barrio', a_farm: 'Chacra', a_pitch: 'Cancha', a_cem: 'Cementerio', a_muni: 'Municipio', a_predio: 'Predio', a_ind: 'Zona industrial', a_dpto: 'Departamento (área)', a_otros: 'Otro', a_water: 'Lago / agua', a_wood: 'Bosque', a_sector: 'Sector', a_natural: 'Natural' };
 Object.assign(TYPE_ES, AREA_ES);
 let catsExt = false;
@@ -337,10 +337,12 @@ function loadDest() { if (destLoad) return destLoad; destLoad = Promise.all([fet
     for (const [n, k, f] of ar) { if (cnames.has(n)) continue; const c = cen(f); DEST.push({ n, t: 'a_' + k, x: c[0], z: c[1], q: norm(n), polys: [f] }); }
   }).catch(() => { DEST = []; }); return destLoad; }
 const fmtD = d => d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km';
+const CASA = () => APT.home ? { n: '🏠 Casa', t: 'casa', x: APT.home.x, z: APT.home.z, q: 'casa', polys: null } : null;
+function extraDest(q) { const out = []; const c = CASA(); if (c && (!q || 'casa'.includes(q) || 'hogar'.includes(q) || 'mi depto'.includes(q))) out.push(c); if (q && q.length > 3) for (const x of crossings(q, player.x, player.z)) out.push({ n: '✚ ' + x.n, t: 'cruce', x: x.x, z: x.z, q: norm(x.n), polys: null }); return out; }
 function phRender() {
   if (!DEST) return; const q = norm($('phQ').value.trim()), cats = CATS[phCat][1];
-  let list = DEST.filter(d => (!cats || cats.includes(d.t)) && (!q || d.q.includes(q) || norm(TYPE_ES[d.t] || '').includes(q)));
-  for (const d of list) d.d = Math.hypot(d.x - player.x, d.z - player.z); list.sort((a, b) => a.d - b.d); const tot = list.length; list = list.slice(0, 60);
+  let list = DEST.filter(d => (!cats || cats.includes(d.t)) && (!q || d.q.includes(q) || norm(TYPE_ES[d.t] || '').includes(q))); if (!cats) list = extraDest(q).concat(list);
+  for (const d of list) d.d = Math.hypot(d.x - player.x, d.z - player.z); list.sort((a, b) => (b.t === 'casa') - (a.t === 'casa') || (b.t === 'cruce') - (a.t === 'cruce') || a.d - b.d); const tot = list.length; list = list.slice(0, 60);
   const st0 = $('phList').scrollTop; $('phList').innerHTML = list.map((d, i) => `<button data-i="${i}" class="${phSel === d ? 'on' : ''}"><span>${d.n.replace(/</g, '&lt;')}<br><small>${TYPE_ES[d.t] || d.t}</small></span><small>${fmtD(d.d)}</small></button>`).join('') || '<p style="padding:14px;color:#5d6d88">Sin resultados</p>';
   $('phList').scrollTop = st0; $('phList')._l = list; $('phList').dataset.tot = tot; }
 function phSelect(d) { phSel = d; $('phSel').classList.toggle('hidden', !d); if (d) { $('phName').textContent = d.n; $('phInfo').textContent = `${TYPE_ES[d.t] || ''} · a ${fmtD(Math.hypot(d.x - player.x, d.z - player.z))}`; let ad = ''; try { ad = addressOf(d.x, d.z); } catch (e) {} $('phAddr') && ($('phAddr').textContent = ad); } phRender(); }
@@ -420,7 +422,7 @@ const UB = createUber({ tiles, T, scene, makeCar, CAR_LEN, player, toast, money:
 window.__uber = UB;
 function boardUber() { if (!UB.canBoard()) return false; if (!UB.board()) return true; drive = { car: UB.car, camH: UB.car.h, passenger: true }; player.fly = false; player.swim = false; player.vy = 0; toast('🚖 Viajás de pasajero. Tocá «Bajar» solo si hace falta.'); return true; }
 let ubSel = null;
-function ubRender() { if (!DEST) return; const q = norm($('ubQ').value.trim()); let list = DEST.filter(d => !q || d.q.includes(q)); for (const d of list) d.d = Math.hypot(d.x - player.x, d.z - player.z); list.sort((a, b) => a.d - b.d); list = list.slice(0, 40);
+function ubRender() { if (!DEST) return; const q = norm($('ubQ').value.trim()); let list = extraDest(q).concat(DEST.filter(d => !q || d.q.includes(q))); for (const d of list) d.d = Math.hypot(d.x - player.x, d.z - player.z); list.sort((a, b) => (b.t === 'casa') - (a.t === 'casa') || (b.t === 'cruce') - (a.t === 'cruce') || a.d - b.d); list = list.slice(0, 40);
   $('ubList').innerHTML = list.map((d, i) => `<button data-i="${i}" class="${ubSel === d ? 'on' : ''}"><span>${d.n.replace(/</g, '&lt;')}<br><small>${TYPE_ES[d.t] || d.t}</small></span><small>${fmtD(d.d)}</small></button>`).join('') || '<p style="padding:14px;color:#5d6d88">Sin resultados</p>'; $('ubList')._l = list; }
 function ubSelect(d) { ubSel = d; $('ubSel').classList.toggle('hidden', !d); if (d) { $('ubName').textContent = d.n; const dist = Math.hypot(d.x - player.x, d.z - player.z) * 1.3; $('ubInfo').textContent = `Tarifa estimada ${fmtMoney(fareFor(dist))} · ~${Math.max(1, Math.round(dist / 9 / 60))} min`; } ubRender(); }
 function ubButtons() { const act = UB.state !== 'idle'; $('ubGo').classList.toggle('hidden', act); $('ubCancel').classList.toggle('hidden', !act); }
@@ -533,11 +535,14 @@ window.__acc = ACC;
 const APT = createHome({ tiles, T, scene, player, toast, ECO, started: () => started && !intro, save: () => saveEco() }); window.__home = APT;
 // tutorial inicial (una sola vez)
 const TUT = { i: 0, x0: 0, z0: 0, ok: (() => { try { return localStorage.getItem('friveka.tut') === '1' || !!localStorage.getItem('friveka.world.v1'); } catch (e) { return false; } })() };
-function tutTick() { if (TUT.ok || !started || intro) { if (window.__tutText) window.__tutText = ''; return; }
+const FIRST = (() => { try { return !localStorage.getItem('friveka.world.v1') && !localStorage.getItem('friveka.home.in'); } catch (e) { return false; } })(); let firstT = 0;
+function tutTick() { if (FIRST && started && !intro && !TUT.asked && !drive) { firstT += 0.5; if (APT.home || firstT > 20) { TUT.asked = true; if (APT.home) { APT.enter(); try { localStorage.setItem('friveka.home.in', '1'); } catch (e) {} }
+      if (!TUT.ok) { let yes = false; try { yes = confirm('🎓 ¿Querés hacer el tutorial? (son 5 pasos cortos; podés saltearlo)'); } catch (e) {} if (!yes) { TUT.ok = true; try { localStorage.setItem('friveka.tut', '1'); } catch (e) {} } } } }
+  if (TUT.ok || !started || intro || (FIRST && !TUT.asked)) { if (window.__tutText) window.__tutText = ''; return; }
   const steps = [() => touchMode ? '🎓 Tutorial 1/5: movete con el joystick de la izquierda y mirá alrededor arrastrando la pantalla.' : '🎓 Tutorial 1/5: movete con W A S D y mirá con el mouse (Shift para correr).', () => '🎓 Tutorial 2/5: abrí el celular (📱) para ver Maps, Uber, Chrome y tus mails.', () => '🎓 Tutorial 3/5: acercate a tu auto y subí con E (o el botón «Subir»).', () => '🎓 Tutorial 4/5: conducí un poco y bajá con E. Respetá velocidad y mano: las infracciones se anotan (3 = te persigue la policía).', () => '🎓 Tutorial 5/5: conseguí empleo: hablá con el empleado de un local o buscá la cadena en Chrome (www.friveka.ar). ¡Este cartel es tu objetivo!'];
   if (!TUT.x0) { TUT.x0 = player.x; TUT.z0 = player.z; }
-  const done = [() => Math.hypot(player.x - TUT.x0, player.z - TUT.z0) > 10, () => !$('phone').classList.contains('hidden'), () => !!drive, () => !drive && TUT.drove, () => !!ECO.job];
-  if (drive) TUT.drove = true; if (TUT.i < steps.length && done[TUT.i]()) { TUT.i++; if (TUT.i >= steps.length) { TUT.ok = true; try { localStorage.setItem('friveka.tut', '1'); } catch (e) {} toast('🎓 ¡Tutorial completo!'); window.__tutText = ''; return; } }
+  const done = [() => Math.hypot(player.x - TUT.x0, player.z - TUT.z0) > 10, () => !$('phone').classList.contains('hidden'), () => !!drive, () => TUT.dd > 120 || (!drive && TUT.drove), () => !!ECO.job];
+  if (drive) { TUT.drove = true; if (TUT.lx !== undefined) TUT.dd = (TUT.dd || 0) + Math.hypot(player.x - TUT.lx, player.z - TUT.lz); TUT.lx = player.x; TUT.lz = player.z; } else TUT.lx = undefined; if (TUT.i < steps.length && done[TUT.i]()) { TUT.i++; if (TUT.i >= steps.length) { TUT.ok = true; try { localStorage.setItem('friveka.tut', '1'); } catch (e) {} toast('🎓 ¡Tutorial completo!'); window.__tutText = ''; return; } }
   window.__tutText = steps[TUT.i](); }
 setInterval(tutTick, 500);
 const WKEY = 'friveka.world.v1';
@@ -583,3 +588,4 @@ window.__dbg = { patrolStart: () => patrolStart(), PAT: () => PAT, DR: () => DR,
 window.__r = renderer; window.__scene = scene;
 window.__tiles = tiles; window.__law = law;
 window.__sig = { LIGHTS, stOf, sigClock };
+window.__addr = { crossings, nearestStreet };

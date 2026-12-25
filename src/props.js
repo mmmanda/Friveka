@@ -227,7 +227,8 @@ export function buildProps(data, ox, oz, quality = 1) {
       // distancia al jugador y frenado
       const dxp = px - c.x, dzp = pz - c.z, dp = Math.hypot(dxp, dzp); let target = c.v0;
       if (dp < 9) { const ahead = dxp * c.hx + dzp * c.hz, lat = Math.abs(-dxp * c.hz + dzp * c.hx); if (ahead > 0 && lat < 2.4) target = Math.min(target, Math.max(0, (ahead - 4.2) * 1.2)); }
-      if (myHeads) for (const h of myHeads) { const ddx = h.x - c.x, ddz = h.z - c.z; if (ddx * ddx + ddz * ddz > 400) continue; if (c.hx * h.fx + c.hz * h.fz > -0.45) continue; const ahead = ddx * c.hx + ddz * c.hz, lat = Math.abs(-ddx * c.hz + ddz * c.hx); if (ahead < 1.2 || ahead > 17 || lat > 10) continue; const st = stOf(sigClock.t, h.off, h.group); if (st === 0 || (st === 1 && ahead > 9)) target = Math.min(target, Math.max(0, ahead - 4.5) * 1.1); }
+      if (myHeads && !window.__noSig) { let bd = 0; const cand = []; for (const h of myHeads) { const ddx = h.x - c.x, ddz = h.z - c.z; if (ddx * ddx + ddz * ddz > 400) continue; const dt2 = c.hx * h.fx + c.hz * h.fz; if (dt2 > -0.6) continue; const ahead = ddx * c.hx + ddz * c.hz, lat = Math.abs(-ddx * c.hz + ddz * c.hx); if (ahead < 1.2 || ahead > 17 || lat > 10) continue; cand.push([h, ahead, dt2]); if (dt2 < bd) bd = dt2; }
+        for (const [h, ahead, dt2] of cand) { if (dt2 > bd + 0.12) continue; const st = stOf(sigClock.t, h.off, h.group); if (st === 0 || (st === 1 && ahead > 9)) target = Math.min(target, Math.max(0, ahead - 4.5) * 1.1); } }
       for (const o of moving) { if (o === c || o.gone || o.path !== P || o.dir !== c.dir) continue; const gap = (o.s - c.s) * c.dir - 4.9; if (gap > -2 && gap < 9) target = Math.min(target, Math.max(0, gap) * 1.2); }
       c.v += (target - c.v) * Math.min(1, dt * 3); c.s += c.dir * c.v * dt;
       if (c.s > P.len || c.s < 0) { const endI = c.s > P.len ? 1 : 0; c.s = endI ? P.len : 0; const opts = endOpts(P, endI);

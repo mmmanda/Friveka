@@ -59,3 +59,21 @@ export function plateInfo(name, x, z, ux, uz, cls) {
 export const segments = () => SEGS || [];
 export function sectorDist(x, z) { if (!AR) return 1e9; let best = 1e9; for (const p of AR.sector) { const f = p.f, b = p.b; if (x < b[0] - 80 || x > b[2] + 80 || z < b[1] - 80 || z > b[3] + 80) continue; if (inP(f, x, z)) return 0;
     for (let i = 0, n = f.length / 2, j = n - 1; i < n; j = i++) { const ax = f[2 * j], az = f[2 * j + 1], dx = f[2 * i] - ax, dz = f[2 * i + 1] - az, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); best = Math.min(best, Math.hypot(x - ax - dx * u, z - az - dz * u)); } } return best; }
+
+// cruces de calles: "Calle A y Calle B" -> [{n,x,z}] más cercanos a (px,pz)
+const nrm = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+let BYNAME = null;
+const segDist = (s, t) => { const f = (px, pz, a) => { const dx = a[2] - a[0], dz = a[3] - a[1], L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / L2)); return Math.hypot(px - a[0] - u * dx, pz - a[1] - u * dz); };
+  return Math.min(f(s[0], s[1], t), f(s[2], s[3], t), f(t[0], t[1], s), f(t[2], t[3], s)); };
+export function crossings(q, px, pz) {
+  if (!SEGS) return []; const m = /^(.+?)\s+(?:y|e|esquina|esq\.?|con|&|x)\s+(.+)$/.exec(nrm(q).trim()); if (!m) return [];
+  if (!BYNAME) { BYNAME = new Map(); for (const s of SEGS) { const k = nrm(s[4]); if (k.startsWith("estacionamiento")) continue; (BYNAME.get(k) || BYNAME.set(k, []).get(k)).push(s); } }
+  const pick = p => { p = p.trim(); if (p.length < 2) return []; const out = []; for (const k of BYNAME.keys()) if (k.includes(p)) out.push(k); out.sort((a, b) => (a.startsWith(p) ? 0 : 1) - (b.startsWith(p) ? 0 : 1) || a.length - b.length); return out.slice(0, 5); };
+  const A = pick(m[1]), B = pick(m[2]); const res = [];
+  for (const ka of A) for (const kb of B) { if (ka === kb) continue; const sa = BYNAME.get(ka), sb = BYNAME.get(kb);
+    for (const s of sa) for (const t of sb) { if (Math.min(s[0], s[2]) - 8 > Math.max(t[0], t[2]) || Math.max(s[0], s[2]) + 8 < Math.min(t[0], t[2]) || Math.min(s[1], s[3]) - 8 > Math.max(t[1], t[3]) || Math.max(s[1], s[3]) + 8 < Math.min(t[1], t[3])) continue; if (segDist(s, t) > 6) continue;
+      // punto de cruce: extremo/punto de s más cercano a t
+      let bx = (s[0] + s[2]) / 2, bz = (s[1] + s[3]) / 2, bd = 1e9; for (const [x, z] of [[s[0], s[1]], [s[2], s[3]], [t[0], t[1]], [t[2], t[3]]]) { const d = Math.min(Math.hypot(x - s[0], z - s[1]), Math.hypot(x - s[2], z - s[3])) + Math.min(Math.hypot(x - t[0], z - t[1]), Math.hypot(x - t[2], z - t[3])); if (d < bd) { bd = d; bx = x; bz = z; } }
+      if (res.some(r => Math.hypot(r.x - bx, r.z - bz) < 30)) continue; res.push({ n: s[4] + ' y ' + t[4], x: bx, z: bz }); } }
+  res.sort((p, q2) => Math.hypot(p.x - px, p.z - pz) - Math.hypot(q2.x - px, q2.z - pz)); return res.slice(0, 8);
+}
