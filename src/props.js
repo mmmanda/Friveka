@@ -103,6 +103,7 @@ function plate(acc, p, c, u, y, name, ow, tow, gx, gz, cls) { // cartel tipo ban
 export const signals = { heads: [] }; // cada tesela agrega { lens:[R,Y,G], info:[{off,group,idx,st}] }
 const LC = { r: [new THREE.Color(1, .16, .12), new THREE.Color(.17, .04, .04)], y: [new THREE.Color(1, .8, .12), new THREE.Color(.2, .16, .03)], g: [new THREE.Color(.15, 1, .32), new THREE.Color(.03, .17, .07)] };
 export const LIGHTS = new Map(); // semáforos del mundo (para los autos con conductor): clave de tesela -> [{x,z,fx,fz,off,group}]
+export const sigClock = { t: 0 };
 export function stOf(t, off, group) { const tt = ((t + off + (group ? 14 : 0)) % 28 + 28) % 28; return tt < 10 ? 2 : tt < 12 ? 1 : 0; }
 export function updateSignals(propsList, t) {
   for (const pr of propsList) { const S = pr.userData.sig; if (!S) continue; let ch = false;
@@ -215,6 +216,7 @@ export function buildProps(data, ox, oz, quality = 1) {
   out.userData.cars = all; out.userData.trees = trees.map(p => [p[0] + ox, p[1] + oz]);
   out.userData.take = c => { c.gone = true; setM(c); for (const im of c.im) im.instanceMatrix.needsUpdate = true; };
   const BL = makeBalls(data, ox, oz, quality, PROP_CLS); if (BL) out.add(BL.group); out.userData.balls = BL ? BL.balls : []; let bT = 0;
+  const myHeads = LIGHTS.get(ox + ',' + oz);
   out.userData.update = (dt, px, pz) => { bT += dt; if (BL) BL.update(dt, px, pz, bT); if (!moving.length) return;
     bt += dt; const bon = Math.floor(bt * 2.5) % 2 === 0; let bch = false;
     for (const c of moving) { if (c.gone) continue; const P = c.path;
@@ -225,6 +227,7 @@ export function buildProps(data, ox, oz, quality = 1) {
       // distancia al jugador y frenado
       const dxp = px - c.x, dzp = pz - c.z, dp = Math.hypot(dxp, dzp); let target = c.v0;
       if (dp < 9) { const ahead = dxp * c.hx + dzp * c.hz, lat = Math.abs(-dxp * c.hz + dzp * c.hx); if (ahead > 0 && lat < 2.4) target = Math.min(target, Math.max(0, (ahead - 4.2) * 1.2)); }
+      if (myHeads) for (const h of myHeads) { const ddx = h.x - c.x, ddz = h.z - c.z; if (ddx * ddx + ddz * ddz > 400) continue; if (c.hx * h.fx + c.hz * h.fz > -0.45) continue; const ahead = ddx * c.hx + ddz * c.hz, lat = Math.abs(-ddx * c.hz + ddz * c.hx); if (ahead < 1.2 || ahead > 17 || lat > 10) continue; const st = stOf(sigClock.t, h.off, h.group); if (st === 0 || (st === 1 && ahead > 9)) target = Math.min(target, Math.max(0, ahead - 4.5) * 1.1); }
       for (const o of moving) { if (o === c || o.gone || o.path !== P || o.dir !== c.dir) continue; const gap = (o.s - c.s) * c.dir - 4.9; if (gap > -2 && gap < 9) target = Math.min(target, Math.max(0, gap) * 1.2); }
       c.v += (target - c.v) * Math.min(1, dt * 3); c.s += c.dir * c.v * dt;
       if (c.s > P.len || c.s < 0) { const endI = c.s > P.len ? 1 : 0; c.s = endI ? P.len : 0; const opts = endOpts(P, endI);

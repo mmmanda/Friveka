@@ -43,7 +43,7 @@ import { loadAddr, addressOf, nearestStreet } from './addr.js';
 import { createAccident } from './accident.js';
 import { createHome } from './home.js';
 import { buildWelcome } from './welcome.js';
-import { buildProps, updateSignals, makeCar, CAR_LEN } from './props.js';
+import { buildProps, updateSignals, makeCar, CAR_LEN, sigClock, LIGHTS, stOf } from './props.js';
 const { sky, sun, ground, SUN_DIR, skyMat } = initGfx(scene, renderer, COARSE);
 
 // ---- carga de teselas ----
@@ -502,7 +502,7 @@ function loop() {
   if (trip && trip.route && frame % 3 === 0) trip.pr = routeTick(dt * 3);
   if (trip && trip.polys && !trip.route && frame % 5 === 0) { const ne = nearEdge(player.x, player.z, trip.polys); if (ne) { trip.x = ne[0]; trip.z = ne[1]; if (beacon) beacon.position.set(ne[0], 250, ne[1]); } }
   if (trip) { const pr = trip.route && trip.pr; const dx = (pr ? pr.tx : trip.x) - player.x, dz = (pr ? pr.tz : trip.z) - player.z, dd = Math.hypot(trip.x - player.x, trip.z - player.z), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(Math.max(0, (pr ? pr.remaining : dd) - (trip.r || 0))); if (!trip.noEnd && (trip.polys ? pipA(player.x, player.z, trip.polys) : (trip.r || trip.t === 'county') ? inArea(trip) : dd < (drive ? 30 : 12))) endTrip('📍 Llegaste a ' + trip.n); }
-  ACC.update(dt); APT.update(dt);
+  sigClock.t = t0; ACC.update(dt); APT.update(dt);
   FIGHT.update(dt, t0, player); updatePeople(dt, t0); UB.update(dt, t0); if (started && !intro) tickEcon(dt);
   wheelStep(dt);
   applyCam(dt); if (vr) vr.update(dt, t0);
@@ -582,3 +582,4 @@ if (IS_VR) {
 window.__dbg = { patrolStart: () => patrolStart(), PAT: () => PAT, DR: () => DR, drvNew: () => drvNew(), driverTick, patrolTick, curbPoint };
 window.__r = renderer; window.__scene = scene;
 window.__tiles = tiles; window.__law = law;
+window.__sig = { LIGHTS, stOf, sigClock };
