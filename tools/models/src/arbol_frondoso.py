@@ -1,18 +1,25 @@
-# Árbol frondoso de vereda (fresno joven): tronco con raíces y horqueta, copa de lóbulos cubiertos por penachos de hojas compuestas.
-# Las hojas (miles) se modelan de verdad y se hornean sobre lóbulos y penachos; todo se repite compartiendo textura.
+# Árbol frondoso de vereda (fresno joven): tronco con raíces y 4 ramas, copa irregular de lóbulos cubiertos de hojas
+# compuestas, con folíolos sueltos (geometría) que rompen la silueta. Lóbulos y folíolos se repiten compartiendo textura.
 from kit import *
 from mathutils.bvhtree import BVHTree
+from mathutils.interpolate import poly_3d_calc
 
 def modelo(K):
-    R = random.Random(41); K.jaula = .05; K.ao = .16; K.fuerza_ao = .62
-    hojas = K.material('hojas', lambda N: dict(color=N.n('Attribute', attribute_name='hcol').outputs['Vector'], rug=.66, tinte=1))
+    R = random.Random(41); K.jaula = .045; K.ao = .12; K.fuerza_ao = 0   # la sombra propia se pinta a mano: la horneada manchaba las copias
+    hojas = K.material('hojas', lambda N: dict(color=N.n('Attribute', attribute_name='hcol').outputs['Vector'], rug=.68, tinte=1))
     def _corteza(N):
-        a = lin(0x75604b); v = N.n('Attribute', attribute_name='fibra').outputs['Vector']
+        a = lin(0x7a6450); v = N.n('Attribute', attribute_name='fibra').outputs['Vector']; z = N.xyz(N.pos())[2]
         def m(e): q = N.n('Mapping'); N.put(q.inputs['Vector'], v); q.inputs['Scale'].default_value = e; return q.outputs[0]
-        placas = N.celdas(1, 'DISTANCE_TO_EDGE', m((26, 26, 5.2))); g = N.ruido(1, 5, .65, .6, m((20, 20, 3.4))); f = N.ruido(1, 3, .6, 0, m((70, 70, 14))); man = N.ruido(1, 3, .5, 0, m((3, 3, 2)))
-        surco = N.mat('MULTIPLY', N.rango(placas, 0, .16), N.rango(g, .30, .52)); h = N.mat('ADD', surco, N.mat('MULTIPLY', f, .35))
-        col = N.mezcla(surco, mezcla(a, (0, 0, 0), .60), a); col = N.mezcla(N.rango(f, .42, .7, 0, .55), col, mezcla(a, (1, .93, .82), .28)); col = N.mezcla(N.rango(man, .45, .72, 0, .35), col, lin(0x7d7a62)); return dict(color=col, rug=.93, relieve=h, prof=.011)
+        placas = N.celdas(1, 'DISTANCE_TO_EDGE', m((22, 22, 5))); g = N.ruido(1, 5, .65, .6, m((18, 18, 3.6))); f = N.ruido(1, 3, .6, 0, m((60, 60, 16))); man = N.ruido(1, 3, .5, 0, m((4, 4, 2.4)))
+        surco = N.mat('MULTIPLY', N.rango(placas, 0, .17), N.rango(g, .30, .52)); h = N.mat('ADD', surco, N.mat('MULTIPLY', f, .3))
+        col = N.mezcla(surco, mezcla(a, (0, 0, 0), .66), mezcla(a, (1, .93, .82), .08)); col = N.mezcla(N.rango(f, .45, .7, 0, .5), col, mezcla(a, (1, .93, .82), .28)); col = N.mezcla(N.rango(man, .48, .68, 0, .55), col, lin(0x8c8a76))
+        col = N.mezcla(N.rango(z, 1.9, 2.9, 0, .45), col, mezcla(a, (0, 0, 0), .78)); col = N.mezcla(N.rango(z, .02, .22, .45, 0), col, lin(0x3d3228))
+        return dict(color=col, rug=.93, relieve=h, prof=.012)
     corteza = K.material('corteza_fresno', _corteza)
+    def pintar(o, col):
+        a = o.data.attributes.new('hcol', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', [float(c) for f in col for c in f[:3]]); return o
+    A, B, C = lin(0x35692c), lin(0x508b39), lin(0x8db451)
+    def verde(t): t = max(0, min(1, t)); return mezcla(A, B, t * 2) if t < .5 else mezcla(B, C, t * 2 - 1)
 
     # ================= madera: tronco y ramas =================
     def tubo(ejes, seg, lobulos=None, corte=99, **kw):
@@ -26,106 +33,146 @@ def modelo(K):
         for i in range(n - 1):
             for q in range(seg): t = (q + 1) % seg; F.append((i * seg + q, i * seg + t, (i + 1) * seg + t, (i + 1) * seg + q)); w = [2 * pi / seg * ejes[j][3] for j in (i, i + 1)]; m = seg / 2 - (0 if i < corte else 40); U.append([((q - m) * w[0], Ls[i]), ((q + 1 - m) * w[0], Ls[i]), ((q + 1 - m) * w[1], Ls[i + 1]), ((q - m) * w[1], Ls[i + 1])])
         o = K.pieza(V, F, corteza, uvs=U, suave=80, **kw); a = o.data.attributes.new('fibra', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', [c for f in fib for c in f]); return o
-    raiz = lambda i, a: 1 + (.17, .09, .035, .015)[min(i, 3)] * cos(3 * a + .6) + (.12, .07, .03, .025)[min(i, 3)] * cos(2 * a + 1)
-    tronco = tubo([(0, 0, 0, .205), (.0, .0, .09, .152), (.004, 0, .30, .122), (.022, .006, .85, .108), (.03, .012, 1.45, .100), (.012, .012, 1.95, .104), (-.01, .0, 2.25, .098), (-.03, -.02, 2.60, .074), (-.02, -.01, 3.05, .055)], 10, raiz, corte=4, nombre='tronco')
-    rama = tubo([(-.02, 0, 1.93, .080), (.075, 0, 2.10, .070), (.21, .01, 2.36, .056), (.42, .02, 2.72, .046), (.74, 0, 3.25, .030)], 7, nombre='rama', detalle=1, uv=.9)
-    def giro(ang, dz, s=1, inc=0): return Matrix.Translation((-.0, 0, 1.93 + dz)) @ Matrix.Rotation(radians(ang), 4, 'Z') @ Matrix.Rotation(radians(inc), 4, 'Y') @ Matrix.Scale(s, 4) @ Matrix.Translation((0, 0, -1.93))
-    rama.matrix_world = giro(-52, .02); K.P[rama.name]['cop'] += [giro(a, dz, s, inc) @ rama.matrix_world.inverted() for a, dz, s, inc in ((74, .16, .95, 6), (196, -.10, 1.04, 3), (292 - 30, .30, .82, -6))]
+    raiz = lambda i, a: 1 + (.20, .10, .035, .015)[min(i, 3)] * cos(3 * a + .6) + (.13, .08, .03, .025)[min(i, 3)] * cos(2 * a + 1)
+    tubo([(0, 0, 0, .215), (.0, .0, .09, .156), (.004, 0, .30, .126), (.022, .006, .85, .112), (.032, .012, 1.45, .104), (.012, .012, 1.92, .108), (-.02, .0, 2.35, .096), (-.06, -.02, 2.95, .080), (-.03, -.01, 3.7, .048)], 10, raiz, corte=4, nombre='tronco', uv=.95)
+    rama = tubo([(-.01, 0, 1.82, .080), (.12, 0, 2.08, .064), (.36, .01, 2.40, .052), (.66, .0, 2.78, .042), (1.05, .03, 3.45, .026)], 7, nombre='rama', uv=.5, detalle=1)
+    def giro(ang, dz, s=1, inc=0): return Matrix.Translation((0, 0, 1.93 + dz)) @ Matrix.Rotation(radians(ang), 4, 'Z') @ Matrix.Rotation(radians(inc), 4, 'Y') @ Matrix.Scale(s, 4) @ Matrix.Translation((0, 0, -1.93))
+    rama.matrix_world = giro(-12, -.02); K.P[rama.name]['cop'] += [giro(a, dz, s, inc) @ rama.matrix_world.inverted() for a, dz, s, inc in ((97, .26, .92, 3), (181, .02, 1.05, 7), (263, .16, .96, -3))]
 
-    # cicatrices de poda horneadas en el tronco
-    leno, labio = K.madera(0xa98c66, eje='Z', veta=.6), K.pintura(0x6b5846, brillo=.85)
-    for x, y, z, rz, e in ((.028, -.090, 1.36, 0, 1), (.105, .04, 1.02, 100, .8)): K.solo_relieve(K.torno([(0, .004), (.026 * e, .005), (.029 * e, .010)], (x, y, z), leno, 16, rot=(90, 0, rz), nombre='poda'), K.torno([(.025 * e, .004), (.030 * e, .015), (.038 * e, .016), (.047 * e, .008), (.054 * e, -.012)], (x, y, z), labio, 18, rot=(90, 0, rz), nombre='labio'))
+    # una cicatriz de poda chica, horneada en el tronco
+    leno, labio = K.madera(0x8a725a, eje='Z', veta=.4), K.pintura(0x6e5b49, brillo=.85)
+    x, y, z, e = .030, -.102, 1.34, .62
+    K.solo_relieve(K.torno([(0, .004), (.026 * e, .005), (.029 * e, .009)], (x, y, z), leno, 14, rot=(90, 0, 0), nombre='poda'), K.torno([(.025 * e, .004), (.033 * e, .013), (.043 * e, .009), (.054 * e, -.012)], (x, y, z), labio, 16, rot=(90, 0, 0), nombre='labio'))
 
-    # ================= hojas: se dibujan en un plano (u, v, altura) y se apoyan sobre la pieza baja =================
-    A, B, C = lin(0x32652b), lin(0x508a3a), lin(0x8ab350)
-    def follaje_alto(apoyo, ramitas, fondo, luzb=0):
-        V, F, col = [], [], []
-        def hoja(x, y, h, ang, l, w, tono, sube):
-            c, s = cos(ang), sin(ang); b = len(V); cc = mezcla(A, B, min(1, tono * 2)) if tono < .5 else mezcla(B, C, min(1, tono * 2 - 1))
-            # dos mitades plegadas sobre la nervadura
+    # ================= lóbulos (icosaedro deforme, radio 1) con las hojas horneadas =================
+    lat = math.atan(.5)
+    def sph(la, lo): return Vector((cos(la) * cos(lo), cos(la) * sin(lo), sin(la)))
+    def lobulo(nombre, semilla, tono, uv, n=92, detalle=3):
+        q = random.Random(semilla)
+        V = [sph(pi / 2, 0)] + [sph(lat, 2 * pi * i / 5) for i in range(5)] + [sph(-lat, 2 * pi * (i + .5) / 5) for i in range(5)] + [sph(-pi / 2, 0)]
+        V = [v * q.uniform(.86, 1.06) for v in V]; U = lambda i: 1 + i % 5; L = lambda i: 6 + i % 5; h = .9; F, UV = [], []
+        for i in range(5):
+            caras = [(0, U(i), U(i + 1)), (U(i), L(i), U(i + 1)), (U(i + 1), L(i), L(i + 1)), (L(i), 11, L(i + 1))]
+            net = [[(i + .5, 2 * h), (i, h), (i + 1, h)], [(i, h), (i + .5, 0), (i + 1, h)], [(i + 1, h), (i + .5, 0), (i + 1.5, 0)], [(i + .5, 0), (i + 1, -h), (i + 1.5, 0)]]
+            for f, uvf in zip(caras, net): # cada cara se abomba con un punto en el centro: silueta redonda y con bultos
+                m = len(V); V.append((V[f[0]] + V[f[1]] + V[f[2]]).normalized() * q.uniform(.95, 1.13)); cu = (sum(u for u, v in uvf) / 3, sum(v for u, v in uvf) / 3)
+                du, dv = (-3.0, -3.0) if i >= 3 else (0, 0)
+                for e in range(3): F.append((f[e], f[(e + 1) % 3], m)); UV.append([(u + du, v + dv) for u, v in (uvf[e], uvf[(e + 1) % 3], cu)])
+        o = K.pieza(V, F, hojas, uvs=UV, nombre=nombre, suave=80, uv=uv, detalle=detalle); bv = BVHTree.FromPolygons(V, F)
+        def sup(d): d = d.normalized(); return bv.ray_cast(d * 3, -d)[0]
+        W, FW, col = [], [], []
+        def hoja(ap, x, y, hh, ang, l, w, t, sube):
+            c, s = cos(ang), sin(ang); b = len(W)
             for lado in (1, -1):
-                for t, q in ((0, 0), (.5, 0), (1, 0), (.68, .74), (.34, 1), (.1, .55)):
-                    dx, dy = t * l, lado * q * w / 2; V.append(apoyo(x + dx * c - dy * s, y + dx * s + dy * c, h + sube * t * (1.25 - t * .6) + q * w * .20)); k = (.80 if q == 0 else 1.0) * (1.06 if lado > 0 else .92); col.append([min(1, e * k) for e in cc])
-            for j, inv in ((0, 0), (6, 1)):
-                for f in ((0, 1, 4, 5), (1, 2, 3, 4)): g = [b + j + e for e in f]; F.append(g[::-1] if inv else g)
-        for x, y, ang, L, pares, l, w, h, tono in ramitas: # hoja compuesta: raquis con pares de folíolos y uno terminal
-            curva = R.uniform(-.35, .35)
-            for i in range(pares + 1):
-                t = i / pares; a = ang + curva * t; px, py = x + L * t * cos(ang + curva * t / 2), y + L * t * sin(ang + curva * t / 2); hh = h + .012 * sin(pi * t) ; k = 1 - .25 * abs(t - .45)
-                for lado in ((1, -1) if i < pares else (0,)): hoja(px, py, hh + R.uniform(-.003, .003), a + lado * R.uniform(.75, 1.05) + R.uniform(-.12, .12), l * k * R.uniform(.88, 1.1), w * R.uniform(.88, 1.1), max(0, min(1, tono + R.uniform(-.16, .16) + .12 * t)), R.uniform(-.002, .014))
-        b = len(V); V += [apoyo(x, y, -.022) for x, y in fondo[0]]; F += [[b + e for e in f] for f in fondo[1]]; col += [mezcla(A, (0, 0, 0), .45)] * len(fondo[0])
-        o = K.pieza(V, F, hojas, nombre='hojas_alta'); a = o.data.attributes.new('hcol', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', [c for f in col for c in f[:3]]); return o
-    def disco(r, n=28, m=9):
-        P = [(0, 0)] + [(r * j / m * cos(2 * pi * i / n), r * j / m * sin(2 * pi * i / n)) for j in range(1, m + 1) for i in range(n)]
-        return P, [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)] + [(1 + (j - 1) * n + i, 1 + j * n + i, 1 + j * n + (i + 1) % n, 1 + (j - 1) * n + (i + 1) % n) for j in range(1, m) for i in range(n)]
+                for tt, qq in ((0, 0), (.5, 0), (1, 0), (.68, .74), (.34, 1), (.1, .55)):
+                    dx, dy = tt * l, lado * qq * w / 2; W.append(ap(x + dx * c - dy * s, y + dx * s + dy * c, hh + sube * tt * (1.25 - tt * .6) + qq * w * .2)); k = (1.3 if qq == 0 else .92) * (1.07 if lado > 0 else .88); col.append([min(1, e * k) for e in verde(t)])
+                for j, inv in ((0, 0), (6, 1)):
+                    for f in ((0, 1, 4, 5), (1, 2, 3, 4)): g = [b + j + e for e in f]; FW.append(g[::-1] if inv else g)
+        for k in range(n):
+            zz = 1 - 2 * (k + .5) / n; a = k * 2.39996 + q.uniform(-.2, .2); d = Vector((sqrt(1 - zz * zz) * cos(a), sqrt(1 - zz * zz) * sin(a), zz))
+            e1 = d.orthogonal().normalized(); e2 = d.cross(e1); capa = q.random()
+            def ap(x, y, hh, d=d, e1=e1, e2=e2): v = (d + e1 * x + e2 * y).normalized(); p = sup(v); return tuple(p + v * hh)
+            ang = q.uniform(0, 6.28); Lr = q.uniform(.42, .54); curva = q.uniform(-.35, .35); t0 = tono + .42 * capa + .20 * d.z - .20
+            for i in range(4):
+                t = i / 3; ad = ang + curva * t; px, py = Lr * (t - .5) * cos(ang + curva * t / 2), Lr * (t - .5) * sin(ang + curva * t / 2); hh = -.008 + .045 * capa
+                for lado in ((1, -1) if i < 3 else (0,)): hoja(ap, px, py, hh + q.uniform(-.003, .003), ad + lado * q.uniform(.8, 1.1), .275 * q.uniform(.85, 1.12), .140 * q.uniform(.88, 1.12), t0 + q.uniform(-.10, .10) + .08 * t, q.uniform(-.002, .016))
+        b = len(W); W += [tuple(v * .962) for v in V]; FW += [[b + e for e in f] for f in F]; col += [verde(tono - .44 + .12 * v.z) for v in V]   # fondo más oscuro: cada hoja se recorta
+        al = pintar(K.pieza(W, FW, hojas, nombre=nombre + '_alta'), col)
+        K.version_alta(o, al); o['fondo'] = len(W) - len(V); return o
+    lob = lobulo('lob', 5, .54, .92, n=86)
+    chico = lobulo('lob_chico', 9, .50, .55, n=64, detalle=1)
 
-    # ---- lóbulo: cúpula de borde irregular (radio 1), siempre visible
-    n = 5; T1, T2 = .82, 1.62; r_ = [1.0, .95, 1.03, .97, 1.02]; r2 = [.98, 1.04, .94, 1.0, 1.05]
-    def pol(t, a, r=1): return Vector((sin(t) * cos(a), sin(t) * sin(a), cos(t))) * r
-    V = [pol(0, 0, .98)] + [pol(T1, 2 * pi * i / n, r_[i]) for i in range(n)] + [pol(T2, 2 * pi * (i + .5) / n, r2[i]) for i in range(n)]
-    F = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)] + [f for i in range(n) for f in ((1 + i, 1 + n + i, 1 + (i + 1) % n), (1 + (i + 1) % n, 1 + n + i, 1 + n + (i + 1) % n))]
-    def pl(v): t = v.normalized().angle(Vector((0, 0, 1)), 0); a = atan2(v.y, v.x); return (t * cos(a), t * sin(a))
-    lob = K.pieza(V, F, hojas, uvs=[[pl(V[i]) for i in f] for f in F], nombre='lobulo', suave=80, uv=.5); bl = BVHTree.FromPolygons(V, F)
-    def ap_l(x, y, h):
-        t = min(hypot(x, y), 2.2); d = pol(t, atan2(y, x)); q = None; tt = t
-        while q is None: e = pol(tt, atan2(y, x)); q = bl.ray_cast(e * 3, -e)[0]; tt -= .03
-        return tuple(d * (q.length + h))
-    rl = []
-    for k in range(230):
-        t = 1.74 * sqrt((k + .5) / 230); a = k * 2.39996 + R.uniform(-.2, .2); capa = R.random(); rl.append((t * cos(a), t * sin(a), a + R.uniform(-.8, .8), R.uniform(.24, .32), 3, .165, .080, -.012 + .034 * capa, .20 + .60 * capa))
-    rl.sort(key=lambda q: q[7]); K.version_alta(lob, follaje_alto(ap_l, rl, disco(1.9)))
+    # ================= armado de la copa: (x, y, z, radio, achatado) =================
+    LOB = [(.30, .05, 5.68, .80, .86), (-.72, -.20, 5.20, .92, .84), (.96, .26, 4.98, .86, .82), (-1.52, .12, 4.25, .78, .80), (-.80, -.90, 3.92, .86, .80),
+           (1.56, -.08, 3.82, .78, .78), (.82, .84, 3.75, .86, .80), (-.72, .88, 3.66, .86, .80), (.10, -.05, 4.22, 1.28, .96)]
+    CHICOS = [(.74, -.90, 4.08, .82, .80), (.22, -.76, 4.92, .84, .80), (-.18, .76, 5.00, .86, .82), (-1.12, -.28, 3.20, .62, .76), (.82, -.22, 3.10, .58, .76)]
+    TODOS = LOB + CHICOS
+    def M_lob(l, a): return Matrix.Translation(l[:3]) @ Matrix.Rotation(R.uniform(-.3, .3), 4, 'X') @ Matrix.Rotation(R.uniform(-.3, .3), 4, 'Y') @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Diagonal((l[3], l[3], l[3] * l[4], 1))
+    ML = [M_lob(l, R.uniform(0, 6.28)) for l in LOB]; MC = [M_lob(l, R.uniform(0, 6.28)) for l in CHICOS]
+    def dentro(p, j, k=1.0): l = TODOS[j]; d = p - Vector(l[:3]); return sqrt(d.x ** 2 + d.y ** 2 + (d.z / l[4]) ** 2) / l[3] < k
 
-    # ---- penachos: estrellas plegadas de hojas (cada punta es una hoja compuesta)
-    def penacho(nombre, puntas, rad, tono, detalle, semilla, uv):
-        q = random.Random(semilla); m = len(puntas); a0 = [2 * pi * (i + q.uniform(-.13, .13)) / m for i in range(m)]; V = [Vector((0, 0, .15 * rad))]; ang = []
-        for i in range(m):
-            b = a0[(i + 1) % m] + (2 * pi if i == m - 1 else 0); V.append(Vector((rad * puntas[i] * cos(a0[i]), rad * puntas[i] * sin(a0[i]), -rad * q.uniform(.24, .36)))); c = (a0[i] + b) / 2; V.append(Vector((rad * .57 * cos(c), rad * .57 * sin(c), -rad * .30)))
-        F = [(0, 1 + i, 1 + (i + 1) % (2 * m)) for i in range(2 * m)]; o = K.pieza(V, F, hojas, uvs=[[(V[i].x, V[i].y) for i in f] for f in F], nombre=nombre, suave=80, detalle=detalle, uv=uv); bv = BVHTree.FromPolygons(V, F)
-        def ap(x, y, h):
-            z = bv.ray_cast(Vector((x, y, 2)), Vector((0, 0, -1)))[0]
-            if z is None: z = bv.find_nearest(Vector((x, y, -.2 * rad)))[0]
-            return (x, y, z.z + h)
-        L = []
-        for i in range(m): # abajo rellenos en los valles, arriba una hoja compuesta por punta y un cogollo claro
-            c = (a0[i] + a0[(i + 1) % m] + (2 * pi if i == m - 1 else 0)) / 2
-            L += [(.10 * rad * cos(c), .10 * rad * sin(c), c + q.uniform(-.2, .2), rad * .46, 3, .125, .060, -.006, tono - .22)]
-        for i in range(m): L += [(.10 * rad * cos(a0[i]), .10 * rad * sin(a0[i]), a0[i], rad * (puntas[i] - .10) - .09, 4 if puntas[i] > .85 else 3, .140, .066, .008, tono + q.uniform(-.06, .1))]
-        for i in range(4): a = i * pi / 2 + q.uniform(-.4, .4); L += [(0, 0, a, rad * .26, 2, .095, .050, .026, tono + .2)]
-        K.version_alta(o, follaje_alto(ap, L, disco(rad * 1.1))); return o
-    PM = [penacho('penacho_m1', (1, .84, .95, .8, .9), .50, .56, 1, 3, 1.0), penacho('penacho_m2', (.95, .8, 1, .86, .82), .50, .30, 1, 8, .9)]
-    PC = [penacho('penacho_c1', (1, .82, .92, .78), .40, .60, 0, 5, 1.1), penacho('penacho_c2', (.84, 1, .8, .95), .40, .32, 0, 11, 1.0)]
+    # ================= folíolos sueltos (geometría): tres tonos + los del nivel medio =================
+    LL, WW = .28, .135
+    PERF = ((0, 0, 0), (.22, .40, .014), (.55, .49, .010), (1, 0, -.028))   # (largo, semiancho, caída)
+    def ancho(t): return float(np.interp(t, [p[0] for p in PERF], [p[1] for p in PERF])) * WW
+    def alto_h(t): return float(np.interp(t, [p[0] for p in PERF], [p[2] for p in PERF]))
+    def foliolo(nombre, tono, detalle, uv):
+        V = [(0, 0, 0)] + [(LL * t, lado * w * WW, h) for lado in (1, -1) for t, w, h in PERF[1:3]] + [(LL, 0, PERF[3][2])]   # 0, I1, I2, D1, D2, punta
+        F = [(0, 3, 1), (1, 3, 4), (1, 4, 2), (2, 4, 5)]
+        o = K.pieza(V, F, hojas, uvs=[[(V[i][0], V[i][1]) for i in f] for f in F], nombre=nombre, suave=80, detalle=detalle, uv=uv)
+        # versión de horneado: nervio central claro, nervaduras y borde
+        W, FW, col = [], [], []; qs = (-1.06, -.6, -.09, 0, .09, .6, 1.06); ts = (0, .07, .15, .22, .30, .38, .46, .55, .63, .71, .79, .86, .93, 1)
+        nt = len(ts) - 1
+        for i, t in enumerate(ts):
+            for q in qs:
+                W.append((LL * t, q * ancho(t), alto_h(t) - (1 - abs(min(1, abs(q)))) * .006))
+                ner = .14 if (i - int(abs(q) * 3)) % 3 == 0 and abs(q) > .1 else 0
+                e = verde(tono + .10 * t + ner - (.10 if abs(q) > 1 else 0)); k = (1.4 if abs(q) < .05 else 1.0) * (1.05 if q > 0 else .9); col.append([min(1, c * k) for c in e])
+        m = len(qs)
+        for i in range(nt):
+            for j in range(m - 1): a = i * m + j; FW.append((a, a + m, a + m + 1, a + 1))
+        al = pintar(K.pieza(W, FW, hojas, nombre=nombre + '_alta'), col); K.version_alta(o, al); return o
+    FOL = [foliolo('fol_claro', .66, 0, 2.0), foliolo('fol_medio', .50, 0, 2.0), foliolo('fol_oscuro', .28, 0, 2.0), foliolo('fol_nivel1', .52, 1, 1.4)]
 
-    # ================= armado de la copa =================
-    LOB = [(.15, .05, 5.42, .98), (-1.0, -.20, 5.00, .95), (.05, -.82, 4.95, .92), (1.02, .10, 4.78, 1.0), (-.10, .82, 4.88, .95), (-1.42, .30, 4.02, .92), (-.70, -1.0, 3.85, .92), (.74, -.95, 3.95, .93), (1.40, .32, 3.78, .87), (.10, 1.10, 3.90, .93)]
-    centro = Vector((0, 0, 4.15)); LC = [(Vector(l[:3]), l[3]) for l in LOB]
-    def orientar(p, d, rollo, s): return Matrix.Translation(p) @ Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4() @ Matrix.Rotation(rollo, 4, 'Z') @ Matrix.Diagonal((*s, 1))
-    ML = [orientar(c, (c - centro) + Vector((0, 0, .25 if c.z > 4.4 else -.38)), R.uniform(0, 6.28), (r, r * R.uniform(.94, 1.06), r)) for c, r in LC]
-    ML += [orientar(Vector((0, 0, 3.75)), Vector((.05, 0, -1)), .4, (1.95, 1.68, 1.02)), orientar(Vector((0, 0, 3.9)), Vector((0, 0, 1)), 1.1, (1.92, 1.62, 1.72))] # panza y corazón: cierran los huecos entre lóbulos
-    ejes = [(M.to_3x3() @ Vector((0, 0, 1))).normalized() for M in ML]
     # puntos de apoyo: superficie exterior de la unión de lóbulos, repartidos parejo
     cand = []
-    for i, (c, r) in enumerate(LC):
-        for k in range(420):
-            z = 1 - 2 * (k + .5) / 420; a = k * 2.39996 + i; d = Vector((sqrt(1 - z * z) * cos(a), sqrt(1 - z * z) * sin(a), z)); p = c + d * r
-            if any((p - c2).length < r2_ * .99 for j, (c2, r2_) in enumerate(LC) if j != i) or d.angle(ejes[i]) > 1.42: continue
-            hueco = min((p - c2).length - r2_ for j, (c2, r2_) in enumerate(LC) if j != i); cand.append((p, (d + (p - centro).normalized() * .3).normalized(), hueco))
-    for k in range(260): # panza
-        t = 1.35 * sqrt((k + .5) / 260); a = k * 2.39996; v = pol(t, a); p = ML[-2] @ v
-        if all((p - c2).length > r2_ * .97 for c2, r2_ in LC): cand.append((p, (ML[-2].to_3x3().inverted().transposed() @ v).normalized(), .15))
-    R.shuffle(cand); elegidos = [cand[0]]; dist = [(p - cand[0][0]).length for p, _, _ in cand]
-    NM, NC = 44, 236
-    while len(elegidos) < min(NM + NC, len(cand)):
-        j = max(range(len(cand)), key=lambda t: dist[t] * (1 if cand[t][1].z > -.35 else .75)); elegidos.append(cand[j]); q = cand[j][0]; dist = [min(e, (p - q).length) for e, (p, _, _) in zip(dist, cand)]
-    lugares = {o.name: [] for o in PM + PC}
-    for k, (p, d, hueco) in enumerate(elegidos): # claros en lo alto de cada lóbulo, oscuros en los huecos y abajo
-        g = k < NM; sombra = (d.z * .5 + (p.z - 4.2) * .22 + min(hueco, .5) * 1.7 - .52 + R.uniform(-.18, .18)) < 0; o = (PM if g else PC)[1 if sombra else 0]; e = (R.uniform(1.0, 1.35) if g else R.uniform(.8, 1.2)); dd = d + Vector((R.gauss(0, .26), R.gauss(0, .26), R.gauss(0, .2)))
-        lugares[o.name].append(orientar(p + d * (R.uniform(-.12, .0) if g else R.uniform(-.08, .08)), dd, R.uniform(0, 6.28), (e, e, e * R.uniform(.9, 1.3))))
-    grupos = [(lob, ML)] + [(o, lugares[o.name]) for o in PM + PC]
+    piel = [(M, BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [list(q.vertices) for q in o.data.polygons])) for o, L in ((lob, ML), (chico, MC)) for M in L]
+    for i, (M, bv) in enumerate(piel):
+        for k in range(260):
+            z = 1 - 2 * (k + .5) / 260; a = k * 2.39996 + i; d = Vector((sqrt(1 - z * z) * cos(a), sqrt(1 - z * z) * sin(a), z))
+            p = M @ bv.ray_cast(d * 3, -d)[0]
+            if any(dentro(p, j, .93) for j in range(len(TODOS)) if j != i): continue
+            cand.append((p, (M.to_3x3().inverted().transposed() @ d).normalized()))
+    R.shuffle(cand)
+    def repartir(n, c):
+        el = [c[0]]; dist = [(p - c[0][0]).length for p, _ in c]
+        while len(el) < n: j = max(range(len(c)), key=lambda t: dist[t]); el.append(c[j]); q = c[j][0]; dist = [min(e, (p - q).length) for e, (p, _) in zip(dist, c)]
+        return el
+    N_RAM, N_MED = 116, 22
+    ramas = repartir(N_RAM + N_MED, cand); R.shuffle(ramas)
+    lugares = [[], [], [], []]
+    def marco(p, x, n, roll, s):
+        x = x.normalized(); z = (n - x * n.dot(x)).normalized(); z = Matrix.Rotation(roll, 3, x) @ z; y = z.cross(x)
+        return Matrix(((x.x, y.x, z.x, p.x), (x.y, y.y, z.y, p.y), (x.z, y.z, z.z, p.z), (0, 0, 0, 1))) @ Matrix.Scale(s, 4)
+    for k, (p, n) in enumerate(ramas):
+        abajo = Vector((0, 0, -1)) - n * (-n.z); abajo = abajo.normalized() if abajo.length > .2 else n.orthogonal().normalized()
+        t = Matrix.Rotation(R.uniform(-1.9, 1.9), 3, n) @ abajo; el = R.uniform(.20, .80) + .30 * max(0, n.z - .4); eje = t * cos(el) + n * sin(el)
+        base = p + n * R.uniform(-.03, .025) - eje * .05
+        if k >= N_RAM: # nivel medio: dos folíolos grandes
+            for lado in (1, -1): lugares[3].append(marco(base, Matrix.Rotation(lado * R.uniform(.45, .75), 3, n) @ eje, n, R.uniform(-.5, .5), R.uniform(.95, 1.2)))
+            continue
+        luz = n.z * .55 + (p.z - 4.3) * .28 + R.uniform(-.55, .55); g = 0 if luz > .28 else 1 if luz > -.38 else 2
+        s = R.uniform(.82, 1.12)
+        for j, (lado, av) in enumerate(((0, .10), (1, .02), (-1, .05))):
+            d = Matrix.Rotation(lado * R.uniform(.80, 1.15), 3, n) @ eje
+            lugares[g].append(marco(base + eje * av, d, n, R.uniform(-.6, .6), s * (1.08 if j == 0 else .92)))
+
+    def normales_de_horneado(o, al):
+        '''la versión de horneado lleva normales redondeadas (no las de cada cara): el relieve horneado borra las facetas del lóbulo'''
+        me = o.data; me.update(); P = [v.co.copy() for v in me.vertices]; F = [list(q.vertices) for q in me.polygons]; vn = [Vector(v.normal) for v in me.vertices]; bv = BVHTree.FromPolygons(P, F); N = []
+        for i, v in enumerate(al.data.vertices):
+            co, _, f, _ = bv.find_nearest(v.co); n = sum((vn[j] * q for j, q in zip(F[f], poly_3d_calc([P[j] for j in F[f]], co))), Vector()).normalized(); a = (i // 12) * 2.39996   # leve inclinación distinta por hoja
+            N.append((n + Vector((cos(a), sin(a), cos(2.7 * a))) * (.09 if i < o['fondo'] else 0)).normalized())
+        al.data.polygons.foreach_set('use_smooth', [True] * len(al.data.polygons)); al.data.normals_split_custom_set_from_vertices(N)
+
     # ajuste fino: la copa entra justo en 4,6 × 4,0 m y termina en 6,4 m
-    pts = np.array([tuple(M @ v.co) for o, L in grupos for M in L for v in o.data.vertices]); mn, mx = pts.min(0), pts.max(0); W, D, H = K.ficha['medidas']; sx, sy = W / (mx[0] - mn[0]), D / (mx[1] - mn[1]); z0 = 2.38; sz = (H - z0) / (mx[2] - mn[2])
-    AJ = Matrix.Translation((-(mn[0] + mx[0]) / 2 * sx, -(mn[1] + mx[1]) / 2 * sy, z0 - mn[2] * sz)) @ Matrix.Diagonal((sx, sy, sz, 1)); print('ajuste copa', round(sx, 3), round(sy, 3), round(sz, 3), {o.name: len(L) for o, L in grupos})
+    grupos = [(lob, ML), (chico, MC)] + list(zip(FOL, lugares))
+    pts = np.array([tuple(M @ v.co) for o, L in grupos for M in L for v in o.data.vertices]); mn, mx = pts.min(0), pts.max(0); W, D, H = K.ficha['medidas']; sx, sy = W / (mx[0] - mn[0]), D / (mx[1] - mn[1]); z0 = 2.30; sz = (H - z0) / (mx[2] - mn[2])
+    AJ = Matrix.Translation((-(mn[0] + mx[0]) / 2 * sx, -(mn[1] + mx[1]) / 2 * sy, z0 - mn[2] * sz)) @ Matrix.Diagonal((sx, sy, sz, 1)); print('ajuste copa', round(sx, 3), round(sy, 3), round(sz, 3), [len(L) for o, L in grupos])
+    # la copia que se hornea de cada pieza tiene que estar despejada: lóbulos arriba y al costado, folíolos lejos de ambos
+    grupos = [(o, [AJ @ M for M in L]) for o, L in grupos]
+    grupos[0][1].sort(key=lambda M: -M.translation.z); grupos[1][1].sort(key=lambda M: M.translation.z)
+    libres = [grupos[0][1][0], grupos[1][1][0]]; usados = []
+    for o, L in grupos[2:]:
+        def aire(M):
+            c = M @ Vector((LL / 2, 0, 0)); d = min((c - Q.translation).length - Q.to_scale().x * 1.15 for Q in libres)
+            return min([d] + [(c - u).length - .35 for u in usados]) + .08 * c.z
+        j = max(range(len(L)), key=lambda i: aire(L[i])); L.insert(0, L.pop(j)); usados.append(L[0] @ Vector((LL / 2, 0, 0)))
     for o, L in grupos:
-        W0 = AJ @ L[0]; K.P[o.name]['alta'].matrix_world = W0; o.matrix_world = W0; inv = W0.inverted(); K.P[o.name]['cop'] += [AJ @ M @ inv for M in L[1:]]; K.follaje(o, (0, 0, 4.0), .45)
+        W0 = L[0]; o.data.transform(W0)   # en la malla y no en el objeto: un objeto no admite el sesgo del ajuste
+        if K.P[o.name]['alta']: K.P[o.name]['alta'].data.transform(W0)
+        if o.name.startswith('lob'): normales_de_horneado(o, K.P[o.name]['alta'])
+        inv = W0.inverted(); K.P[o.name]['cop'] += [M @ inv for M in L[1:]]; K.follaje(o, (0, 0, 3.3), .55)
     K.vista('desde abajo', (1.5, -2.6, 1.5), (0, 0, 3.1), 60)
     K.vista('copa de cerca', (2.6, -4.2, 3.4), (.5, 0, 4.1), 32)
     K.vista('tronco', (.9, -2.2, 1.5), (0, 0, 1.05), 48)
