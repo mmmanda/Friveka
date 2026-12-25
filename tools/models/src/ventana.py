@@ -87,6 +87,14 @@ def revoque(K):
         chorro = y_(N, N.rango(N.ruido(1, 3, .6, 0, N.coord((26, 26, 2.2))), .5, .72), N.rango(x, .62, .80), N.rango(p[2], .100, .085, 0, 1))
         col = N.mezcla(N.mat('MULTIPLY', chorro, .45), col, lin(0x9a968b)); col = N.mezcla(N.mat('MULTIPLY', o_(N, junta, got), .75), col, lin(0x8f8c83))
         col = N.mezcla(N.mat('MULTIPLY', N.borde(.005), .3), col, mezcla(a, (1, 1, 1), .45))
+        # sombra bajo la nariz y bajo cada escalón de la moldura, y sellador donde apoya el marco
+        bajo = y_(N, N.rango(p[2], .097, .103, 1, 0), N.rango(p[2], .040, .100, .5, 1)); fino = N.rango(p[2], .020, .036, 1, 0)
+        col = N.mezcla(N.mat('MULTIPLY', bajo, .55), col, lin(0x77736a))
+        col = N.mezcla(N.mat('MULTIPLY', y_(N, cerca_de(N, p[2], .099, .007), N.rango(p[1], -.075, -.065, 0, 1)), .5), col, lin(0x615e57))
+        # la piedra del alféizar es un poco más cálida y moteada que el aluminio
+        col = N.mezcla(N.mat('MULTIPLY', N.rango(p[2], .148, .160, 1, 0), N.rango(N.ruido(22, 3, .6), .35, .68, .18, .46)), col, lin(0xaea48f)); col = N.mezcla(N.mat('MULTIPLY', fino, .3), col, mezcla(a, (1, 1, 1), .5))
+        sello = y_(N, cerca_de(N, p[2], .150, .005), cerca_de(N, p[1], -.022, .012), N.rango(x, .775, .790, 1, 0))
+        col = N.mezcla(N.mat('MULTIPLY', sello, .8), col, lin(0x6d6b66))
         return dict(color=col, rug=.85, relieve=N.mat('ADD', g, m), prof=.0009)
     return K.material('alfeizar', f)
 
@@ -110,22 +118,32 @@ def vidrio_img():
             borde = .17 if lado > 0 else .23
             # caen rectas arriba y se ciñen a media altura
             for j in range(0, H, 3):
-                z = ZH0 + (H - j) / EP; cin = 1 - .42 * math.exp(-((z - .66) / .26) ** 2)
+                z = ZH0 + (H - j) / EP; cin = 1 - .36 * math.exp(-((z - .66) / .22) ** 2)
                 if u < borde * cin:
-                    k = .55 + .45 * pl; d.line((xx, j, xx, j + 3), fill=(int(206 * k), int(198 * k), int(180 * k), int(150 - 60 * (u / borde) ** 3)))
+                    k = .55 + .45 * pl; d.line((xx, j, xx, j + 3), fill=(int(206 * k), int(198 * k), int(180 * k), int((160 - 60 * (u / borde) ** 3) * min(1, (borde * cin - u) / .025 + .25))))
+        # alzapaño que ciñe la cortina
+        xa, xb = sorted((X(lado * (HI - .03)), X(lado * (HI - .03 - borde * .66))))
+        d.rounded_rectangle((xa, Y(.682), xb, Y(.652)), 4, fill=(128, 124, 112, 170))
     im = Image.alpha_composite(im, capa.filter(ImageFilter.GaussianBlur(1.0)))
     # sombra del interior abajo y reflejo en diagonal
     capa = Image.new('RGBA', (W, H), 0); d = ImageDraw.Draw(capa)
-    d.polygon([(X(-.70), Y(.50)), (X(-.14), Y(1.60)), (X(.12), Y(1.60)), (X(-.52), Y(.30))], fill=(205, 228, 245, 58))
-    d.polygon([(X(-.44), Y(.24)), (X(.24), Y(1.60)), (X(.30), Y(1.60)), (X(-.39), Y(.24))], fill=(215, 235, 250, 52))
-    d.polygon([(X(.10), Y(.20)), (X(.72), Y(1.42)), (X(.72), Y(1.18)), (X(.22), Y(.20))], fill=(195, 220, 240, 34))
+    d.polygon([(X(-.70), Y(.50)), (X(-.14), Y(1.60)), (X(.12), Y(1.60)), (X(-.52), Y(.30))], fill=(205, 228, 245, 42))
+    d.polygon([(X(-.44), Y(.24)), (X(.24), Y(1.60)), (X(.30), Y(1.60)), (X(-.39), Y(.24))], fill=(215, 235, 250, 34))
+    d.polygon([(X(.10), Y(.20)), (X(.72), Y(1.42)), (X(.72), Y(1.18)), (X(.22), Y(.20))], fill=(195, 220, 240, 26))
     im = Image.alpha_composite(im, capa.filter(ImageFilter.GaussianBlur(3)))
+    # nubes difusas reflejadas arriba
+    capa = Image.new('RGBA', (W, H), 0); d = ImageDraw.Draw(capa)
+    for cx, cz, rx, rz, al in ((-.30, 1.20, .20, .042, 40), (-.17, 1.232, .12, .048, 38), (-.44, 1.172, .11, .03, 30), (.36, 1.02, .17, .034, 30), (.47, 1.048, .10, .038, 26)):
+        d.ellipse((X(cx - rx), Y(cz + rz), X(cx + rx), Y(cz - rz)), fill=(196, 214, 230, al))
+    im = Image.alpha_composite(im, capa.filter(ImageFilter.GaussianBlur(9)))
     # silueta difusa de los techos de enfrente reflejada abajo
     capa = Image.new('RGBA', (W, H), 0); d = ImageDraw.Draw(capa); x = -HI
     for w, h in ((.21, .46), (.13, .55), (.26, .38), (.17, .50), (.12, .43), (.30, .52), (.26, .40)):
         d.rectangle((X(x), Y(h), X(x + w), H), fill=(16, 24, 32, 88)); x += w
     im = Image.alpha_composite(im, capa.filter(ImageFilter.GaussianBlur(4)))
-    return im.convert('RGB')
+    s = Image.new('RGBA', (W, H), 0); d = ImageDraw.Draw(s)  # sombra que tira la cortina de enrollar
+    for j in range(int(Y(1.39)) - 4, int(Y(1.29))): d.line((0, j, W, j), fill=(4, 8, 14, int(125 * min(1, max(0, (Y(1.29) - j) / (Y(1.29) - Y(1.39)))) ** 1.2)))
+    return Image.alpha_composite(im.convert('RGBA'), s).convert('RGB')
 
 def sombra_vidrio(im, x0, x1, z0, z1):
     """recorta el paño de una hoja y le pinta el burlete y la sombra del perfil"""
@@ -148,26 +166,32 @@ def persiana_img():
         if k == 3:  # la última junta quedó apenas abierta: ranuras de ventilación
             x = 40
             while x < W - 80:
-                d.rounded_rectangle((x, y + paso - 7, x + 52, y + paso + 2), 4, fill=(66, 68, 70)); x += 104
-    return im
+                d.rounded_rectangle((x, y + paso - 7, x + 52, y + paso + 2), 4, fill=(104, 104, 101)); x += 104
+    return boca(im, e)
+
+def boca(im, e):
+    """sombra que tira el cajón sobre las primeras tablillas"""
+    s = Image.new('RGBA', im.size, 0); d = ImageDraw.Draw(s); n = int(.040 * e)
+    for j in range(n): d.line((0, j, im.width, j), fill=(20, 22, 26, int(150 * (1 - j / n) ** 1.3)))
+    return Image.alpha_composite(im.convert('RGBA'), s).convert('RGB')
 
 def lejana_img():
     """cortina y zócalo para verlos de lejos: juntas suaves (sin ranuras que titilen)"""
     e = 200; W, H = round(2 * PW * e), round((ZC - 1.390) * e); im = Image.new('RGB', (W, H)); d = ImageDraw.Draw(im); alto = (ZC - PZ) * e
     for j in range(H):
-        if j < alto: t = (j / (alto / 5)) % 1; c = (232, 230, 222) if t < .55 else (212, 210, 202) if t < .78 else (170, 168, 160)
+        if j < alto: t = (j / (alto / 5)) % 1; c = (230, 228, 220) if t < .50 else (198, 196, 189) if t < .72 else (142, 141, 135)
         else: c = (214, 214, 208) if j < H - 2 else (110, 112, 112)
         d.line((0, j, W, j), fill=c)
-    return im
+    return boca(im, e)
 
 def modelo(K):
     blanco = 0xf4f4f2
-    al_marco = pintado(K, 'alu_marco', blanco, lineas=lambda N, p: o_(N, inglete(N, p, -MW, Z0), y_(N, cerca_de(N, p[0], -.26, .019), cerca_de(N, p[2], Z0 + .021, .0035))))
-    al_hoja = pintado(K, 'alu_hoja', blanco, .3, lineas=lambda N, p: o_(N, inglete(N, p, HX0, ZH0, 1, PB + .001), inglete(N, p, HX0, ZC, -1, PB + .001)))
-    al_cajon = pintado(K, 'alu_cajon', blanco, .36, lineas=lambda N, p: o_(N, y_(N, cerca_de(N, p[2], 1.668, .0022), N.rango(p[0], -.744, -.740, 0, 1)),
+    al_marco = pintado(K, 'alu_marco', blanco, lineas=lambda N, p: o_(N, inglete(N, p, -MW, Z0), y_(N, cerca_de(N, p[0], -(PW + .007), .0055), N.rango(p[2], Z0 + .05, Z0 + .06, 0, 1)), y_(N, cerca_de(N, p[0], -.26, .019), cerca_de(N, p[2], Z0 + .021, .0035))))
+    al_hoja = pintado(K, 'alu_hoja', blanco, .3, lineas=lambda N, p: o_(N, inglete(N, p, HX0, ZH0, 1, PB + .001), inglete(N, p, HX0, ZC, -1, PB + .001), cerca_de(N, p[0], LEJOS.x + HX0 + HA, .0075)))
+    al_cajon = pintado(K, 'alu_cajon', blanco, .36, lineas=lambda N, p: o_(N, y_(N, cerca_de(N, p[2], 1.668, .004), N.rango(p[0], -.744, -.740, 0, 1)),
         punto(N, p, -.700, 1.652, .0065), punto(N, p, -.24, 1.652, .0065)))
     al_trav = pintado(K, 'alu_trav', blanco, .3)
-    al_zoc = pintado(K, 'alu_zocalo', 0xd4d4ce, .38, lineas=lambda N, p: cerca_de(N, p[2], 1.409, .0028))
+    al_zoc = pintado(K, 'alu_zocalo', 0xd4d4ce, .38, lineas=lambda N, p: o_(N, cerca_de(N, p[2], 1.409, .0028), cerca_de(N, p[2], .1665, .0038)))
     goma = K.goma(0x24262a); piedra = revoque(K)
     vid = vidrio_img()
 
@@ -203,6 +227,12 @@ def modelo(K):
         a, b = xa + PB - .002, xa + HA - PB + .002; im = sombra_vidrio(vid, a, b, gz0, gz1)
         K.pieza([(a, y, gz0), (b, y, gz0), (b, y, gz1), (a, y, gz1)], [(0, 1, 2, 3)], K.lamina(im, rug=.06), uvs=[[(0, 0), (b - a, 0), (b - a, gz1 - gz0), (0, gz1 - gz0)]], cartel=[[(0, 0), (1, 0), (1, 1), (0, 1)]], nombre='vidrio%d' % k, detalle=TODOS, uv=.72)
 
+    # cierre lateral (cuerpo y palanca) en el cruce, y uñeros en los parantes de afuera
+    herraje = K.liso(0x3a3d41, rug=.45); gris = K.liso(0x9a9ea3, rug=.35, metal=.6)
+    boton(K, (HX0 + HA - .026, HY, .80), .026, .120, .010, herraje, 'cierre')
+    boton(K, (HX0 + HA - .026, HY - .010, .775), .013, .075, .008, gris, 'palanca')
+    o = boton(K, (HX0 + .026, HY, .80), .018, .110, .004, herraje, 'unero'); K.copias(o, [(-2 * (HX0 + .026), DY, 0)])
+
     # ================= CORTINA DE ENROLLAR =================
     mp = K.lamina(persiana_img(), rug=.45)
     PP = []
@@ -214,7 +244,7 @@ def modelo(K):
     # zócalo de aluminio con sus dos topes de goma
     PZc = [(.004, PZ + .001), (-.0100, PZ - .001), (-.0130, PZ - .005), (-.0130, 1.394), (-.0090, 1.390), (.006, 1.390)]
     o = barrido(K, PZc, [lambda p: (-PW, p[0], p[1]), lambda p: (0, p[0], p[1])], al_zoc, 'zocalo', inv=True, uv=.75); K.espejo(o)
-    o = K.torno([(.0095, 0), (.0095, .006), (.0060, .010)], (-.60, -.012, 1.406), K.liso(0x55585c, rug=.55), 8, rot=(90, 0, 0), nombre='tope', detalle=CERCA, uv=.8); sin_base(o); K.espejo(o)
+    o = K.torno([(.0075, 0), (.0075, .005), (.0048, .008)], (-.60, -.012, 1.406), K.liso(0x7d8187, rug=.55), 8, rot=(90, 0, 0), nombre='tope', detalle=CERCA, uv=.8); sin_base(o); K.espejo(o)
     # tapas de desagüe del umbral
     y = FM
     V = [(-.292, y, .163), (-.228, y, .163), (-.228, y, .178), (-.292, y, .178), (-.286, y - .006, .165), (-.234, y - .006, .165), (-.236, y - .006, .174), (-.284, y - .006, .174)]
@@ -265,6 +295,13 @@ def lejano(K, piedra, al_marco, al_cajon, al_hoja):
     aparte(barrido(K, P, [lambda p: (-p[2], p[0], p[1]), lambda p: (0, p[0], p[1])], piedra, 'l_alfeizar', inv=True, uv=.45, det=LEJANO, suave=30), True)
     V = [(-h, y, z) for y, z, h in P] + [(-h, AF, z) for y, z, h in P]; n = len(P); F = [(i, n + i, n + i + 1, i + 1) for i in range(1, n - 2)] + [(0, n + 1, 1), (n - 2, 2 * n - 2, n - 1)]
     aparte(K.pieza(V, F, piedra, uvs=[[(V[k][1], V[k][2]) for k in f] for f in F], nombre='l_testa', detalle=LEJANO, uv=.45, suave=30), True)
+
+def boton(K, en, w, h, f, mat, nombre):
+    """pieza chica apoyada en una cara que mira al frente: frente achaflanado y cuatro cantos (10 triángulos)"""
+    x, y, z = en; a, b, c = w / 2, h / 2, min(w * .22, .004)
+    V = [(x - a, y, z - b), (x + a, y, z - b), (x + a, y, z + b), (x - a, y, z + b), (x - a + c, y - f, z - b + c), (x + a - c, y - f, z - b + c), (x + a - c, y - f, z + b - c), (x - a + c, y - f, z + b - c)]
+    F = [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    return K.pieza(V, F, mat, uvs=[[(V[k][0], V[k][2] + V[k][1]) for k in fa] for fa in F], nombre=nombre, detalle=CERCA, uv=.9, suave=30)
 
 def orientar(o, centro):
     c = Vector(centro); me = o.data
