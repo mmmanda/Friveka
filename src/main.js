@@ -40,6 +40,7 @@ import * as FIGHT from './fight.js';
 import { initPeople, updatePeople, spawnPerson } from './people.js';
 import { loadRoads, findRoute, progress } from './route.js';
 import { loadAddr, addressOf, nearestStreet } from './addr.js';
+import { createAccident } from './accident.js';
 import { buildWelcome } from './welcome.js';
 import { buildProps, updateSignals, makeCar, CAR_LEN } from './props.js';
 const { sky, sun, ground, SUN_DIR, skyMat } = initGfx(scene, renderer, COARSE);
@@ -160,7 +161,7 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
   if (S.law === 'manual') law.check(dt, c, { x: c.x, z: c.z, v, h: c.h });
   AU.engine(true, v, thr); $('wheel').style.transform = `rotate(${joy.x * 100 + ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)) * 80}deg)`;
   $('speedo').textContent = Math.round(Math.abs(v) * 3.6) + ' km/h' + (q0 && S.law === 'auto' ? ` / ${speedLimit(q0.cls, q0.name)}` : '') + ` · 🔧${Math.round(c.cond)}%`; }
-function crash(c, ho, v) { crashCd = 0.5; { const wk = (Math.max(...CAR_LEN) / c.len) ** 2; c.cond = Math.max(0, (c.cond ?? 100) - (3 + Math.min(1, Math.abs(v) / 22) * 14) * wk); } const k = Math.min(1, Math.abs(v) / 22); AU.sfx.crash(0.4 + k); shakeT = 0.5; shakeA = 0.15 + k * 0.5;
+function crash(c, ho, v) { crashCd = 0.5; ACC.onCarCrash(c, ho, v); { const wk = (Math.max(...CAR_LEN) / c.len) ** 2; c.cond = Math.max(0, (c.cond ?? 100) - (3 + Math.min(1, Math.abs(v) / 22) * 14) * wk); } const k = Math.min(1, Math.abs(v) / 22); AU.sfx.crash(0.4 + k); shakeT = 0.5; shakeA = 0.15 + k * 0.5;
   if (ho) { if (ho.police) { ho.v = 0; ho.stuck = 0; } else if (ho.k !== undefined && !ho.mesh) { ho.stun = 4; } else if (ho.mesh) { ho.v = Math.sign(v) * Math.abs(v) * 0.5; } }
   if (Math.abs(v) > 16) toast('💥 ¡Choque!'); }
 function driveCam(dt) { const c = drive.car; let dh = c.h - drive.camH; dh -= Math.PI * 2 * Math.round(dh / (Math.PI * 2)); drive.camH += dh * Math.min(1, dt * 3.2);
@@ -481,7 +482,7 @@ function loop() {
     const a = t0 * 0.07; player.x = 965 + Math.sin(a) * 500; player.z = 320 + Math.cos(a) * 500; player.y = 190; player.yaw = a + Math.PI; player.pitch = -0.38;
   } else if (drive) { if (drive.passenger) { player.x = drive.car.x; player.z = drive.car.z; player.y = 1.7; const sp = $('speedo'); sp.classList.remove('hidden'); sp.textContent = Math.round(Math.abs(drive.car.v) * 3.6) + ' km/h · Uber'; } else driveStep(dt); } else {
     let fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
-    fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st));
+    fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st)); if (ACC.down()) { fw = 0; st = 0; keys.Space = false; }
     const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const bed = player.fly ? 0 : waterBed(player.x, player.z), wat = bed !== 0; if (wat && !player.swim) { AU.sfx.splash(); } player.swim = wat; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (wat ? (run ? 4.2 : 2.6) : crouch ? 2.2 : run ? 14 : 5.5) * speedMul();
     player.running = !player.fly && run && (fw || st) && !crouch && !wat; player.moving = !!(fw || st);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const L = Math.hypot(dx, dz) || 1;
@@ -500,6 +501,7 @@ function loop() {
   if (trip && trip.route && frame % 3 === 0) trip.pr = routeTick(dt * 3);
   if (trip && trip.polys && !trip.route && frame % 5 === 0) { const ne = nearEdge(player.x, player.z, trip.polys); if (ne) { trip.x = ne[0]; trip.z = ne[1]; if (beacon) beacon.position.set(ne[0], 250, ne[1]); } }
   if (trip) { const pr = trip.route && trip.pr; const dx = (pr ? pr.tx : trip.x) - player.x, dz = (pr ? pr.tz : trip.z) - player.z, dd = Math.hypot(trip.x - player.x, trip.z - player.z), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(Math.max(0, (pr ? pr.remaining : dd) - (trip.r || 0))); if (!trip.noEnd && (trip.polys ? pipA(player.x, player.z, trip.polys) : (trip.r || trip.t === 'county') ? inArea(trip) : dd < (drive ? 30 : 12))) endTrip('📍 Llegaste a ' + trip.n); }
+  ACC.update(dt);
   FIGHT.update(dt, t0, player); updatePeople(dt, t0); UB.update(dt, t0); if (started && !intro) tickEcon(dt);
   wheelStep(dt);
   applyCam(dt); if (vr) vr.update(dt, t0);
@@ -509,6 +511,7 @@ function loop() {
   sky.position.set(player.x, 0, player.z); { const p = 80000 / 6500; ground.position.set(Math.round(player.x / p) * p, 0, Math.round(player.z / p) * p); skyMat.uniforms.time.value = t0; }
   { const near = []; for (const t of tiles.values()) if (t.props) { near.push(t.props); t.props.userData.update?.(dt, player.x, player.z); } staffUpdate(dt, player.x, player.z, t0); if (frame % 15 === 0) updateSignals(near, t0); }
   if (manifest && frame % 20 === 0) wantTiles(player.x, player.z, player.fly && player.y > 300 ? Q.R + 1 : Q.R);
+  if (frame % 4 === 0) { const far = Math.max(1.9 / (0.00038 * Q.fogK), player.fly ? player.y * 5 : 0), px = player.x, pz = player.z; for (const t of tiles.values()) { const ox = t.i * T, oz = t.j * T; for (const c of t.grp.children) { const bs = c.isMesh && c.geometry && c.geometry.boundingSphere; if (!bs) continue; c.visible = Math.hypot(ox + bs.center.x - px, oz + bs.center.z - pz) - bs.radius < far; } if (t.props) for (const c of t.props.children) { if (!c.userData.chunk || !c.boundingSphere) continue; c.visible = Math.hypot(c.boundingSphere.center.x - px, c.boundingSphere.center.z - pz) - c.boundingSphere.radius < far; } } }
   if (frame % 2 === 0) pump();
   if (!intro && !hideUI && frame % 6 === 0) { if (!(vr && vr.isOn())) drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 12 === 0) updatePlace(); }
   if (!hideUI && !(vr && vr.isOn()) && (drive ? frame % 3 === 0 && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 1 || Math.abs(player.yaw - lastMini[2]) > 0.02) : (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05))) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
@@ -524,7 +527,14 @@ loadManifest().then(async () => {
   wantTiles(965, 320, 2); while (queue.length || pending.size) { await pump(); await new Promise(r => setTimeout(r, 0)); }
   $('load').textContent = `${tiles.size} sectores cargados`; $('goTxt').textContent = 'Explorar'; $('go').disabled = false; updatePlace();
 });
-$('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; if (!myCars.some(c => c.own)) { // tu auto queda sobre la calle más cercana y vos en la vereda al lado, mirando a lo largo de la calle
+const ACC = createAccident({ tiles, T, scene, makeCar, player, law, roadQuery, speedLimit, toast, pay, earn, ask, fmtMoney, addInfraction, ECO, AU, nearestStreet, frame: 0, getDrive: () => drive, intro: () => intro, forceExit: () => { if (drive) { if (drive.passenger) { drive = null; document.body.classList.remove('driving'); } else exitCar(); } } });
+window.__acc = ACC;
+const WKEY = 'friveka.world.v1';
+function loadWorld() { try { const s = JSON.parse(localStorage.getItem(WKEY)); return s && isFinite(s.px) && isFinite(s.pz) ? s : null; } catch (e) { return null; } }
+function saveWorld() { if (window.__noSave || !started || intro || PAT.on) return; try { let px = player.x, pz = player.z; if (drive && !drive.passenger) { px = drive.car.x + Math.cos(drive.car.h + 1.57) * 3; pz = drive.car.z - Math.sin(drive.car.h + 1.57) * 3; } else if (drive) return; localStorage.setItem(WKEY, JSON.stringify({ px: +px.toFixed(1), pz: +pz.toFixed(1), yaw: +player.yaw.toFixed(2), strikes: law.wanted ? 2 : law.strikes, cars: myCars.filter(c => c.own).map(c => ({ k: c.k, col: c.col, x: +c.x.toFixed(1), z: +c.z.toFixed(1), h: +c.h.toFixed(2), cond: +(c.cond ?? 100).toFixed(1), broken: !!c.broken })) })); } catch (e) {} }
+setInterval(saveWorld, 5000); addEventListener('pagehide', saveWorld); document.addEventListener('visibilitychange', () => { if (document.hidden) saveWorld(); });
+$('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; const sv = loadWorld(); if (sv) { player.x = sv.px; player.z = sv.pz; player.yaw = sv.yaw || 0; if (sv.strikes) { law.strikes = sv.strikes; law.strikeT = 120; } for (const q of sv.cars || []) { const c = spawnOwn(q.k, q.col, q.x, q.z, q.h); c.cond = q.cond; if (q.broken) c.broken = true; } }
+  if (!myCars.some(c => c.own)) { // tu auto queda sobre la calle más cercana y vos en la vereda al lado, mirando a lo largo de la calle
     const st = nearestStreet(965, 380, 500); let cx = 972, cz = 372, ch = 0;
     if (st) { const nx = -st.uz, nz = st.ux, sg = ((965 - st.fx) * nx + (380 - st.fz) * nz) >= 0 ? 1 : -1; cx = st.fx + nx * sg * 1.8 * -1; cz = st.fz + nz * sg * 1.8 * -1; ch = Math.atan2(-st.uz, st.ux);
       player.x = st.fx + nx * sg * (st.w / 2 + 2.2); player.z = st.fz + nz * sg * (st.w / 2 + 2.2); player.yaw = Math.atan2(-st.ux, -st.uz); }
@@ -559,3 +569,5 @@ if (IS_VR) {
   addEventListener('pointerdown', e => { if (!m.contains(e.target) && !e.target.closest('#loc .ico')) m.classList.add('hidden'); });
   $('fmMenu').onclick = () => location.reload(); $('fmSet').onclick = () => { m.classList.add('hidden'); openSet(true); }; $('fmCtl').onclick = () => { m.classList.add('hidden'); $('cfgBtn').click(); }; }
 window.__dbg = { patrolStart: () => patrolStart(), PAT: () => PAT, DR: () => DR, drvNew: () => drvNew(), driverTick, patrolTick, curbPoint };
+window.__r = renderer; window.__scene = scene;
+window.__tiles = tiles; window.__law = law;

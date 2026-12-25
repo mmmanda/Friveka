@@ -9,10 +9,11 @@ const merge = l => mergeGeometries(l.map(g => { g = g.index ? g.toNonIndexed() :
 const hash01 = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 // ---------- modelos ----------
+const TD = Q.props < 0.5 ? 0 : 1, CS = Q.props < 0.5 ? 5 : 8;
 const treeGeos = [
-  merge([paint(new THREE.CylinderGeometry(0.1, 0.17, 2.8, 6).translate(0, 1.4, 0), 0x6b4a2f), paint(new THREE.IcosahedronGeometry(2.0, 1).scale(1, 1.1, 1).translate(0, 4.2, 0), 0x4a9a50), paint(new THREE.IcosahedronGeometry(1.4, 1).translate(1.0, 3.5, 0.5), 0x3f8a46), paint(new THREE.IcosahedronGeometry(1.3, 1).translate(-0.9, 3.7, -0.6), 0x55a55a)]),
-  merge([paint(new THREE.CylinderGeometry(0.1, 0.15, 2.0, 6).translate(0, 1.0, 0), 0x5b3e28), paint(new THREE.ConeGeometry(1.9, 3.4, 8).translate(0, 3.3, 0), 0x2f6e3d), paint(new THREE.ConeGeometry(1.4, 2.8, 8).translate(0, 5.0, 0), 0x3a7f47), paint(new THREE.ConeGeometry(0.9, 2.2, 8).translate(0, 6.5, 0), 0x468e52)]),
-  merge([paint(new THREE.CylinderGeometry(0.08, 0.12, 2.2, 6).translate(0, 1.1, 0), 0x7a5a3a), paint(new THREE.IcosahedronGeometry(1.5, 1).scale(1.2, 0.9, 1.2).translate(0, 3.3, 0), 0xb8c060)])
+  merge([paint(new THREE.CylinderGeometry(0.1, 0.17, 2.8, 6).translate(0, 1.4, 0), 0x6b4a2f), paint(new THREE.IcosahedronGeometry(2.0, TD).scale(1, 1.1, 1).translate(0, 4.2, 0), 0x4a9a50), paint(new THREE.IcosahedronGeometry(1.4, TD).translate(1.0, 3.5, 0.5), 0x3f8a46), paint(new THREE.IcosahedronGeometry(1.3, TD).translate(-0.9, 3.7, -0.6), 0x55a55a)]),
+  merge([paint(new THREE.CylinderGeometry(0.1, 0.15, 2.0, 6).translate(0, 1.0, 0), 0x5b3e28), paint(new THREE.ConeGeometry(1.9, 3.4, CS).translate(0, 3.3, 0), 0x2f6e3d), paint(new THREE.ConeGeometry(1.4, 2.8, CS).translate(0, 5.0, 0), 0x3a7f47), paint(new THREE.ConeGeometry(0.9, 2.2, CS).translate(0, 6.5, 0), 0x468e52)]),
+  merge([paint(new THREE.CylinderGeometry(0.08, 0.12, 2.2, 6).translate(0, 1.1, 0), 0x7a5a3a), paint(new THREE.IcosahedronGeometry(1.5, TD).scale(1.2, 0.9, 1.2).translate(0, 3.3, 0), 0xb8c060)])
 ];
 const lampGeo = merge([paint(new THREE.CylinderGeometry(0.05, 0.08, 6.2, 6).translate(0, 3.1, 0), 0x4c5158), paint(new THREE.BoxGeometry(1.2, 0.08, 0.1).translate(0.55, 6.1, 0), 0x4c5158), paint(new THREE.BoxGeometry(0.55, 0.14, 0.3).translate(1.1, 6.02, 0), 0xfff1b8)]);
 const poleGeo = paint(new THREE.CylinderGeometry(0.045, 0.06, 1, 6).translate(0, 0.5, 0), 0x6b7078);
@@ -173,13 +174,14 @@ export function buildProps(data, ox, oz, quality = 1) {
         acc += L; } } }
   // postes
   const mkI = (geo, mat, list, fn, shadow = true, color = false) => { if (!list.length) return null; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((p, k) => { fn(p, k); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); if (color) im.setColorAt(k, p.c || tc); }); im.castShadow = shadow; im.frustumCulled = false; out.add(im); return im; };
+  const mkIC = (geo, mat, list, fn, shadow = true, color = false) => { const cells = new Map(); for (const p of list) { const x = Array.isArray(p) ? p[0] : p.x, z = Array.isArray(p) ? p[1] : p.z, k = Math.floor(x / 250) + ',' + Math.floor(z / 250); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(p); } for (const l of cells.values()) { const im = mkI(geo, mat, l, fn, shadow, color); if (im) { im.frustumCulled = true; im.computeBoundingSphere(); im.userData.chunk = true; } } };
   const byT = [[], [], []]; trees.forEach(t => byT[Math.floor(Math.abs(Math.sin(t[0] * 1.7 + t[1] * 2.3)) * 3) % 3].push(t));
-  byT.forEach((l, i) => mkI(treeGeos[i], propMat, l, (p) => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, p[0] * 7.1, 0); const s = 0.75 + 0.6 * ((Math.abs(p[0] * 13.7 + p[1] * 3.1) % 10) / 10); dummy.scale.set(s, s * (0.9 + (Math.abs(p[0]) % 3) * 0.1), s); }, true, true)); 
+  byT.forEach((l, i) => mkIC(treeGeos[i], propMat, l, (p) => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, p[0] * 7.1, 0); const s = 0.75 + 0.6 * ((Math.abs(p[0] * 13.7 + p[1] * 3.1) % 10) / 10); dummy.scale.set(s, s * (0.9 + (Math.abs(p[0]) % 3) * 0.1), s); }, true, true)); 
   // colores de copas (tinte por instancia)
   out.children.forEach(im => { if (im.instanceColor) for (let k = 0; k < im.count; k++) { tc.setHSL(0.27 + hash01(k, im.count) * 0.07, 0.38 + hash01(im.count, k) * 0.12, 0.5 + hash01(k * 3, 7) * 0.15); im.setColorAt(k, tc); } });
-  mkI(lampGeo, propMat, lamps, p => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, p[2], 0); dummy.scale.set(1, 1, 1); });
-  mkI(poleGeo, propMat, poles2, p => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, p[2], 1); });
-  mkI(poleGeo, propMat, sigPoles, p => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1.2, p[2], 1.2); });
+  mkIC(lampGeo, propMat, lamps, p => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, p[2], 0); dummy.scale.set(1, 1, 1); });
+  mkIC(poleGeo, propMat, poles2, p => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, p[2], 1); });
+  mkIC(poleGeo, propMat, sigPoles, p => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1.2, p[2], 1.2); });
   // cabezales de semáforo
   if (heads.length) {
     mkI(housingGeo, propMat, heads, p => { dummy.position.set(p.x + ox, 3.75, p.z + oz); dummy.rotation.set(0, p.ry, 0); dummy.scale.set(1, 1, 1); });

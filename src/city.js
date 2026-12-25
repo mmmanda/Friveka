@@ -101,8 +101,11 @@ function cutPieces(flat, w, rg, id, off, par = false) { // trozos de vereda (a d
   for (let i = 0; i < flat.length - 2; i += 2) { const x0 = flat[i], z0 = flat[i + 1], dx = flat[i + 2] - x0, dz = flat[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 0.01) continue; const tx = dx / L, tz = dz / L; const n = Math.max(1, Math.ceil(L / step)); for (let k = 0; k < n; k++) push(x0 + dx * k / n, z0 + dz * k / n, tx, tz); if (i === flat.length - 4) push(flat[i + 2], flat[i + 3], tx, tz); }
   if (cur.length >= 4) out.push(cur); return out;
 }
+const CELL = 300;
+class CA { constructor() { this.m = new Map(); } at(x, z) { const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let a = this.m.get(k); if (!a) { a = new Acc(); this.m.set(k, a); } return a; }
+  meshes(mat, order, grp) { for (const a of this.m.values()) { const m = a.mesh(mat); if (m) { m.renderOrder = order; m.matrixAutoUpdate = false; m.geometry.computeBoundingSphere(); grp.add(m); } } } }
 function mkGeo(parts) { let off = 0; const P = [], I = [], U = []; for (const p of parts) { for (const v of p.pos) P.push(v); for (const k of p.idx) I.push(k + off); for (const v of p.uv) U.push(v); off += p.pos.length / 3; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; }
-function add(grp, parts, mat, order, shadow = false) { if (!parts.length) return; const m = new THREE.Mesh(mkGeo(parts), mat); m.receiveShadow = true; m.castShadow = shadow; m.renderOrder = order; grp.add(m); }
+function add(grp, parts, mat, order, shadow = false) { if (!parts.length) return; const cells = new Map(); for (const p of parts) { const k = Math.floor(p.pos[0] / 450) + ',' + Math.floor(p.pos[2] / 450); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(p); } for (const l of cells.values()) { const m = new THREE.Mesh(mkGeo(l), mat); m.receiveShadow = true; m.castShadow = shadow; m.renderOrder = order; m.matrixAutoUpdate = false; m.geometry.computeBoundingSphere(); grp.add(m); } }
 
 export function augmentX(data) { // cruces geométricos entre calles sin nodo compartido (p. ej. calzadas separadas por mediana)
   if (data._ax) return; data._ax = true; const X = data.x || (data.x = []);
@@ -173,7 +176,7 @@ export function buildTile(data) {
   add(grp, lineWs, lineW, 19); add(grp, lineYs, lineY, 19);
   add(grp, walks, sideMat, 20, false); add(grp, curbs, curbMat, 20, false);
   // edificios
-  const WA = wallMats.map(() => new Acc()), SH = shopMats.map(() => new Acc()), ROOF = new Acc(), TRIM = new Acc(); const aoParts = [];
+  const WA = wallMats.map(() => new CA()), SH = shopMats.map(() => new CA()), ROOF = new CA(), TRIM = new CA(); const aoParts = [];
   const col = new THREE.Color();
   for (const [id, h, type, flat] of data.b) {
     if (isCustom(id) || inMall(data.i | 0, data.j | 0, flat)) continue; const n = flat.length / 2; if (n < 3) continue; const c = []; for (let i = 0; i < n; i++) c.push(new THREE.Vector2(flat[2 * i], flat[2 * i + 1]));
@@ -184,27 +187,27 @@ export function buildTile(data) {
     // estilo
     const industrial = type === 'warehouse' || type === 'hangar'; const styleIdx = industrial ? 4 : type === 'hospital' ? 2 : type === 'house' ? 3 : [0, 1, 2, 0, 3][Math.floor(hash(id + 's') * 5) % 5];
     const withShop = !industrial && type !== 'house' && type !== 'hospital' && hh >= 5 && hash(id + 'p') > 0.25; const shopH = withShop ? Math.min(4.2, hh) : 0; const shopI = Math.floor(hash(id + 'q') * 4) % 4;
-    const WAcc = WA[styleIdx], SAcc = SH[shopI];
+    const bcx = (cols[cols.length - 1][0] + cols[cols.length - 1][1]) / 2, bcz = (cols[cols.length - 1][2] + cols[cols.length - 1][3]) / 2; const WAcc = WA[styleIdx].at(bcx, bcz), SAcc = SH[shopI].at(bcx, bcz), RF = ROOF.at(bcx, bcz), TR = TRIM.at(bcx, bcz);
     for (let i = 0; i < n; i++) {
       const a = c[i], b = c[(i + 1) % n]; const dx = b.x - a.x, dz = b.y - a.y, L = Math.hypot(dx, dz); if (L < 0.2) continue; let nx = dz / L, nz = -dx / L; if (area < 0) { nx = -nx; nz = -nz; }
       const flip = ((-dz * 1) * nx + (dx * 1) * nz) < 0; const ur = Math.max(1, Math.round(L / 4));
       const aoLow = [wr * .7, wg * .7, wb * .7], aoHi = [wr, wg, wb];
       if (shopH) { const sc = [[0.8, 0.8, 0.8], [0.8, 0.8, 0.8], [1, 1, 1], [1, 1, 1]]; quad(SAcc, [[a.x, 0, a.y], [b.x, 0, b.y], [b.x, shopH, b.y], [a.x, shopH, a.y]], [nx, 0, nz], sc, [0, 0, ur, 0, ur, 1, 0, 1], flip); }
       if (hh > shopH + 0.1) { const y0 = shopH, vr0 = shopH ? 0 : 0, vr = Math.max(1, Math.round((hh - shopH) / 3.4)); quad(WAcc, [[a.x, y0, a.y], [b.x, y0, b.y], [b.x, hh, b.y], [a.x, hh, a.y]], [nx, 0, nz], shopH ? [aoHi, aoHi, aoHi, aoHi] : [aoLow, aoLow, aoHi, aoHi], [0, vr0, ur, vr0, ur, vr + vr0, 0, vr + vr0], flip); }
-      if (withShop && hh >= 7) { const o = 0.3, k = [Math.min(1, wr * 1.05 + .05), Math.min(1, wg * 1.05 + .05), Math.min(1, wb * 1.05 + .05)]; quad(TRIM, [[a.x + nx * o, hh - 0.5, a.y + nz * o], [b.x + nx * o, hh - 0.5, b.y + nz * o], [b.x + nx * o, hh + 0.25, b.y + nz * o], [a.x + nx * o, hh + 0.25, a.y + nz * o]], [nx, 0, nz], [k, k, k, k], [0, 0, 1, 0, 1, 1, 0, 1], flip); }
+      if (withShop && hh >= 7) { const o = 0.3, k = [Math.min(1, wr * 1.05 + .05), Math.min(1, wg * 1.05 + .05), Math.min(1, wb * 1.05 + .05)]; quad(TR, [[a.x + nx * o, hh - 0.5, a.y + nz * o], [b.x + nx * o, hh - 0.5, b.y + nz * o], [b.x + nx * o, hh + 0.25, b.y + nz * o], [a.x + nx * o, hh + 0.25, a.y + nz * o]], [nx, 0, nz], [k, k, k, k], [0, 0, 1, 0, 1, 1, 0, 1], flip); }
     }
     // techo
-    const faces = THREE.ShapeUtils.triangulateShape(c, []); const rc = [wr * .55 + .12, wg * .55 + .12, wb * .55 + .12]; const v0 = ROOF.n;
-    for (const v of c) { ROOF.P.push(v.x, hh, v.y); ROOF.N.push(0, 1, 0); ROOF.C.push(...rc); ROOF.U.push(v.x / 8, v.y / 8); } ROOF.n += n;
-    for (const f of faces) { const a = c[f[0]], b = c[f[1]], d = c[f[2]]; const up = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x); if (up < 0) ROOF.I.push(v0 + f[0], v0 + f[1], v0 + f[2]); else ROOF.I.push(v0 + f[0], v0 + f[2], v0 + f[1]); }
+    const faces = THREE.ShapeUtils.triangulateShape(c, []); const rc = [wr * .55 + .12, wg * .55 + .12, wb * .55 + .12]; const v0 = RF.n;
+    for (const v of c) { RF.P.push(v.x, hh, v.y); RF.N.push(0, 1, 0); RF.C.push(...rc); RF.U.push(v.x / 8, v.y / 8); } RF.n += n;
+    for (const f of faces) { const a = c[f[0]], b = c[f[1]], d = c[f[2]]; const up = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x); if (up < 0) RF.I.push(v0 + f[0], v0 + f[1], v0 + f[2]); else RF.I.push(v0 + f[0], v0 + f[2], v0 + f[1]); }
     // cosas en el techo
     if (hh >= 6 && Math.abs(area) / 2 > 150) { let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const v of c) { a0 = Math.min(a0, v.x); a1 = Math.max(a1, v.x); b0 = Math.min(b0, v.y); b1 = Math.max(b1, v.y); }
-      const cnt = 1 + Math.floor(hash(id + 'r') * 3); for (let k = 0; k < cnt; k++) { const rx = a0 + (a1 - a0) * (0.15 + 0.7 * hash(id + 'x' + k)), rz = b0 + (b1 - b0) * (0.15 + 0.7 * hash(id + 'z' + k)); if (!inPoly(rx, rz, flat, 3)) continue; const sx = 1.4 + 2 * hash(id + 'a' + k), sz = 1.2 + 2 * hash(id + 'b' + k), hgt = 0.9 + 1.6 * hash(id + 'c' + k); const g = 0.55 + 0.25 * hash(id + 'd' + k); box(TRIM, rx, rz, hh, sx, sz, hgt, [g, g, g * 1.04], hash(id + 'e' + k) * 3); } }
+      const cnt = 1 + Math.floor(hash(id + 'r') * 3); for (let k = 0; k < cnt; k++) { const rx = a0 + (a1 - a0) * (0.15 + 0.7 * hash(id + 'x' + k)), rz = b0 + (b1 - b0) * (0.15 + 0.7 * hash(id + 'z' + k)); if (!inPoly(rx, rz, flat, 3)) continue; const sx = 1.4 + 2 * hash(id + 'a' + k), sz = 1.2 + 2 * hash(id + 'b' + k), hgt = 0.9 + 1.6 * hash(id + 'c' + k); const g = 0.55 + 0.25 * hash(id + 'd' + k); box(TR, rx, rz, hh, sx, sz, hgt, [g, g, g * 1.04], hash(id + 'e' + k) * 3); } }
     // sombra de contacto
     { let cx = 0, cz = 0; for (const v of c) { cx += v.x; cz += v.y; } cx /= n; cz /= n; const pts = c.map(v => { const dx = v.x - cx, dz = v.y - cz, L = Math.hypot(dx, dz) || 1; return new THREE.Vector2(v.x + dx / L * 2.2, v.y + dz / L * 2.2); }); const fs = THREE.ShapeUtils.triangulateShape(pts, []); if (fs.length) { const pos = []; for (const v of pts) pos.push(v.x, 0.06, v.y); aoParts.push({ pos, idx: fs.flat(), uv: pts.flatMap(() => [0, 0]) }); } }
   }
-  WA.forEach((A, i) => { const m = A.mesh(wallMats[i]); if (m) { m.renderOrder = 30; grp.add(m); } }); SH.forEach((A, i) => { const m = A.mesh(shopMats[i]); if (m) { m.renderOrder = 30; grp.add(m); } });
-  { const m = ROOF.mesh(roofMat); if (m) { m.renderOrder = 30; grp.add(m); } } { const m = TRIM.mesh(trimMat); if (m) { m.renderOrder = 30; grp.add(m); } }
+  WA.forEach((A, i) => A.meshes(wallMats[i], 30, grp)); SH.forEach((A, i) => A.meshes(shopMats[i], 30, grp));
+  ROOF.meshes(roofMat, 30, grp); TRIM.meshes(trimMat, 30, grp);
   if (aoParts.length) { const m = new THREE.Mesh(mkGeo(aoParts), aoMat); m.renderOrder = 21; grp.add(m); }
   { const ix = buildTileInteriors(data.i | 0, data.j | 0, cols); if (ix) grp.add(ix.group); }
   grp.userData.cols = cols; return grp;

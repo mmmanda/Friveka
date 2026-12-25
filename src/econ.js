@@ -226,7 +226,7 @@ function openQuiz() { const c = J.sh && J.sh.c; if (!c || !c.q) return; const q 
 export function applyBrandWeb(id) { const st = brandState(id); if (st.banned || st.working || st.applied) return null; if (E.job) return { ok: false, busy: true }; const b = brandById(id); if (!b) return null; const ok = Math.random() < WEBP; let local = null;
   if (ok) { local = assignLocal(b, `¡Felicitaciones! Tu postulación web a ${b.n} fue aceptada.`); if (!local) post(`${b.n}: postulación aceptada`, 'Quedaste, pero no tenemos locales disponibles por ahora.', true); } else { (E.banned = E.banned || {})[b.id] = true; post(`${b.n}: postulación rechazada`, `Tu perfil no fue seleccionado y no vamos a poder contratarte en ninguno de nuestros locales de la provincia.`, false); }
   save(); return { ok, local: local && E.job ? E.job.name : null }; }
-export function resetAll() { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
+export function resetAll() { window.__noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem('friveka.world.v1'); } catch (e) {} location.reload(); }
 
 export function applyUberNow() { const ok = (E.infr || 0) < 10; E.drv = { t: Date.now(), done: true, ok }; save(); return ok; }
 // depuración / pruebas automáticas

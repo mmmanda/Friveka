@@ -25,7 +25,7 @@ export function makeBalls(data, ox, oz, quality, roads) {
     b.x = f[2 * i] + dx * u - dz / L * off + ox; b.z = f[2 * i + 1] + dz * u + dx / L * off + oz; b.mx = dx / L * b.dir; b.mz = dz / L * b.dir; };
   for (const b of balls) { place(b); b.hd = Math.atan2(-b.mz, b.mx); b.g.position.set(b.x, 0, b.z); b.g.rotation.y = b.hd; }
   const update = (dt, px, pz, t) => {
-    for (const b of balls) { const dxp = px - b.x, dzp = pz - b.z, d2 = dxp * dxp + dzp * dzp; const vis = d2 < 160 * 160; if (b.g.visible !== vis) b.g.visible = vis; if (!vis || b.fight) continue;
+    for (const b of balls) { const dxp = px - b.x, dzp = pz - b.z, d2 = dxp * dxp + dzp * dzp; const vis = d2 < 160 * 160; if (b.g.visible !== vis) b.g.visible = vis; if (!vis || b.fight) continue; if (b.down > 0) { b.down -= dt; b.g.rotation.z = Math.min(1.5, b.g.rotation.z + dt * 9); if (b.down <= 0) b.g.rotation.z = 0; continue; }
       const close = d2 < 4.5 * 4.5; b.lab.visible = d2 < 14 * 14; let tgt = b.hd, mv = 1;
       if (close) { tgt = Math.atan2(-dzp, dxp); mv = 0; } else if (b.wait > 0) { b.wait -= dt; mv = 0; }
       if (mv) { b.s += b.dir * b.v * dt; if (b.s > b.len || b.s < 0) { b.dir = -b.dir; b.s = Math.max(0, Math.min(b.len, b.s)); b.wait = 1 + hash(b.s, b.ph) * 3; } place(b); tgt = Math.atan2(-b.mz, b.mx); if (hash(Math.floor(t), b.ph) < 0.004) b.wait = 2 + hash(b.ph, t) * 3; }
