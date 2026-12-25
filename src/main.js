@@ -590,3 +590,8 @@ window.__r = renderer; window.__scene = scene;
 window.__tiles = tiles; window.__law = law;
 window.__sig = { LIGHTS, stOf, sigClock };
 window.__addr = { crossings, nearestStreet };
+
+// sin emojis en la interfaz: se quitan de celular, diálogos y menús (los iconos son SVG propios)
+{ const RE = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu; const clean = root => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; const L = []; while ((n = w.nextNode())) if (RE.test(n.nodeValue)) { RE.lastIndex = 0; L.push(n); } RE.lastIndex = 0; for (const t of L) t.nodeValue = t.nodeValue.replace(RE, '').replace(/^\s+/, ''); };
+  let q = false; const mo = new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; for (const id of ['phone', 'ecoDlg', 'set', 'intro', 'toast']) { const e = document.getElementById(id); if (e) clean(e); } }); });
+  mo.observe(document.body, { childList: true, subtree: true, characterData: true }); for (const id of ['phone', 'intro']) { const e = document.getElementById(id); if (e) clean(e); } }
