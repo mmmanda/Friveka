@@ -145,12 +145,14 @@ def con_uv(K, V, F, U, mat, dens=1, cartel=None, **kw):
     for f in F: p = [Vector(V[i]) for i in f]; a3 += sum(((p[i] - p[0]).cross(p[i + 1] - p[0]) for i in range(1, len(p) - 1)), Vector()).length / 2
     return K.pieza(V, F, mat, uvs=U, cartel=cartel, uv=dens * sqrt(sum(area2(u) for u in U) / a3), **kw)
 
-def tira(K, perfil, mat, x0=-.5, x1=.5, ku=.4, kv=None, tapas=False, dens=1, ktapa=.6, **kw):
+def tira(K, perfil, mat, x0=-.5, x1=.5, ku=.4, kv=None, mtapa=None, dens=1, ktapa=.6, **kw):
     """moldura a lo largo de X: perfil [(y, z)…] recorrido de arriba-atrás hacia el frente y abajo (la cara exterior queda a la izquierda)"""
     n = len(perfil); V = [(x, y, z) for x in (x0, x1) for y, z in perfil]; F, U = [], []; v = 0; kv = kv or [1] * (n - 1)
     for i in range(n - 1): d = hypot(perfil[i + 1][0] - perfil[i][0], perfil[i + 1][1] - perfil[i][1]) * kv[i]; F.append((i, i + 1, n + i + 1, n + i)); U.append([(x0 * ku, -v), (x0 * ku, -v - d), (x1 * ku, -v - d), (x1 * ku, -v)]); v += d
-    if tapas:
-        for k, inv in ((0, 1), (1, 0)): f = [k * n + i for i in range(n)]; f = f[::-1] if inv else f; F.append(tuple(f)); U.append([(V[i][1] * ktapa * (1 if k else -1) + 5 + 3 * k, V[i][2] * ktapa) for i in f])
+    if mtapa: # testas aparte, con la veta a lo largo de Y
+        FT, UT = [], []
+        for k, inv in ((0, 1), (1, 0)): f = [k * n + i for i in range(n)]; f = f[::-1] if inv else f; FT.append(tuple(f)); UT.append([(V[i][1] * ktapa * (1 if k else -1) + 5 + 3 * k, V[i][2] * ktapa) for i in f])
+        K.espejo(con_uv(K, V, FT, UT, mtapa, dens, **{**kw, 'nombre': kw['nombre'] + '_testa'}), 'Y')
     return con_uv(K, V, F, U, mat, dens, **kw)
 
 # ---- mueble ----
@@ -161,30 +163,32 @@ ZE = [Z0]
 for q in LUZ: ZE.append(ZE[-1] + EE + q)
 
 def modelo(K):
-    K.ao = .30; K.fuerza_ao = .85
+    K.ao = .30; K.fuerza_ao = .76
     mx, mz = K.madera(0xb98d5a, eje='X', brillo=.42, veta=.8), K.madera(0xb98d5a, eje='Z', brillo=.42, veta=.8); fo = K.madera(0xa87d4d, eje='Z', brillo=.55, veta=.7, listones=.09)
+    my = K.madera(0xb98d5a, eje='Y', brillo=.45, veta=.7)
     r = np.random.default_rng(7); xi = .5 - EL
     # --- laterales: tabla de 36 mm de cantos redondeados; por fuera, bastidor con dos tableros rehundidos (horneados)
     c = .005; sec = [(.5, 0), (.5, -YL + c), (.5 - c, -YL), (xi + c, -YL), (xi, -YL + c), (xi, 0)]; kh = [.62, 1, 1, 1, .34]; V, F, U = [], [], []; u = 0; H = ZC + .004
     for x, y in sec: V += [(x, y, 0), (x, y, H)]
     for i in range(5): d = hypot(sec[i + 1][0] - sec[i][0], sec[i + 1][1] - sec[i][1]) * kh[i]; F.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2)); U.append([(-u, 0), (-u, H * .32), (-u - d, H * .32), (-u - d, 0)]); u += d
     lat = con_uv(K, V, F, U, mz, nombre='lateral', suave=50); K.espejo(lat, 'X'); K.espejo(lat, 'Y')
-    lat_alta = [(V, F[1:])]; Va, Fa = [], []
-    ys = [-YL + c, -YL + .062, -YL + .071, 0]; zs = [0, .19, .199, 1.155, 1.164, 1.236, 1.245, H - .069, H - .06, H]; hun = lambda j, i: .0055 if i >= 2 and j in (2, 3, 6, 7) else 0
-    for j, z in enumerate(zs):
-        for i, y in enumerate(ys): Va.append((.5 - hun(j, i), y, z))
-    for j in range(len(zs) - 1):
-        for i in range(3): a = j * 4 + i; Fa.append((a, a + 1, a + 5, a + 4))
-    n0 = len(Va); alta = K.pieza(Va + V, Fa + [tuple(n0 + i for i in f) for f in F[1:]], mz, nombre='lateral_alta', suave=30); K.version_alta(lat, alta)
+    # dos tableros por costado, simétricos en Y: rebaje de 9 mm dibujado en color y relieve
+    N, d = K.M[mz]['N'], K.M[mz]['d']; p = N.xyz(N.pos()); fuera = N.mat('GREATER_THAN', p[0], .4995); dist = -9
+    for za, zb in ((.195, 1.160), (1.240, H - .064)):
+        q = N.mat('MINIMUM', N.mat('MINIMUM', N.mat('SUBTRACT', p[2], za), N.mat('SUBTRACT', zb, p[2])), N.mat('ADD', p[1], YL - .066)); dist = q if za < 1 else N.mat('MAXIMUM', dist, q)
+    ramp = lambda a, b, c, e: N.mat('MULTIPLY', N.rango(dist, a, b, c, e), fuera)
+    d['color'] = N.mezcla(ramp(.0, .002, 0, 1), d['color'], N.mezcla(N.rango(dist, .002, .013, .42, 0), d['color'], lin(0x4a2f18)))
+    d['color'] = N.mezcla(N.mat('MULTIPLY', ramp(-.006, -.001, 0, .4), N.rango(dist, -.001, 0, 1, 0)), d['color'], lin(0xf0d3a0))
+    d['relieve'] = N.mat('ADD', N.mat('MULTIPLY', d['relieve'], d['prof']), ramp(0, .012, 0, -.0055)); d['prof'] = 1.0
     # --- fondo central machimbrado (una cara por frente)
     f0 = con_uv(K, [(-xi, -.006, Z0 + EE), (xi, -.006, Z0 + EE), (xi, -.006, ZC), (-xi, -.006, ZC)], [(0, 1, 2, 3)], [[(-xi * .24, 0), (xi * .24, 0), (xi * .24, 2.1 * .15), (-xi * .24, 2.1 * .15)]], fo, nombre='fondo'); K.copias(f0, [((0, 0, 0), 180)])
     # --- estantes de doble frente con canto redondeado
     e = tira(K, [(-.006, EE), (-YE + .005, EE), (-YE, EE - .005), (-YE, .005), (-YE + .005, 0), (-.006, 0)], mx, -xi, xi, .42, [.30, 1.2, 1.2, 1.2, .36], nombre='estante', suave=50)
     e.matrix_world = Matrix.Translation((0, 0, ZE[2])); K.copias(e, [((0, 0, z - ZE[2]), 0) for i, z in enumerate(ZE) if i != 2]); K.espejo(e, 'Y')
     # --- zócalo y cornisa moldurados
-    z = tira(K, [(-YE + .01, Z0), (-YL - .003, Z0), (-YL - .006, Z0 - .008), (-YZ + .006, Z0 - .021), (-YZ, Z0 - .027), (-YZ, 0)], mx, ku=.42, tapas=True, nombre='zocalo', suave=50); K.espejo(z, 'Y')
+    z = tira(K, [(-YE + .01, Z0), (-YL - .003, Z0), (-YL - .006, Z0 - .008), (-YZ + .006, Z0 - .021), (-YZ, Z0 - .027), (-YZ, 0)], mx, ku=.42, mtapa=my, nombre='zocalo', suave=50); K.espejo(z, 'Y')
     cor = [(0, 2.4), (-YC + .006, 2.4), (-YC, 2.394), (-YC, 2.374), (-YC + .004, 2.370), (-YC + .012, 2.362), (-YC + .020, 2.349), (-YC + .024, 2.334), (-YC + .019, 2.330), (-YC + .019, 2.321), (-YL - .006, 2.317), (-YL - .006, ZC), (0, ZC)]
-    co = tira(K, cor, mx, ku=.42, kv=[.2] + [1] * 10 + [.3], tapas=True, nombre='cornisa', suave=50); K.espejo(co, 'Y')
+    co = tira(K, cor, mx, ku=.42, kv=[.2] + [1] * 10 + [.3], mtapa=my, nombre='cornisa', suave=50); K.espejo(co, 'Y')
     # --- libros
     G = biblioteca(); at = Atlas(3600, 2100); R = {}
     for g, L in G.items():
@@ -192,9 +196,15 @@ def modelo(K):
     for g, L in G.items():
         for i, b in enumerate(L): C, Z = corte(b[0], FONDO[g], b[3], b[4], r); R[g, i, 't'] = at.poner(C, Z, .85, 0)
     for g, L in G.items():
-        for i, b in enumerate(L): R[g, i, 'c'] = at.poner(np.tile(rgb(b[3]) * .92, (24, 24, 1)), 0, .6, 0)
+        for i, b in enumerate(L): T = np.tile(rgb(b[3]) * .9, (96, 64, 1)) * (1 + .06 * (r.random((96, 64, 1)) - .5)); T[:, 5:8] *= .6; T[:, 8:10] = T[:, 8:10] * .7 + .25; T[:, -3:] *= .75; T[:3] = rgb(0xd9cfb6); T *= (1 - .3 * np.linspace(0, 1, 96) ** 4)[:, None, None]; R[g, i, 'c'] = at.poner(np.clip(T, 0, 1).astype('f4'), 0, .6, 0)
     ROT = ['NOVELA', 'HISTORIA', 'CIENCIAS', 'ARTE', 'INFANTIL']
     for i, t in enumerate(ROT): s = rotulo(t); R['r', i] = at.poner(s.C, s.Z, s.R, s.M)
+    cols = [b[3] for L in G.values() for b in L]; q = random.Random(5)
+    for v in range(3):
+        W, H = 420, 120; C = np.zeros((H, W, 3), 'f4'); x = 0
+        while x < W:
+            w = q.randint(9, 20); c = rgb(q.choice(cols)) * q.uniform(.8, 1.0); C[:, x:x + w] = c; b = q.randint(20, 80); C[b:b + q.randint(8, 24), x + 2:x + w - 2] = c * .45 if c.mean() > .5 else c * .4 + .5; C[:, x:x + 2] *= .6; x += w
+        C *= (1 - .35 * np.linspace(0, 1, H) ** 6)[:, None, None]; R['f', v] = at.poner(C * .82, 0, .6, 0)
     lib = at.material(K, 'lomos')
     if os.environ.get('VER_ATLAS'): Image.fromarray((np.clip(at.C, 0, 1) * 255).astype('u1')).save(os.path.join(K.out, 'atlas.png'))
     def en(k, u, v): q = R[k]; return (q[0] + q[2] * u, q[1] + q[3] * v)
@@ -205,7 +215,7 @@ def modelo(K):
         VF, FF, UF, CF = [], [], [], []; VS, FS, US, CS = [], [], [], []; pts = []
         for i, b in enumerate(L):
             a, z, lo, hi = x[i], x[i + 1], b0[i], b0[i] + b[1]; com = .0055
-            med = {0: [], 1: [(.5, com)], 2: [(.24, com), (.76, com)]}[b[5]]; col = [(0, 0)] + med + [(1, 0)]; pts.append([(a + (z - a) * t, -q) for t, q in col])
+            med = []; col = [(0, 0)] + med + [(1, 0)]; pts.append([(a + (z - a) * t, -q) for t, q in col])
             for (t0, q0), (t1, q1) in zip(col, col[1:]):
                 izq = [hh for hh in ([b0[i - 1] + L[i - 1][1]] if i and t0 == 0 else []) if lo + .002 < hh < hi - .002]; der = [hh for hh in ([b0[i + 1] + L[i + 1][1]] if i + 1 < len(L) and t1 == 1 else []) if lo + .002 < hh < hi - .002]
                 P = [(t0, q0, lo), (t1, q1, lo)] + [(t1, q1, hh) for hh in der] + [(t1, q1, hi), (t0, q0, hi)] + [(t0, q0, hh) for hh in izq]; n = len(VF); VF += [(a + (z - a) * t, -q, hh) for t, q, hh in P]; FF.append(tuple(range(n, n + len(P)))); UF.append([(a + (z - a) * t, hh) for t, q, hh in P]); CF.append([en((g, i), t, (hh - lo) / b[1]) for t, q, hh in P])
@@ -218,7 +228,7 @@ def modelo(K):
         def cara(P, UU, CC): FS.append(tuple(vert(*p) for p in P)); US.append(UU); CS.append(CC)
         def lado(xx, za, zb, signo, k, i, u):
             """cara lateral de tapa; za = lado de la cinta que llega primero"""
-            d = abs(zb - za) * k; P = [(xx, 0, za), (xx, 0, zb), (xx, D, zb), (xx, D, za)]; UU = [(u, 0), (u + d, 0), (u + d, D * KD), (u, D * KD)]; cara(P, UU, [en((g, i, 'c'), .5, .5)] * 4); return u + d
+            d = abs(zb - za) * k; P = [(xx, 0, za), (xx, 0, zb), (xx, D, zb), (xx, D, za)]; UU = [(u, 0), (u + d, 0), (u + d, D * KD), (u, D * KD)]; cara(P, UU, [en((g, i, 'c'), t, float(z_ == max(za, zb))) for t, z_ in ((0, za), (0, zb), (1, zb), (1, za))]); return u + d
         if not acost: u = lado(0, b0[0], b0[0] + L[0][1], -1, KE, 0, u)
         for i, b in enumerate(L):
             hi = b0[i] + b[1]; w = b[0]; fr = pts[i]; P = [(p[0], p[1], hi) for p in fr] + [(x[i + 1], D, hi), (x[i], D, hi)]; cara(P, [(u + (p[0] - x[i]) * KT_, p[1] * KD) for p in P], [en((g, i, 't'), (p[0] - x[i]) / w, max(0, p[1]) / D) for p in P]); u += w * KT_
@@ -230,24 +240,44 @@ def modelo(K):
             u = 3
             for i, b in enumerate(L): P = [(x[i + 1], 0, b0[i]), (x[i], 0, b0[i]), (x[i], D, b0[i]), (x[i + 1], D, b0[i])]; n = len(VS); VS.extend(P); FS.append((n, n + 1, n + 2, n + 3)); US.append([(u, 0), (u + b[0] * KT_, 0), (u + b[0] * KT_, D * KD), (u, D * KD)]); CS.append([en((g, i, 't'), t, v) for t, v in ((1, 0), (0, 0), (0, 1), (1, 1))]); u += b[0] * KT_
         dx = max(max(0, -(p[0] * cos(an) - p[2] * sin(an))) for p in VF); rot = lambda p: (p[0] * cos(an) - p[2] * sin(an) + dx, p[1], p[0] * sin(an) + p[2] * cos(an)); VF, VS = [rot(p) for p in VF], [rot(p) for p in VS]
-        a = con_uv(K, VF, FF, UF, lib, 1.30, CF, nombre='lomos' + g, suave=48); b = con_uv(K, VS, FS, US, lib, 1.0, CS, nombre='cantos' + g, suave=30, detalle=1); return (a, b), max(p[0] for p in VF)
+        a = con_uv(K, VF, FF, UF, lib, 1.30, CF, nombre='lomos' + g, suave=48, detalle=1); b = con_uv(K, VS, FS, US, lib, 1.0, CS, nombre='cantos' + g, suave=30, detalle=0); return (a, b), max(p[0] for p in VF)
     # orden de los grupos en cada estante (de abajo hacia arriba). g/A = libros acostados sobre la enciclopedia
     ORDEN = ORD
-    piezas = {g: grupo(g) for g in G}; usos = {g: [] for g in G}; q = random.Random(11); libre = 2 * xi - .006
+    piezas = {g: grupo(g) for g in G}; usos = {g: [] for g in G}; fondos = []; q = random.Random(11); libre = 2 * xi - .006
     for s, fila in enumerate(ORDEN):
         cara_, est = divmod(s, 5); an = sum(piezas[g][1] for g in fila if g.isupper()); sx = max(.94, min(1.07, libre / an)); xx = -xi + .003; luz = (LUZ + [ZC - ZE[4] - EE])[est]
         if an * sx > libre + .001 or an * sx < libre - .03: print('fila', s, fila, 'ancho', round(an, 3), 'de', round(libre, 3))
+        tramos = []
         for g in fila:
             w = piezas[g.upper()][1]; al = max(b[1] for b in G[g.upper()]); sz = min(q.uniform(.95, 1.07), (luz - .03) / al) if g.isupper() and g != 'G' else 1; y = -.300 + q.uniform(-.011, .009)
             if g == 'g': M = Matrix.Translation((ant[0] + (ant[1] - w) / 2 + .004, y + .012, ant[2]))
-            else: M = Matrix.Translation((xx, y, ZE[est] + EE + .0004)) @ Matrix.Diagonal((sx, 1, sz, 1)); ant = (xx, w * sx, ZE[est] + EE + sz * al + .001); xx += w * sx
+            else:
+                M = Matrix.Translation((xx, y, ZE[est] + EE + .0004)) @ Matrix.Diagonal((sx, 1, sz, 1))
+                ant = (xx, w * sx, ZE[est] + EE + sz * al + .001)
+                h = sz * min(b[1] for b in G[g.upper()]) - .006; h = .062 if g == 'G' else h
+                if tramos and abs(tramos[-1][2] - h) < .05 and h > .1: tramos[-1][1] = xx + w * sx; tramos[-1][2] = min(tramos[-1][2], h)
+                else: tramos.append([xx, xx + w * sx, h])
+                xx += w * sx
             usos[g.upper()].append((abs(est - 2) + 3 * cara_ + 9 * (g == 'g'), len(usos[g.upper()]), (Matrix.Rotation(pi, 4, 'Z') if cara_ else Matrix.Identity(4)) @ M))
+        fondos.append((cara_, est, tramos))
+    # tiras pintadas dentro del bloque de libros (niveles medio y lejano; de cerca quedan tapadas). Un cuadro por variante,
+    # horneado como un punto de 2 mm al aire (si se hornea tapado sale negro) y estirado en cada tramo
+    bases = []
+    for v in range(3):
+        u0, u1 = .05 + .3 * v, .35 + .3 * v
+        o = con_uv(K, [(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)], [(0, 1, 2, 3)], [[(0, 0), (.3, 0), (.3, .22), (0, .22)]], lib, .45 * 500, [[en(('f', v), a, b) for a, b in ((u0, 0), (u1, 0), (u1, .8), (u0, .8))]], nombre='fila%d' % v)
+        o.matrix_world = Matrix.Translation((.18 + .08 * v, -YE - .001, ZE[2] + .013)) @ Matrix.Diagonal((.002, 1, .002, 1)); bases.append(o)
+    k_ = 0
+    for cara_, est, tramos in fondos:
+        for a, b, h in tramos:
+            o = bases[k_ % 3]; k_ += 1; M = (Matrix.Rotation(pi, 4, 'Z') if cara_ else Matrix.Identity(4)) @ Matrix.Translation((a, -.272, ZE[est] + EE + .0004)) @ Matrix.Diagonal((b - a, 1, h, 1))
+            K.P[o.name]['cop'].append(M @ o.matrix_world.inverted())
     for g, U_ in usos.items():
         U_.sort(key=lambda t: t[:2])
         for o in piezas[g][0]: o.matrix_world = U_[0][2]; K.P[o.name]['cop'] += [m[2] @ U_[0][2].inverted() for m in U_[1:]]
     # --- portaetiquetas de latón en el canto de cada estante
     for i in range(5):
-        w, h = .052, .01075; t = con_uv(K, [(-w, 0, -h), (w, 0, -h), (w, 0, h), (-w, 0, h)], [(0, 1, 2, 3)], [[(-w, -h), (w, -h), (w, h), (-w, h)]], lib, 1.15, [[en(('r', i), *p) for p in ((0, 0), (1, 0), (1, 1), (0, 1))]], nombre='rotulo', detalle=1)
+        w, h = .052, .01075; t = con_uv(K, [(-w, 0, -h), (w, 0, -h), (w, 0, h), (-w, 0, h)], [(0, 1, 2, 3)], [[(-w, -h), (w, -h), (w, h), (-w, h)]], lib, 1.15, [[en(('r', i), *p) for p in ((0, 0), (1, 0), (1, 1), (0, 1))]], nombre='rotulo', detalle=0)
         t.matrix_world = Matrix.Translation((0, -YE - .0015, ZE[i] + EE / 2)); K.copias(t, [((0, 0, 0), 180)])
     K.vista('jugador', (.9, -2.2, 1.7), (0, 0, 1.15), 45); K.vista('lomos', (.15, -1.15, 1.45), (-.02, -.3, 1.15), 40); K.vista('canto', (1.05, -.95, 2.25), (.38, -.25, 2.2), 38); K.vista('abajo', (-.75, -1.15, 1.3), (-.15, -.3, .33), 42)
 ORD = ['IBFCAED', 'CHDBEIA', 'DIEAgFBC', 'EHFDGI', 'DABICFH', 'HECBAFI', 'BFDIGH', 'HCEAgIBF', 'EFBDCHA', 'CDAHIBE']
