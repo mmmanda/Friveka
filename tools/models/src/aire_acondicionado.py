@@ -68,6 +68,8 @@ def modelo(K):
         for img, u, masc in ((imgs[0], ux, N.mat('LESS_THAN', nn[1], -.8)), (imgs[1], N.mat('SUBTRACT', 1, uy), N.mat('LESS_THAN', nn[0], -.8)),
                              (imgs[2], uy, N.mat('GREATER_THAN', nn[0], .8)), (imgs[3], N.mat('SUBTRACT', 1, ux), N.mat('GREATER_THAN', nn[1], .8))):
             col = N.mezcla(masc, col, N.imagen(img, N.vec(u, v, 0), 'EXTEND')[0])
+        junta = N.mat('MULTIPLY', N.mat('GREATER_THAN', p[2], Z0 + .024), N.mat('LESS_THAN', p[2], Z0 + .031))   # junta de la bandeja
+        col = N.mezcla(N.mat('MULTIPLY', junta, N.mat('LESS_THAN', nn[1], .8)), col, lin(0x8b8e90))
         lum = N.n('RGBToBW'); N.put(lum.inputs[0], col); alto = lum.outputs[0]
         col = N.mezcla(N.rango(r, .35, .7, 0, .07), col, (.18, .17, .15))
         col = N.mezcla(N.mat('MULTIPLY', N.borde(.004), .3), col, (1, 1, 1))
@@ -82,8 +84,7 @@ def modelo(K):
     # ---------- gabinete: bandeja, cuerpo y tapa en una sola piel ----------
     ym = (Y0 + Y1) / 2; xm = (X0 + X1) / 2; W, D = X1 - X0, Y1 - Y0
     def aro(g, z, r): return [(x, y, z) for x, y in rrect(W + 2 * g, D + 2 * g, r, 2, xm, ym)]
-    aros = [aro(-.012, Z0, .016), aro(-.002, Z0 + .010, .024), aro(-.002, Z0 + .025, .024), aro(0, Z0 + .030, .026),
-            aro(0, Z1 - .024, .026), aro(-.006, Z1 - .019, .021), aro(.004, Z1 - .016, .030), aro(-.004, Z1, .024)]
+    aros = [aro(-.012, Z0, .018), aro(0, Z0 + .014, .026), aro(0, Z1 - .022, .026), aro(.002, Z1 - .018, .028), aro(-.004, Z1, .024)]
     o = K.loft(aros, cuerpo, nombre='gabinete', suave=50, uv=1.15)
     # desarrollo propio: el frente con más resolución; espalda (contra la pared) y fondo con menos
     capa = o.data.uv_layers.new(name='UVMap'); o.data.update()
@@ -101,19 +102,20 @@ def modelo(K):
     for k in range(3):
         a = 2 * pi * k / 3 + .35
         pala = [pol(.20, a)] + [pol(.20 + .70 * t, a - .35 * t) for t in (.25, .5, .75, 1)] + [pol(.90, a - .35 + .25 * j) for j in range(1, 6)] + [pol(.20 + .70 * t, a + .55 + .35 * t) for t in (.8, .5, .2)] + [pol(.22, a + .8)]
-        d.polygon(pala, fill=(66, 72, 80)); d.line(pala[:5], fill=(120, 128, 138), width=9, joint='curve')
+        d.polygon(pala, fill=(74, 81, 90)); d.line(pala[:5], fill=(126, 135, 146), width=11, joint='curve')
     d.ellipse((c - 62, c - 62, c + 62, c + 62), fill=(44, 48, 54))
     # la rejilla también en la textura, apagada: de cerca es su sombra; en los niveles lejanos sigue estando
     for r_ in (.072, .124, .176):
-        q = r_ / R * S / 2; d.ellipse((c - q, c - q, c + q, c + q), outline=(92, 98, 106), width=8)
-    for i in range(8): d.line([pol(.2, -(pi / 8 + 2 * pi * i / 8)), pol(1, -(pi / 8 + 2 * pi * i / 8))], fill=(92, 98, 106), width=7)
+        q = r_ / R * S / 2; d.ellipse((c - q, c - q, c + q, c + q), outline=(150, 156, 160), width=9)
+    for i in range(8): d.line([pol(.2, -(pi / 8 + 2 * pi * i / 8)), pol(1, -(pi / 8 + 2 * pi * i / 8))], fill=(150, 156, 160), width=8)
+    d.ellipse((c - 58, c - 58, c + 58, c + 58), fill=(176, 180, 180))
     m_fan = K.lamina(fan, rug=.45)
-    n = 20
-    V = [(CX + R * cos(2 * pi * i / n), Y0 - .0015, CZ + R * sin(2 * pi * i / n)) for i in range(n)]
+    n = 24
+    V = [(CX + R * cos(2 * pi * i / n), Y0 - .003, CZ + R * sin(2 * pi * i / n)) for i in range(n)]
     uvc = [(.5 + .5 * cos(2 * pi * i / n), .5 + .5 * sin(2 * pi * i / n)) for i in range(n)]
     K.pieza(V, [tuple(range(n))], m_fan, nombre='ventilador', uvs=[[(u * 2 * R, v * 2 * R) for u, v in uvc]], cartel=[uvc], uv=.9)
     # boca: aro levantado alrededor de la rejilla
-    boca = K.torno([(R + .022, 0), (R + .013, .024), (R + .001, .025), (R - .006, 0)], (CX, Y0 + .001, CZ), blanco, seg=n, rot=(90, 0, 0), nombre='boca', suave=50, detalle=1, uv=1.0)
+    boca = K.torno([(R + .022, 0), (R + .008, .027), (R - .006, 0)], (CX, Y0 + .001, CZ), blanco, seg=n, rot=(90, 0, 0), nombre='boca', suave=50, detalle=1, uv=1.0)
     bm = bmesh.new(); bm.from_mesh(boca.data); bm.faces.ensure_lookup_table()
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if len(f.verts) > 4], context='FACES_ONLY'); bm.to_mesh(boca.data); bm.free()
     # rejilla: aros y radios planos, un poco por delante de las palas
@@ -132,14 +134,14 @@ def modelo(K):
     for i in range(1, 8):
         a = 2 * pi * i / 8
         V = radio(pi / 8 + a); K.pieza(V, [(0, 1, 2, 3) if nrm.y < 0 else (3, 2, 1, 0)], blanco, nombre='radio', detalle=1, uv=.5)
-    K.torno([(.048, 0), (.040, .010), (0, .012)], (CX, Y0 - .020, CZ), blanco, seg=10, rot=(90, 0, 0), nombre='centro', detalle=1, suave=50, uv=.9)
+    K.torno([(.048, 0), (.040, .010), (0, .012)], (CX, Y0 - .020, CZ), blanco, seg=10, rot=(90, 0, 0), nombre='centro', detalle=0, suave=50, uv=.9)
 
     # ---------- tapa de válvulas, caños aislados y pasamuro ----------
     K.caja((.053, .108, .165), (X1 + .0245, .036, .232), blanco, r=.012, n=1, nombre='valvulas', uv=.8)
-    for x, y0, r_, zb in ((.4235, .062, .0165, .040), (.402, .006, .0115, .078)):
-        cam = curvar([(x, y0, .158), (x, y0, zb), (x, .190, zb)], .052, 3)
-        K.cano(cam, r_, aislante, seg=6, tapas=False, nombre='caño', detalle=1, uv=.6)
-    K.cil(.030, .012, (.410, .178, .052), blanco, eje='Y', seg=8, b=0, nombre='pasamuro', detalle=1, uv=.6)
+    for x, y0, r_, zb, xf, zf in ((.4235, .062, .0165, .040, .4232, .041), (.402, .006, .0115, .078, .405, .067)):
+        cam = curvar([(x, y0, .158), (x, y0, zb), (xf, .178, zf), (xf, .190, zf)], .050, 3)
+        K.cano(cam, r_, aislante, seg=5, tapas=False, nombre='caño', detalle=1, uv=.6)
+    K.cil(.030, .012, (.410, .178, .052), blanco, eje='Y', seg=10, b=0, nombre='pasamuro', detalle=0, uv=.6)
 
     # manguera de desagüe de la bandeja
     K.cano(curvar([(.175, .070, Z0 + .004), (.175, .070, .040), (.175, .190, .022)], .04, 3), .008, K.plastico(0xb9bdb9), seg=5, tapas=False, nombre='desague', detalle=0, uv=.5)
@@ -162,7 +164,16 @@ def modelo(K):
     pl = Image.new('RGB', (376, 220), BLANCO); d = ImageDraw.Draw(pl)
     d.rounded_rectangle((4, 4, 371, 128), radius=14, fill=(26, 72, 128)); d.text((188, 68), 'ALISIO', font=fuente(88), fill=(244, 247, 250), anchor='mm')
     d.rectangle((4, 136, 371, 150), fill=(62, 156, 204)); d.text((188, 190), 'INVERTER', font=fuente(54), fill=(42, 60, 84), anchor='mm')
-    K.cartel(pl, .188, .110, (.248, Y0 - .0008, .535), rug=.35, uv=2.4)
+    K.cartel(pl, .188, .110, (.248, Y0 - .003, .535), rug=.35, uv=2.4)
+
+    ch = Image.new('RGB', (384, 308), (248, 248, 245)); d = ImageDraw.Draw(ch)
+    d.rectangle((3, 3, 380, 304), outline=(108, 112, 118), width=9)
+    d.rectangle((3, 3, 380, 86), fill=(36, 62, 96)); d.text((192, 46), '3500 W', font=fuente(64), fill=(250, 250, 248), anchor='mm')
+    d.text((192, 140), 'R-410A', font=fuente(72), fill=(30, 34, 40), anchor='mm')
+    d.text((192, 215), '220 V 50 Hz', font=fuente(50), fill=(30, 34, 40), anchor='mm')
+    d.rectangle((24, 256, 104, 286), fill=(232, 182, 40))
+    for i in range(2): d.rectangle((124, 257 + 19 * i, 356 - 50 * i, 265 + 19 * i), fill=(105, 108, 114))
+    K.cartel(ch, .168, .135, (.244, Y0 - .003, .2525), rug=.35, uv=2.8)
 
     K.vista('frente', (-.05, -2.0, .40), (-.02, 0, .35), 30)
     K.vista('canos', (1.25, -.7, .42), (.36, .03, .17), 26)
