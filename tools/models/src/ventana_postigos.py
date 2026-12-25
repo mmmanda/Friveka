@@ -80,12 +80,15 @@ def o_(N, *m):
     for x in m[1:]: q = N.mat('MAXIMUM', q, x)
     return q
 
-def pintada(K, nombre, c, rug=.42, veta='Z', fuerza=.18, lineas=None, sombra=None, claro=None):
+def pintada(K, nombre, c, rug=.42, veta='Z', fuerza=.18, lineas=None, sombra=None, claro=None, horiz=None):
     """madera pintada o barnizada: veta que se adivina bajo la pintura, juntas y sombras dibujadas"""
     def f(N):
         a = lin(c); E = {'X': (2.5, 40, 40), 'Z': (40, 40, 2.5)}[veta]; g = N.ruido(1, 4, .65, .8, N.coord(E)); man = N.ruido(5, 3, .6); p = N.xyz(N.pos())
+        m = horiz(N, p) if horiz else None
+        if horiz: g = N.mat('ADD', N.mat('MULTIPLY', g, N.mat('SUBTRACT', 1, m)), N.mat('MULTIPLY', N.ruido(1, 4, .65, .8, N.coord((2.5, 40, 40))), m))
         col = N.mezcla(N.rango(g, .34, .66, fuerza * 2.2, 0), a, mezcla(a, (0, 0, 0), .5)); col = N.mezcla(N.rango(g, .55, .72, 0, fuerza * 1.4), col, mezcla(a, (1, .95, .8), .3))
         col = N.mezcla(N.rango(man, .35, .7, 0, .14), col, mezcla(a, (0, 0, 0), .45))
+        if horiz: col = N.mezcla(N.mat('MULTIPLY', m, .13), col, mezcla(a, (1, .93, .8), .45))   # los cabezales toman otra luz: se lee el corte
         if sombra: col = N.mezcla(sombra(N, p), col, mezcla(a, (0, 0, 0), .72))
         if claro: col = N.mezcla(claro(N, p), col, mezcla(a, (1, 1, .9), .4))
         if lineas: col = N.mezcla(N.mat('MINIMUM', lineas(N, p), 1), col, mezcla(a, (0, 0, 0), .68))
@@ -149,7 +152,9 @@ def vidrio_img(w, h):
     im = Image.alpha_composite(im, capa.filter(ImageFilter.GaussianBlur(4)))
     s = Image.new('RGBA', (W, H), 0); d = ImageDraw.Draw(s)
     d.rectangle((0, 0, W, int(.03 * e)), fill=(0, 0, 0, 120)); d.rectangle((0, 0, int(.018 * e), H), fill=(0, 0, 0, 80))
-    im = Image.alpha_composite(im, s.filter(ImageFilter.GaussianBlur(4)))
+    d.rectangle((W / 2 + .010 * e, 0, W / 2 + .030 * e, H), fill=(0, 0, 0, 90))
+    for i in (1, 2): d.rectangle((0, H * i / 3 + .010 * e, W, H * i / 3 + .032 * e), fill=(0, 0, 0, 100))
+    im = Image.alpha_composite(im, s.filter(ImageFilter.GaussianBlur(3)))
     ImageDraw.Draw(im).rectangle((0, 0, W - 1, H - 1), outline=(46, 34, 26), width=4)
     return im.convert('RGB')
 
@@ -158,16 +163,33 @@ def modelo(K):
     # ingletes dibujados: corte a 45° en las esquinas de marco y hojas
     def inglete(N, p, x, z, sx, sz, ancho):
         dx = N.mat('MULTIPLY', N.mat('SUBTRACT', p[0], x), sx); dz = N.mat('MULTIPLY', N.mat('SUBTRACT', p[2], z), sz)
-        return y_(N, cerca_de(N, N.mat('SUBTRACT', dx, dz), 0, .0028), entre(N, dx, 0, ancho, .001), entre(N, dz, 0, ancho, .001))
-    m_marco = pintada(K, 'marco', MARRON, veta='Z', lineas=lambda N, p: inglete(N, p, -MW, Z0 - .015, 1, 1, .062))
-    m_hoja = pintada(K, 'hojam', 0x80604a, veta='Z', lineas=lambda N, p: o_(N, inglete(N, p, -XI, ZI1, 1, -1, PB), inglete(N, p, 0, ZI1, -1, -1, PB),
-                     y_(N, cerca_de(N, p[2], ZI0 + PBz, .0025), entre(N, p[0], -XI + .001, -.001, .001))))
-    m_trav = pintada(K, 'travm', 0x80604a, veta='X')
-    m_dintel = pintada(K, 'dintel', MARRON, veta='X')
+        return y_(N, cerca_de(N, N.mat('SUBTRACT', dx, dz), 0, .0055), entre(N, dx, 0, ancho, .001), entre(N, dz, 0, ancho, .001))
+    def inglete_bajo(N, p, x, sx):               # el zócalo es más ancho: el corte no va a 45°
+        dx = N.mat('MULTIPLY', N.mat('SUBTRACT', p[0], x), sx); dz = N.mat('SUBTRACT', p[2], ZI0)
+        return y_(N, cerca_de(N, N.mat('SUBTRACT', dx, N.mat('MULTIPLY', dz, PB / PBz)), 0, .0055), entre(N, dx, 0, PB, .001), entre(N, dz, 0, PBz, .001))
+    def h_marco(N, p):
+        dx = N.mat('ADD', p[0], MW); dz = N.mat('SUBTRACT', p[2], Z0 - .015)
+        return y_(N, N.mat('LESS_THAN', dz, dx), N.mat('LESS_THAN', dz, .062))
+    def h_hoja(N, p):
+        d = N.mat('MINIMUM', N.mat('ADD', p[0], XI), N.mat('MULTIPLY', p[0], -1))
+        arriba = N.mat('SUBTRACT', ZI1, p[2]); abajo = N.mat('SUBTRACT', p[2], ZI0)
+        return o_(N, y_(N, N.mat('LESS_THAN', arriba, d), N.mat('LESS_THAN', arriba, PB - .004)),
+                  y_(N, N.mat('LESS_THAN', N.mat('MULTIPLY', abajo, PB / PBz), d), N.mat('LESS_THAN', abajo, PBz - .004)))
+    m_marco = pintada(K, 'marco', MARRON, veta='Z', fuerza=.3, horiz=h_marco, lineas=lambda N, p: inglete(N, p, -MW, Z0 - .015, 1, 1, .062))
+    m_hoja = pintada(K, 'hojam', 0x80604a, veta='Z', fuerza=.3, horiz=h_hoja,
+                     lineas=lambda N, p: o_(N, inglete(N, p, -XI, ZI1, 1, -1, PB), inglete(N, p, 0, ZI1, -1, -1, PB), inglete_bajo(N, p, -XI, 1), inglete_bajo(N, p, 0, -1)))
+    def veta_y_sombra(N, p):                     # sombra del goterón sobre el cabezal
+        return N.rango(p[2], ZI1 + .012, ZD + .006, 0, .7)
+    m_trav = pintada(K, 'travm', 0x8a6950, veta='X', fuerza=.3)
+    m_dintel = pintada(K, 'dintel', MARRON, veta='X', fuerza=.3, sombra=lambda N, p: y_(N, veta_y_sombra(N, p), entre(N, p[2], 1.0, ZD + .008, .002)))
     m_verde = verde(K); verde(K, 'verde_lejos', True)
-    m_bast = pintada(K, 'bastidor', 0x6b8e5a, .45, 'Z', .12, lineas=lambda N, p: y_(N, o_(N, cerca_de(N, p[2], PZ0 + ST + .028, .003), cerca_de(N, p[2], PZ1 - ST, .003)),
-                     o_(N, entre(N, N.mat('ABSOLUTE', p[0]), PX0, PX0 + ST, .001), entre(N, N.mat('ABSOLUTE', p[0]), PX1 - ST, PX1, .001))))
+    ax_ = lambda N, p: N.mat('ABSOLUTE', p[0])
+    def travesaños(N, p):
+        return y_(N, entre(N, ax_(N, p), PX0 + ST, PX1 - ST, .001), o_(N, N.mat('LESS_THAN', p[2], ZB), N.mat('GREATER_THAN', p[2], ZA), entre(N, p[2], ZM0, ZM1, .001)))
+    m_bast = pintada(K, 'bastidor', 0x6b8e5a, .45, 'Z', .14, horiz=travesaños, lineas=lambda N, p: y_(N, .6, o_(N, cerca_de(N, p[2], ZB, .0032), cerca_de(N, p[2], ZA, .0032), cerca_de(N, p[2], ZM0, .0032), cerca_de(N, p[2], ZM1, .0032)),
+                     o_(N, entre(N, ax_(N, p), PX0, PX0 + ST, .001), entre(N, ax_(N, p), PX1 - ST, PX1, .001))))
     hierro = K.pintura(0x26282b, brillo=.42, desgaste=.9)
+    clavo = K.liso(0x6c7076, rug=.35, metal=.7)
     bronce = K.liso(0xb8914e, rug=.32, metal=.85)
     lad = ladrillo(K)
 
@@ -212,8 +234,8 @@ def modelo(K):
     # tapajuntas central, manija y escudo
     PJ = [(HY + .002, -.019), (HY - .007, -.015), (HY - .009, 0), (HY - .007, .015), (HY + .002, .019)]
     o = barrido(K, PJ, [lambda p: (p[1], p[0], ZI0 + .002), lambda p: (p[1], p[0], ZI1 - .002)], m_marco, 'tapajuntas', uv=.8, suave=50); orientar_tira(o)
-    boton(K, (0, HY - .008, .665), .026, .085, .006, bronce, 'escudo')
-    boton(K, (.020, HY - .020, .678), .062, .016, .012, bronce, 'manija')
+    boton(K, (0, HY - .008, .665), .032, .105, .006, bronce, 'escudo')
+    boton(K, (.028, HY - .020, .684), .082, .022, .012, bronce, 'manija')
 
     # ================= POSTIGO (izquierdo; el derecho es su reflejo) =================
     yb = PY + .016
@@ -235,16 +257,21 @@ def modelo(K):
     for i, z in enumerate((.245, 1.170)):
         poli = [(-PX0 + .006, z - .018), (-PX0 + .006, z + .018), (-.700, z + .010), (-.718, z + .019), (-.748, z), (-.718, z - .019), (-.700, z - .010)]
         o = placa(K, poli, PY - .005, PY + .001, hierro, 'pomela%d' % i, CM, .8); orientar_placa(o); K.espejo(o)
+        for x in (-.572, -.665):
+            o = plano(K, [(x - .007, PY - .0062, z), (x, PY - .0062, z - .007), (x + .007, PY - .0062, z), (x, PY - .0062, z + .007)], clavo, 'clavo%d%d' % (i, int(-x * 1000)), 1.0, CERCA); K.espejo(o)
         o = K.cil(.0095, .075, (-PX0 + .008, PY - .004, z - .0375), hierro, seg=6, b=0, nombre='nudillo%d' % i, detalle=CERCA, uv=.6); K.espejo(o)
     # pasador del postigo
     o = boton(K, (-PX1 + .031, PY, .80), .022, .130, .007, hierro, 'pasador'); K.espejo(o)
     o = boton(K, (-PX1 + .031, PY - .007, .775), .016, .024, .012, hierro, 'pomo'); K.espejo(o)
-    # traba de pared ("sapo"): vástago y cabeza que abraza el canto de abajo del postigo
+    # traba de pared ("muñeco"): pivote abajo, cuello y cabeza redonda que sujeta el zócalo del postigo por delante
     xt = -PX1 + .085
-    poli = [(xt - .006, .048), (xt + .006, .048), (xt + .006, .092), (xt + .017, .103), (xt + .024, .124), (xt + .017, .137), (xt + .007, .129),
-            (xt, .112), (xt - .007, .129), (xt - .017, .137), (xt - .024, .124), (xt - .017, .103), (xt - .006, .092)]
-    o = placa(K, poli, PY - .012, PY - .004, hierro, 'traba', CM, .9); orientar_placa(o); K.espejo(o)
-    o = boton(K, (xt, AF, .056), .022, .022, AF - PY + .008, hierro, 'vastago', c=.003, uv=.5); K.espejo(o)
+    def arco(cz, r_, a0, a1, n=9): return [(xt + r_ * cos(radians(a0 + (a1 - a0) * i / (n - 1))), cz + r_ * sin(radians(a0 + (a1 - a0) * i / (n - 1)))) for i in range(n)]
+    poli = arco(.062, .022, 110, 430) + arco(.158, .029, -75, 255)
+    o = placa(K, poli, PY - .014, PY - .004, hierro, 'traba', CERCA, .9); orientar_placa(o); K.espejo(o)
+    o = frente_poli(K, [(xt - .020, .062), (xt, .042), (xt + .020, .062), (xt + .008, .105), (xt + .028, .160), (xt, .187), (xt - .028, .160), (xt - .008, .105)], PY - .014, hierro, 'traba_m'); K.espejo(o)
+    for n_, z in (('eje', .062), ('cab', .158)):
+        o = plano(K, [(xt - .009, PY - .0148, z), (xt, PY - .0148, z - .009), (xt + .009, PY - .0148, z), (xt, PY - .0148, z + .009)], clavo, n_, 1.0, CERCA); K.espejo(o)
+    o = boton(K, (xt, AF, .062), .022, .022, AF - PY + .008, hierro, 'vastago', c=.003, uv=.5); K.espejo(o)
 
     # ================= NIVEL LEJANO =================
     lejano(K, m_marco, m_dintel, m_hoja, lad)
@@ -255,6 +282,10 @@ def modelo(K):
     K.vista('hojas', (.55, -1.35, 1.05), (0, .03, .72), 36)
     K.vista('alfeizar', (-1.0, -.85, .50), (-.45, 0, .09), 32)
 
+def frente_poli(K, pts, y, mat, nombre):
+    V = [(x, y, z) for x, z in pts]
+    return K.pieza(V, [tuple(range(len(V)))], mat, uvs=[[(x, z) for x, z in pts]], nombre=nombre, detalle=MEDIO, uv=.6)
+
 def apartar(K, o, espejo=False, d=LEJOS.x):
     o.matrix_world = T(d) @ o.matrix_world
     K.P[o.name]['cop'] = Lugares([T(-d)] + ([S @ T(-d)] if espejo else []))
@@ -263,7 +294,7 @@ def lejano(K, m_marco, m_dintel, m_hoja, lad):
     """nivel de lejos dibujado a mano: comparte los vidrios"""
     m_bast = 'bastidor'
     m_franjas = 'verde_lejos'
-    def f(x0, x1, z0, z1, y, mat, nom, uv=.4, esp=False):
+    def f(x0, x1, z0, z1, y, mat, nom, uv=.3, esp=False):
         apartar(K, frente(K, x0, x1, z0, z1, y, mat, nom, uv, LEJANO), esp)
     # postigo: paño rayado, bastidor y canto de afuera
     xa, xb = -PX1 + ST, -PX0 - ST
@@ -273,11 +304,11 @@ def lejano(K, m_marco, m_dintel, m_hoja, lad):
     f(xa, xb, ZM0, ZM1, PY - .002, m_bast, 'l_med', .35, True)
     apartar(K, plano(K, [(-PX1, AF, PZ0), (-PX1, PY, PZ0), (-PX1, PY, PZ1), (-PX1, AF, PZ1)], m_bast, 'l_canto', .3, LEJANO), True)
     # marco, hojas y cuarterones
-    f(-MW, -XI, Z0, ZI1, FM, m_marco, 'l_jamba', .4, True)
-    f(-XI, 0, ZI0 - .045, ZI0 + PBz, HY, m_hoja, 'l_zocalo', .4, True)
-    f(-XI, 0, ZI1 - PB, ZI1, HY, m_hoja, 'l_cabio', .4, True)
-    f(-XI, -XI + PB, ZI0 + PBz, ZI1 - PB, HY, m_hoja, 'l_parante', .4, True)
-    f(-PB, 0, ZI0 + PBz, ZI1 - PB, HY, m_hoja, 'l_centro', .4, True)
+    f(-MW, -XI, Z0, ZI1, FM, m_marco, 'l_jamba', .3, True)
+    f(-XI, 0, ZI0 - .045, ZI0 + PBz, HY, m_hoja, 'l_zocalo', .3, True)
+    f(-XI, 0, ZI1 - PB, ZI1, HY, m_hoja, 'l_cabio', .3, True)
+    f(-XI, -XI + PB, ZI0 + PBz, ZI1 - PB, HY, m_hoja, 'l_parante', .3, True)
+    f(-PB, 0, ZI0 + PBz, ZI1 - PB, HY, m_hoja, 'l_centro', .3, True)
     alto = (ZI1 - PB - ZI0 - PBz) / 3
     for i in (1, 2): f(-XI + PB, -PB, ZI0 + PBz + i * alto - .014, ZI0 + PBz + i * alto + .014, HY + .006, m_hoja, 'l_trav%d' % i, .4, True)
     # dintel y alféizar
