@@ -72,3 +72,4 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - En el nivel lejano `hacer.py` elimina piezas chicas sueltas (PRUNE) aunque tengan detalle=3.
 - El aviso "caras hacia adentro" es falso positivo en piezas de pared.
 - `hacer.py` recalcula normales en niveles 1 y 2: `K.follaje` solo vale en el cercano.
+- `follaje()` junto con `copias()` no traslada el centro a cada copia: las normales quedan torcidas.
