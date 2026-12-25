@@ -5,8 +5,8 @@ from kit import *
 from PIL import Image, ImageDraw, ImageFilter
 
 # paneles del atlas (columna, fila desde abajo) y su rango en coordenadas de la pieza
-PAN = dict(A=(0, 1), B=(1, 1), env=(2, 1), brote=(0, 0), falda=(1, 0))
-RANGO = dict(A=(-.04, 1.08, -.42, .42), B=(-.04, 1.08, -.42, .42), env=(-.04, 1.08, -.42, .42),
+PAN = dict(A=(0, 1), B=(1, 1), env=(2, 1), brote=(0, 0), falda=(1, 0), envB=(2, 0))
+RANGO = dict(A=(-.04, 1.08, -.42, .42), B=(-.04, 1.08, -.42, .42), env=(-.04, 1.08, -.42, .42), envB=(-.04, 1.08, -.42, .42),
              brote=(-.04, 1.04, -.5, .5), falda=(-1.05, 1.05, -1.05, 1.05))
 PW, PH = 512, 384
 
@@ -31,15 +31,15 @@ def z_rama(v, t, w=0):
 def pintar_atlas(ruta):
     """ramitas plumosas de agujas finas sobre fondo de agujas, con huecos de sombra entre ramitas"""
     S = 2; W, H = PW * 3 * S, PH * 2 * S
-    FONDO, SOMBRA = (44, 95, 60), (33, 74, 50)
+    FONDO, SOMBRA = (38, 84, 54), (27, 62, 43)
     img = Image.new('RGB', (W, H), FONDO)
-    OSC, MED, CLA, NUE = (38, 85, 55), (51, 108, 66), (72, 134, 74), (110, 162, 82)
+    OSC, MED, CLA, NUE = (43, 93, 61), (59, 121, 70), (90, 150, 78), (142, 186, 92)
     def mez(a, b, t): return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
     def tono(t):
         t = max(0, min(1, t)); E = (OSC, MED, CLA, NUE); k = min(2, int(t * 3)); return mez(E[k], E[k + 1], t * 3 - k)
     for nombre, (col, fil) in PAN.items():
-        x0, x1, y0, y1 = RANGO[nombre]; q = random.Random('pan' + nombre); w_, h_ = PW * S, PH * S; env = nombre == 'env'
-        pan = Image.new('RGB', (w_, h_), FONDO if not env else (47, 86, 60)); d = ImageDraw.Draw(pan)
+        x0, x1, y0, y1 = RANGO[nombre]; q = random.Random('pan' + nombre); w_, h_ = PW * S, PH * S; env = nombre in ('env', 'envB')
+        pan = Image.new('RGB', (w_, h_), FONDO if not env else (46, 88, 60)); d = ImageDraw.Draw(pan)
         def P(x, y): return ((x - x0) / (x1 - x0) * w_, (y1 - y) / (y1 - y0) * h_)
         def aguja(x, y, a, l, ancho, c):   # hoja acicular: huso puntiagudo
             ca, sa = cos(a), sin(a); m = l * .45
@@ -49,8 +49,8 @@ def pintar_atlas(ruta):
             if sombra:
                 nx, ny = -uy, ux; s = largo * .95
                 d.polygon([P(ax + nx * s * .4, ay + ny * s * .4), P(ax + ux * L * .5 + nx * s, ay + uy * L * .5 + ny * s), P(bx + ux * largo * .7, by + uy * largo * .7),
-                           P(ax + ux * L * .5 - nx * s, ay + uy * L * .5 - ny * s), P(ax - nx * s * .4, ay - ny * s * .4)], fill=SOMBRA if not env else (37, 70, 51))
-            if palo: d.line([P(*a), P(*b)], fill=(80, 74, 50), width=int(3 * S))
+                           P(ax + ux * L * .5 - nx * s, ay + uy * L * .5 - ny * s), P(ax - nx * s * .4, ay - ny * s * .4)], fill=SOMBRA if not env else (33, 66, 47))
+            if palo: d.line([P(*a), P(*b)], fill=(80, 74, 50) if not env else (112, 92, 64), width=int((3 if not env else 4) * S))
             for i in range(n + 1):
                 f = i / n; px, py = ax + ux * L * f, ay + uy * L * f
                 for lado in (1, -1, 0):
@@ -64,8 +64,8 @@ def pintar_atlas(ruta):
             for i in range(n):
                 x, y = rx(), ry(); a = ang(x, y)
                 for k in range(3): aguja(x, y, a + (k - 1) * .5 + q.uniform(-.25, .25), l * q.uniform(.8, 1.3), l * .12, tono(q.uniform(t0, t1)))
-        if nombre in ('A', 'B', 'env'):
-            L1, L2 = variante('A' if env else nombre)
+        if nombre in ('A', 'B', 'env', 'envB'):
+            L1, L2 = variante('B' if nombre in ('B', 'envB') else 'A' if env else nombre)
             fondo(330, lambda: q.uniform(0, 1.0), lambda: q.uniform(-.34, .34), .060, .05, .46, lambda x, y: q.uniform(.3, .9) * (1 if y > 0 else -1))
             d.line([P(0, 0), P(.8, 0)], fill=(90, 74, 50), width=int((7 if env else 5) * S))
             piezas = []
@@ -77,12 +77,12 @@ def pintar_atlas(ruta):
             piezas.sort(key=lambda p: p[1][0])
             for a, b in piezas:
                 k = b[0]
-                if env: ramita(a, b, .05, .26 + .2 * k, .058)
-                else: ramita(a, b, .14 + .22 * k, .42 + .46 * k, .060)
-            ramita((.55, 0), (1.01, 0), .34 if not env else .10, .90 if not env else .44, .062, palo=False)
+                if env: ramita(a, b, .16, .40 + .22 * k, .066)
+                else: ramita(a, b, .14 + .22 * k, .42 + .46 * k, .066)
+            ramita((.55, 0), (1.01, 0), .34 if not env else .22, .90 if not env else .62, .068, palo=False)
             # sombra propia pintada: más oscuro hacia el tronco
-            g = Image.new('L', (256, 1)); g.putdata([int(255 * (.77 + .23 * min(1, max(0, (x0 + (x1 - x0) * i / 255) / .62)))) for i in range(256)])
-            g = g.resize((w_, h_)); pan = Image.composite(pan, Image.new('RGB', (w_, h_), (10, 26, 18)), g)
+            g = Image.new('L', (256, 1)); g.putdata([int(255 * (.84 + .16 * min(1, max(0, (x0 + (x1 - x0) * i / 255) / .62)))) for i in range(256)])
+            g = g.resize((w_, h_)); pan = Image.composite(pan, Image.new('RGB', (w_, h_), (16, 36, 26)), g)
         elif nombre == 'brote':
             fondo(36, lambda: q.uniform(0, .9), lambda: q.uniform(-.4, .4), .17, .2, .5, lambda x, y: q.uniform(-.6, .6))
             for b in ((.44, .42), (.32, -.40)): ramita((0, 0), b, .35, .76, .15)
@@ -97,7 +97,7 @@ def pintar_atlas(ruta):
                 if i % 2: r1 *= .9
                 ramita((r0 * cos(a), r0 * sin(a)), (min(r1, .97) * cos(a), min(r1, .97) * sin(a)), .14 + .2 * (i // 14), .38 + .24 * (i // 14), .125)
             yy, xx = np.mgrid[0:h_, 0:w_]; r = np.hypot(x0 + (x1 - x0) * xx / w_, y1 - (y1 - y0) * yy / h_)
-            f = np.clip(.80 + .28 * r, 0, 1)[..., None]; pan = Image.fromarray((np.asarray(pan, 'f4') * f + np.array((10, 26, 18), 'f4') * (1 - f)).astype('u1'))
+            f = np.clip(.88 + .2 * r, 0, 1)[..., None]; pan = Image.fromarray((np.asarray(pan, 'f4') * f + np.array((16, 38, 27), 'f4') * (1 - f)).astype('u1'))
         img.paste(pan, (col * w_, H - (fil + 1) * h_))
     img.resize((PW * 3, PH * 2), Image.LANCZOS).filter(ImageFilter.UnsharpMask(2, 60, 2)).save(ruta)
 
@@ -142,19 +142,19 @@ def modelo(K):
         for lado, (nucleo_, puntas) in zip((1, -1), variante(v)):
             S = [(t, 0, z_rama(v, t) + .030 * sin(pi * min(1, t / .9))) for t in LOMO]
             C = [(t, lado * w, z_rama(v, t, w) + .016) for t, w in nucleo_]; punta = (1.02, 0, z_rama(v, 1.02) + .012)
-            D = [(t, lado * w, z_rama(v, t, w) - .030) for t, w in puntas]
+            D = [(t, lado * w, z_rama(v, t, w) - .036) for t, w in puntas]
             for tri in ((S[0], C[0], C[1]), (S[0], C[1], C[2]), (S[0], C[2], S[1]), (S[1], C[2], C[3]), (S[1], C[3], C[4]), (S[1], C[4], punta)):
                 cara(haz, tri, v, True)
             for k in range(4):
-                if v == 'A' and k in (1, 2):   # abajo, donde se ve de cerca: dientes grandes en horqueta
+                if k in (1, 2):   # dientes grandes en horqueta (el borde deja de ser una recta)
                     m_ = tuple((a + b) / 2 for a, b in zip(C[k], C[k + 1])); d2 = tuple(a + (b - a) * .68 for a, b in zip(m_, D[k])); d2 = (d2[0] - .045, d2[1], d2[2])
                     cara(die, (C[k], d2, m_), v, True); cara(die, (m_, D[k], C[k + 1]), v, True)
                 else: cara(die, (C[k], D[k], C[k + 1]), v, True)
             Si = [(t, 0, z_rama(v, t) - .075) for t in (.02, .55)]
             Ei = [C[0], D[1], C[2], D[2], punta]
             for i, a, b in ((0, 0, 1), (0, 1, -1), (1, 1, 2), (1, 2, 3), (1, 3, 4)):
-                cara(env, (Si[i], Ei[a], Ei[b] if b >= 0 else Si[-b]), 'env', False)
-        ramas[v] = [malla('haz_' + v, haz, 1, 1.0), malla('dientes_' + v, die, 0, .9), malla('env_' + v, env, 0, .3)]
+                cara(env, (Si[i], Ei[a], Ei[b] if b >= 0 else Si[-b]), 'env' if v == 'A' else 'envB', False)
+        ramas[v] = [malla('haz_' + v, haz, 1, 1.0), malla('dientes_' + v, die, 0, 1.0), malla('env_' + v, env, 0, .26)]
 
     # ================= brote suelto (uno solo, repetido): largo 1 hacia +X, con un diente lateral =================
     Pl = [(0, 0), (.36, -.44), (.56, -.09), (1, 0), (.50, .46)]; bro = []
@@ -175,7 +175,7 @@ def modelo(K):
             cara(tris, ((0, 0, .46), a, b), 'falda', True)
             cara(tris, ((0, 0, -.05), a, b), 'falda', False, (2.3, 0))
         return malla(nombre, tris, 3, uv, 50)
-    fal = falda('falda', -.27, 3, .29)
+    fal = falda('falda', -.27, 3, .22)
 
     # ================= disposición: 8 pisos irregulares =================
     #        z     largo  n  variante
@@ -237,8 +237,10 @@ def modelo(K):
                 U.append([(q * w, A[i][0]), ((q + 1) * w, A[i][0]), ((q + 1) * w, A[i + 1][0]), (q * w, A[i + 1][0])])
         o = K.pieza(V, F, corteza, uvs=U, suave=80, nombre=nombre, uv=uv)
         at = o.data.attributes.new('fibra', 'FLOAT_VECTOR', 'POINT'); at.data.foreach_set('vector', [c for f in fib for c in f]); return o
-    troncos = [tronco('tronco', 9, [(0, .262), (.07, .192), (.24, .160), (.75, .140), (1.75, .112)], .5),
-              tronco('guia', 5, [(1.75, .112), (4.4, .068), (7.08, .018)], .14)]
+    troncos = [tronco('tronco', 12, [(0, .262), (.07, .192), (.24, .160), (.75, .140), (1.75, .112)], .36),
+              tronco('guia', 5, [(1.75, .112), (4.4, .068), (7.08, .018)], .10)]
+
+    troncos[1].name; K.P[troncos[1].name]['det'] = 1   # la guía queda tapada por el faldón: no hace falta de lejos
 
     # ================= piñas colgantes =================
     def _pina(N):
@@ -246,7 +248,7 @@ def modelo(K):
         esc = N.rango(borde.outputs['Distance'], .02, .28)   # escamas parejas
         return dict(color=N.mezcla(esc, mezcla(a, (0, 0, 0), .68), mezcla(a, (1, .9, .7), .20)), rug=.75, relieve=esc, prof=.012)
     mpina = K.material('pina', _pina)
-    pina = K.torno([(0, -.205), (.036, -.165), (.050, -.085), (.030, -.012), (0, .012)], (0, 0, 0), mpina, 5, nombre='pina', detalle=0, uv=.55, suave=60)
+    pina = K.torno([(0, -.205), (.050, -.100), (.030, -.012), (0, .012)], (0, 0, 0), mpina, 5, nombre='pina', detalle=0, uv=.55, suave=60)
 
     # ================= armado: ajuste a la medida exacta y copias =================
     grupos = []
@@ -263,7 +265,7 @@ def modelo(K):
         L = [AJ @ M for M in L]
         L.sort(key=lambda M: M.determinant() < 0)   # la que se hornea, sin reflejar
         W0 = L[0]; o.data.transform(W0); inv = W0.inverted(); K.P[o.name]['cop'] += [M @ inv for M in L[1:]]
-        if o is not pina: K.follaje(o, (0, 0, 2.0), .34)
+        if o is not pina: K.follaje(o, (0, 0, -1.2), .42)
 
     K.vista('desde abajo', (1.9, -2.9, .9), (0, 0, 2.5), 62)
     K.vista('ramas de cerca', (2.3, -3.9, 4.4), (.35, -.2, 3.6), 34)
