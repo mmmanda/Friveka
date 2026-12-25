@@ -19,7 +19,7 @@ export function createAccident(G) {
   }
   function report(culprit, why, sev, extra) { // sev 0..1
     const base = Math.round((800 + sev * 4200) / 50) * 50;
-    if (culprit === 'user') { const paid = Math.min(base, Math.floor(G.ECO.money)); if (paid > 0) G.pay(paid); G.addInfraction(); G.law.infraction && G.law.infraction('Accidente: ' + why);
+    if (culprit === 'user') { const paid = Math.min(base, Math.floor(G.ECO.money)); if (paid > 0) G.pay(paid); G.law.infraction && G.law.infraction('Accidente: ' + why);
       return { title: '📋 Acta de accidente', html: `<b>Culpable: vos.</b><br>Motivo: ${why}.<br>Multa: <b>${G.fmtMoney(base)}</b>${paid < base ? ` (pagaste ${G.fmtMoney(paid)}, el resto quedó como deuda con el municipio)` : ''}.${extra || ''}` }; }
     const comp = Math.round(base * 0.5 / 50) * 50; G.earn(comp);
     return { title: '📋 Acta de accidente', html: `<b>Culpable: el otro ${extra === 'ped' ? 'conductor' : 'conductor'}.</b><br>Motivo: ${why}.<br>Multa para el otro: ${G.fmtMoney(base)}. Indemnización para vos: <b>+${G.fmtMoney(comp)}</b>.` };

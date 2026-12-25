@@ -4,7 +4,7 @@ const DEF = { money: 3000, hunger: 90, thirst: 90, inv: {}, cars: [], t: 0 };
 export const E = Object.assign({}, DEF, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
 E.inv = E.inv || {}; E.cars = E.cars || [];
 let goalEl = null;
-export const goalText = () => { const now = Date.now(); if (J.sh) return '🎯 Turno en curso: escuchá al cliente y atendelo (botón T)'; if (E.job) return `🎯 Tu empleo: ${E.job.name}. Andá, hablá con el empleado y tocá «Empezar turno».`; if (unreadMails()) return '📧 Tenés un mail nuevo: abrí el celular 📱 → FMail'; if ((E.cvs || []).some(c => now < c.t + CVWAIT) || (E.apps || []).some(a => !a.done)) return '⏳ Esperando respuesta a tu postulación (mirá FMail en el celular)'; return '🎯 Conseguí empleo: hablá con el empleado de un local y dejá tu currículum, o postulate en 📱 Chrome (escribí www.friveka.ar para ver las webs)'; };
+export const goalText = () => { if (window.__tutText) return window.__tutText; const now = Date.now(); if (J.sh) return '🎯 Turno en curso: escuchá al cliente y atendelo (botón T)'; if (E.job) return `🎯 Tu empleo: ${E.job.name}. Andá, hablá con el empleado y tocá «Empezar turno».`; if (unreadMails()) return '📧 Tenés un mail nuevo: abrí el celular 📱 → FMail'; if ((E.cvs || []).some(c => now < c.t + CVWAIT) || (E.apps || []).some(a => !a.done)) return '⏳ Esperando respuesta a tu postulación (mirá FMail en el celular)'; return '🎯 Conseguí empleo: hablá con el empleado de un local y dejá tu currículum, o postulate en 📱 Chrome (escribí www.friveka.ar para ver las webs)'; };
 let hooks = { toast: () => {}, spec: () => null };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) {} };
 const fmt = (n) => '$' + Math.round(n).toLocaleString('es-AR');
@@ -41,7 +41,7 @@ export function initEcon(h) {
 function render() { if (!bar) return; $('ecoM').textContent = '💰 ' + fmt(E.money); const h = Math.max(0, Math.min(100, E.hunger)), t = Math.max(0, Math.min(100, E.thirst));
   $('ecoH').firstChild.style.width = h + '%'; $('ecoT').firstChild.style.width = t + '%'; $('ecoH').classList.toggle('low', h < 20); $('ecoT').classList.toggle('low', t < 20); }
 export function tickEcon(dt) {
-  tickJobs(dt);
+  tickJobs(dt); if (E.infr > 0) { E.infrD = (E.infrD || 0) + dt; if (E.infrD > 600) { E.infrD = 0; E.infr--; save(); } }
   E.hunger -= dt * 100 / 2400; E.thirst -= dt * 100 / 1500; E.hunger = Math.max(0, E.hunger); E.thirst = Math.max(0, E.thirst);
   document.body.classList.toggle('weak', E.hunger < 8 || E.thirst < 8);
   tick0 += dt; if (tick0 > 1) { tick0 = 0; render(); if (goalEl) goalEl.textContent = goalText(); const g = curG(); $('ecoShop').classList.toggle('hidden', !(g && dlg.classList.contains('hidden'))); curSpec = null;
@@ -90,6 +90,7 @@ export function brandState(id) { const b = brandById(id); return { banned: !!(E.
 export function applyBrand(id) { const st = brandState(id); if (st.banned || st.applied || st.working || E.job) return false; (E.apps = E.apps || []).push({ brand: id, t: Date.now(), ok: Math.random() < WEBP, done: false }); save(); hooks.toast('📨 Postulación enviada. La respuesta llega por FMail en unos 5 minutos.'); return true; }
 export function applyUber() { if (E.drv && !E.drv.done) return 'wait'; if (E.drv && E.drv.ok) return 'ok'; E.drv = { t: Date.now(), done: false, ok: false }; save(); hooks.toast('📨 Solicitud enviada a Uber. Te responden por FMail en unos 5 minutos.'); return 'sent'; }
 export const uberDriverOk = () => !!(E.drv && E.drv.ok);
+export const saveEco = () => save();
 export const addInfraction = () => { E.infr = (E.infr || 0) + 1; save(); };
 
 // ---- catálogos por tipo de local ----
@@ -191,7 +192,7 @@ function openTalk() { const s = hooks.spec(), g = KIND2G[s.kind], mine = E.job &
 // ---- turno ----
 function startShift(s) { if (J.sh) { hooks.toast('Ya estás en un turno.'); return; } const kd = kindDef(s.kind); if (!kd) { hooks.toast('💼 Este lugar todavía no tiene turnos de trabajo.'); return; }
   if (kd.mode === 'patrol') { if (hooks.patrolStart) hooks.patrolStart(); return; }
-  J.hand = null; J.tray = []; const sh = { spec: s, mode: kd.mode, def: kd.def, n: 0, N: 5, ok: 0, total: 0, wait: 3, c: null, away: 0, br: brandOf(s) };
+  J.hand = null; J.tray = []; const sh = { spec: s, mode: kd.mode, def: kd.def, n: 0, N: 5 + Math.floor((level() - 1) / 2), ok: 0, total: 0, wait: 3, c: null, away: 0, br: brandOf(s) };
   if (sh.mode === 'fetch') { const all = Object.keys(sh.def.D), n = Math.max(2, Math.min(all.length, (s.gond || []).length || all.length)); sh.cats = all.slice(0, n); }
   J.sh = sh; if (sh.mode !== 'quiz') mkStations(sh); hooks.toast(sh.mode === 'build' ? '▶ Turno: recorré las estaciones de la cocina y armá cada pedido.' : sh.mode === 'fetch' ? '▶ Turno: buscá lo que pidan en las góndolas (están rotuladas).' : sh.mode === 'serve' ? '▶ Turno: derivá a cada persona al sector correcto.' : '▶ Turno: atendé a los alumnos.'); }
 function stepShift(dt) { const sh = J.sh, s = hooks.spec && hooks.spec();
@@ -210,11 +211,15 @@ function spawnCust() { const sh = J.sh, s = sh.spec, W = wid(s), u = s.doorU ?? 
   p.goto(ix, iz, () => p.goto(tx, tz, () => { c.state = 'asking'; p.say(c.say, 999); hooks.toast(sh.mode === 'quiz' ? '🧒 Un alumno levantó la mano: acercate.' : '🧑 Llegó alguien: escuchá lo que necesita.'); })); }
 function leave() { const sh = J.sh, c = sh && sh.c; if (!c || c.state === 'leaving') return; c.state = 'leaving'; const s = sh.spec, u = s.doorU ?? wid(s) / 2, [ix, iz] = pt(s, u, 2.2), [ox, oz] = pt(s, u, -3);
   c.person.goto(ix, iz, () => c.person.goto(ox, oz, () => { c.person.remove(); if (J.sh === sh) { sh.c = null; sh.n++; sh.wait = 4 + rnd(5); if (sh.n >= sh.N) sh.wait = 1.5; } }), 3); }
+const RANKS = ['Novato', 'Empleado', 'Experimentado', 'Veterano', 'Encargado', 'Supervisor', 'Gerente', 'Director'];
+export const level = () => Math.min(8, 1 + Math.floor((E.xp || 0) / 10)); const rankName = () => RANKS[level() - 1], wageK = () => 1 + 0.08 * (level() - 1);
 function result(ok, val, thanks) { const sh = J.sh, c = sh.c; if (!c || c.state !== 'asking') return; closeDlg(); J.hand = null; J.tray = [];
-  if (ok) { const pay = Math.max(100, Math.round(val * (sh.br ? 1.15 : 1) / 10) * 10); sh.total += pay; sh.ok++; earn(pay); c.person.say(thanks || '¡Gracias! 😊', 3); hooks.toast(`✅ Bien atendido: +${fmt(pay)}`); } else { c.person.say('¡Eso no es lo que pedí! 😠', 3); hooks.toast('❌ Te equivocaste: se va enojado'); } leave(); }
-function endShift(msg, quit) { const sh = J.sh; J.sh = null; J.hand = null; J.tray = []; if (!sh) return; if (sh.c) sh.c.person.remove(); if (sh.marks) { hooks.scene.remove(sh.marks); sh.marks.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } const t = sh.total; let nxt = '';
+  if (ok) { const pay = Math.max(100, Math.round(val * (sh.br ? 1.15 : 1) * wageK() / 10) * 10); sh.total += pay; sh.ok++; E.xp = (E.xp || 0) + 1; earn(pay); c.person.say(thanks || '¡Gracias! 😊', 3); hooks.toast(`✅ Bien atendido: +${fmt(pay)}`); } else { c.person.say('¡Eso no es lo que pedí! 😠', 3); { const fine = Math.min(150, Math.floor(E.money)); if (fine > 0) { E.money -= fine; sh.fines = (sh.fines || 0) + fine; } hooks.toast(`❌ Te equivocaste: se va enojado (reclamo: -${fmt(fine)})`); } } leave(); }
+function endShift(msg, quit) { const sh = J.sh; J.sh = null; J.hand = null; J.tray = []; if (!sh) return; if (sh.c) sh.c.person.remove(); if (sh.marks) { hooks.scene.remove(sh.marks); sh.marks.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } const t = sh.total; let nxt = ''; let prog = ''; const lv0 = level();
+  if (!quit && sh.n >= sh.N) { const good = sh.ok / sh.n >= 0.8; E.streak = good ? (E.streak || 0) + 1 : 0; if (good) { const bonus = Math.round(t * (0.05 * Math.min(E.streak, 5) + (sh.ok === sh.n ? 0.2 : 0)) / 10) * 10; if (bonus > 0) { earn(bonus); prog += `<p>🔥 Racha de ${E.streak} turno${E.streak > 1 ? 's' : ''} buenos${sh.ok === sh.n ? ' + turno perfecto' : ''}: <b>+${fmt(bonus)}</b> de bonus.</p>`; } } else prog += '<p>Racha de turnos buenos reiniciada (necesitás atender bien al 80%).</p>'; save(); }
+  prog += `<p>⭐ Rango: <b>${rankName()}</b> (nivel ${lv0}, sueldo +${Math.round((wageK() - 1) * 100)}%). ${lv0 < 8 ? `Te faltan ${10 - ((E.xp || 0) % 10)} atenciones buenas para subir.` : 'Rango máximo.'}</p>${sh.fines ? `<p>Reclamos descontados: ${fmt(sh.fines)}</p>` : ''}`;
   if (!quit && sh.n >= sh.N && E.job && E.job.brand) { const b = brandById(E.job.brand); const q = b && assignLocal(b, 'Terminaste tu turno de hoy. ¡Gracias!'); if (q) nxt = `<p>📧 Te mandamos por FMail el local de tu próximo día de trabajo: <b>${esc(q.name || b.n)}</b>.</p>`; }
-  open(`<h3>💼 Fin del turno</h3>${msg ? '<p>' + esc(msg) + '</p>' : ''}<p>Atendiste bien a <b>${sh.ok}</b> de ${sh.n} personas.<br>Ganaste <b>${fmt(t)}</b> en este turno. Tu dinero: ${fmt(E.money)}</p>${nxt}<button id="ecoX">Listo</button>`); $('ecoX').onclick = closeDlg; }
+  open(`<h3>💼 Fin del turno</h3>${msg ? '<p>' + esc(msg) + '</p>' : ''}<p>Atendiste bien a <b>${sh.ok}</b> de ${sh.n} personas.<br>Ganaste <b>${fmt(t)}</b> en este turno. Tu dinero: ${fmt(E.money)}</p>${prog}${nxt}<button id="ecoX">Listo</button>`); $('ecoX').onclick = closeDlg; }
 function deliver() { const sh = J.sh, c = sh && sh.c; if (!c) return; if (sh.mode === 'build') { const need = c.its.flatMap(x => x.need).slice().sort().join('|'), got = J.tray.slice().sort().join('|'); result(need === got, c.its.reduce((a, x) => a + REC[x.id].v, 0) * 0.3); } else result(c.ok(J.hand), 500 + rnd(500)); }
 function useStation(q) { const sh = J.sh; if (!sh) return;
   if (sh.mode === 'serve') { const c = sh.c; if (!c) return; result(q.id === c.need, 600 + rnd(300), '¡Gracias por la ayuda!'); return; }
@@ -226,7 +231,7 @@ function openQuiz() { const c = J.sh && J.sh.c; if (!c || !c.q) return; const q 
 export function applyBrandWeb(id) { const st = brandState(id); if (st.banned || st.working || st.applied) return null; if (E.job) return { ok: false, busy: true }; const b = brandById(id); if (!b) return null; const ok = Math.random() < WEBP; let local = null;
   if (ok) { local = assignLocal(b, `¡Felicitaciones! Tu postulación web a ${b.n} fue aceptada.`); if (!local) post(`${b.n}: postulación aceptada`, 'Quedaste, pero no tenemos locales disponibles por ahora.', true); } else { (E.banned = E.banned || {})[b.id] = true; post(`${b.n}: postulación rechazada`, `Tu perfil no fue seleccionado y no vamos a poder contratarte en ninguno de nuestros locales de la provincia.`, false); }
   save(); return { ok, local: local && E.job ? E.job.name : null }; }
-export function resetAll() { window.__noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem('friveka.world.v1'); } catch (e) {} location.reload(); }
+export function resetAll() { window.__noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem('friveka.world.v1'); localStorage.removeItem('friveka.tut'); localStorage.removeItem('friveka.home.v1'); } catch (e) {} location.reload(); }
 
 export function applyUberNow() { const ok = (E.infr || 0) < 10; E.drv = { t: Date.now(), done: true, ok }; save(); return ok; }
 // depuración / pruebas automáticas

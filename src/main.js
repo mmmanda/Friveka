@@ -33,7 +33,7 @@ scene.add(camera);
 import { initGfx } from './gfx.js';
 import { T, buildTile, inPoly } from './city.js';
 import { loadInteriors, staffUpdate, staffNear, specAt, tillAt, allSpecs } from './ix/index.js';
-import { initEcon, tickEcon, speedMul, pay, earn, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails, applyBrand, applyBrandWeb, resetAll, brandState, applyUber, applyUberNow, uberDriverOk, addInfraction } from './econ.js';
+import { initEcon, tickEcon, speedMul, pay, earn, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails, applyBrand, applyBrandWeb, resetAll, brandState, applyUber, applyUberNow, uberDriverOk, addInfraction, saveEco } from './econ.js';
 import { BRANDS, brandByDomain, pageHtml, govHtml } from './web.js';
 import { createUber, fareFor } from './uber.js';
 import * as FIGHT from './fight.js';
@@ -41,6 +41,7 @@ import { initPeople, updatePeople, spawnPerson } from './people.js';
 import { loadRoads, findRoute, progress } from './route.js';
 import { loadAddr, addressOf, nearestStreet } from './addr.js';
 import { createAccident } from './accident.js';
+import { createHome } from './home.js';
 import { buildWelcome } from './welcome.js';
 import { buildProps, updateSignals, makeCar, CAR_LEN } from './props.js';
 const { sky, sun, ground, SUN_DIR, skyMat } = initGfx(scene, renderer, COARSE);
@@ -104,7 +105,7 @@ function strangerCar(hit) { const c = hit.c;
   const pr = carPrice(c); toast('🔒 Auto cerrado con llave');
   ask('🚗 Comprar auto', `El dueño lo vende por <b>${fmtMoney(pr)}</b>. Tu dinero: ${fmtMoney(ECO.money)}.`, 'Comprar', () => { if (!pay(pr)) { toast('💸 No te alcanza la plata'); return; } hit.t.props.userData.take(c); const car = spawnOwn(c.k, c.col, c.x, c.z, c.h); addCar(c.k, c.col); toast('🔑 ¡Es tuyo! Subite con E.'); enterCar({ mine: true, c: car }); }); }
 function spawnOwn(k, col, x, z, h) { const g = makeCar(k, col); scene.add(g); const car = { x, z, h, k, col, mesh: g, v: 0, len: CAR_LEN[k], cond: 100, own: true }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); return car; }
-function toggleCar() { if (!started || intro) return; if (drive && drive.passenger) { if (Math.abs(drive.car.v) > 1) { toast('🚖 Esperá a que el auto frene para bajarte.'); return; } UB.passengerExit(); exitCar(); $('speedo').classList.add('hidden'); return; } if (!drive && boardUber()) return; if (drive) exitCar(); else if (S.banUntil > Date.now()) { const r = Math.ceil((S.banUntil - Date.now()) / 1000); toast(`🚫 Estás inhabilitado para usar autos: faltan ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`); } else { const hit = carsNear(player.x, player.z, window.FRIVEKA_VR ? 14 : 4.5); if (hit && hit.mine && hit.c.broken) toast('🔧 Ese auto está roto por el desgaste.'); else if (hit && hit.mine) enterCar(hit); else if (hit) strangerCar(hit); else toast(window.FRIVEKA_VR ? 'No hay autos cerca (menos de 14 m). Acercate y apretá B.' : 'No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
+function toggleCar() { if (!started || intro) return; if (!drive && APT.interact()) return; if (drive && drive.passenger) { if (Math.abs(drive.car.v) > 1) { toast('🚖 Esperá a que el auto frene para bajarte.'); return; } UB.passengerExit(); exitCar(); $('speedo').classList.add('hidden'); return; } if (!drive && boardUber()) return; if (drive) exitCar(); else if (S.banUntil > Date.now()) { const r = Math.ceil((S.banUntil - Date.now()) / 1000); toast(`🚫 Estás inhabilitado para usar autos: faltan ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`); } else { const hit = carsNear(player.x, player.z, window.FRIVEKA_VR ? 14 : 4.5); if (hit && hit.mine && hit.c.broken) toast('🔧 Ese auto está roto por el desgaste.'); else if (hit && hit.mine) enterCar(hit); else if (hit) strangerCar(hit); else toast(window.FRIVEKA_VR ? 'No hay autos cerca (menos de 14 m). Acercate y apretá B.' : 'No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
 function carHit(c, x, z) { const fx = Math.cos(c.h), fz = -Math.sin(c.h), sx = Math.sin(c.h), sz = Math.cos(c.h), L = c.len * 0.95;
   for (const [a, b] of [[0, 0], [L, 0], [-L, 0], [L, 0.85], [L, -0.85], [-L, 0.85], [-L, -0.85]]) { const px = x + fx * a + sx * b, pz = z + fz * a + sz * b; if (blocked(px, pz, 0)) return true; if (waterAt(px, pz)) { hitObj = null; return true; } }
   return false; }
@@ -471,7 +472,7 @@ function extraAct() {
     if (PAT.caught >= 3) { PAT.on = false; toast('🚔 Turno de patrulla completo. ¡Buen trabajo!'); } else if (PAT.err >= 3) { PAT.on = false; toast('🚔 Demasiados errores: te sacaron de la patrulla.'); } } };
   if (DR.on && DR.state === 'toPickup' && DR.req && drive && !drive.passenger && Math.hypot(DR.req.a.x - player.x, DR.req.a.z - player.z) < 14) return { label: '🚖 Subir al pasajero (T)', run: () => { if (DR.person) { DR.person.remove(); DR.person = null; } DR.state = 'toDest'; DR.infr0 = ECO.infr || 0; startTrip({ n: DR.req.b.n, x: DR.req.b.x, z: DR.req.b.z }); if (trip) trip.noEnd = true; toast('🚖 Pasajero a bordo. Llevalo al destino respetando las reglas.'); } };
   return null; }
-{ const _inf = law.infraction; law.infraction = (w) => { if (drive && !drive.passenger && S.law === 'manual') addInfraction(); return _inf(w); }; }
+{ const _inf = law.infraction; law.infraction = (w) => { if (drive && !drive.passenger && S.law === 'manual' && law.cool <= 0) addInfraction(); return _inf(w); }; }
 setInterval(() => { if (started && !intro) { driverTick(1); patrolTick(0.4); } }, 1000);
 const clock = new THREE.Clock(); let t0 = 0; let frame = 0;
 const IS_VR = !!window.FRIVEKA_VR; let vr = null;
@@ -501,7 +502,7 @@ function loop() {
   if (trip && trip.route && frame % 3 === 0) trip.pr = routeTick(dt * 3);
   if (trip && trip.polys && !trip.route && frame % 5 === 0) { const ne = nearEdge(player.x, player.z, trip.polys); if (ne) { trip.x = ne[0]; trip.z = ne[1]; if (beacon) beacon.position.set(ne[0], 250, ne[1]); } }
   if (trip) { const pr = trip.route && trip.pr; const dx = (pr ? pr.tx : trip.x) - player.x, dz = (pr ? pr.tz : trip.z) - player.z, dd = Math.hypot(trip.x - player.x, trip.z - player.z), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); $('gArrow').style.transform = `rotate(${Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy)}rad)`; if (frame % 3 === 0) $('gDist').textContent = fmtD(Math.max(0, (pr ? pr.remaining : dd) - (trip.r || 0))); if (!trip.noEnd && (trip.polys ? pipA(player.x, player.z, trip.polys) : (trip.r || trip.t === 'county') ? inArea(trip) : dd < (drive ? 30 : 12))) endTrip('📍 Llegaste a ' + trip.n); }
-  ACC.update(dt);
+  ACC.update(dt); APT.update(dt);
   FIGHT.update(dt, t0, player); updatePeople(dt, t0); UB.update(dt, t0); if (started && !intro) tickEcon(dt);
   wheelStep(dt);
   applyCam(dt); if (vr) vr.update(dt, t0);
@@ -515,7 +516,7 @@ function loop() {
   if (frame % 2 === 0) pump();
   if (!intro && !hideUI && frame % 6 === 0) { if (!(vr && vr.isOn())) drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 12 === 0) updatePlace(); }
   if (!hideUI && !(vr && vr.isOn()) && (drive ? frame % 3 === 0 && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 1 || Math.abs(player.yaw - lastMini[2]) > 0.02) : (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05))) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
-  if (frame % 6 === 0) { updateStats(player, frame); const hit = !drive && !player.fly && !intro ? (carsNear(player.x, player.z, 4.5) || (UB.canBoard() ? { uber: true } : null)) : null; $('prompt').classList.toggle('hidden', !hit); if (hit) $('prompt').textContent = touchMode ? 'Tocá «Subir» para conducir' : 'E · subir al auto'; $('bCar').classList.toggle('on', !!hit || !!drive); $('bCarT').textContent = drive ? 'Bajar' : 'Subir'; updateCtx({ near: !!hit, drive: !!drive }); }
+  if (frame % 6 === 0) { updateStats(player, frame); const hp = !drive && !intro ? APT.prompt() : ''; const hit = !drive && !player.fly && !intro && !APT.inside ? (carsNear(player.x, player.z, 4.5) || (UB.canBoard() ? { uber: true } : null)) : null; $('prompt').classList.toggle('hidden', !hit && !hp); if (hit) $('prompt').textContent = touchMode ? 'Tocá «Subir» para conducir' : 'E · subir al auto'; else if (hp) $('prompt').textContent = touchMode ? hp.replace('E · ', 'Tocá «Subir»: ') : hp; $('bCar').classList.toggle('on', !!hit || !!hp || !!drive); $('bCarT').textContent = drive ? 'Bajar' : 'Subir'; updateCtx({ near: !!hit, drive: !!drive }); }
   renderer.render(scene, camera);
 }
 $('go').disabled = true;
@@ -529,9 +530,19 @@ loadManifest().then(async () => {
 });
 const ACC = createAccident({ tiles, T, scene, makeCar, player, law, roadQuery, speedLimit, toast, pay, earn, ask, fmtMoney, addInfraction, ECO, AU, nearestStreet, frame: 0, getDrive: () => drive, intro: () => intro, forceExit: () => { if (drive) { if (drive.passenger) { drive = null; document.body.classList.remove('driving'); } else exitCar(); } } });
 window.__acc = ACC;
+const APT = createHome({ tiles, T, scene, player, toast, ECO, started: () => started && !intro, save: () => saveEco() }); window.__home = APT;
+// tutorial inicial (una sola vez)
+const TUT = { i: 0, x0: 0, z0: 0, ok: (() => { try { return localStorage.getItem('friveka.tut') === '1' || !!localStorage.getItem('friveka.world.v1'); } catch (e) { return false; } })() };
+function tutTick() { if (TUT.ok || !started || intro) { if (window.__tutText) window.__tutText = ''; return; }
+  const steps = [() => touchMode ? '🎓 Tutorial 1/5: movete con el joystick de la izquierda y mirá alrededor arrastrando la pantalla.' : '🎓 Tutorial 1/5: movete con W A S D y mirá con el mouse (Shift para correr).', () => '🎓 Tutorial 2/5: abrí el celular (📱) para ver Maps, Uber, Chrome y tus mails.', () => '🎓 Tutorial 3/5: acercate a tu auto y subí con E (o el botón «Subir»).', () => '🎓 Tutorial 4/5: conducí un poco y bajá con E. Respetá velocidad y mano: las infracciones se anotan (3 = te persigue la policía).', () => '🎓 Tutorial 5/5: conseguí empleo: hablá con el empleado de un local o buscá la cadena en Chrome (www.friveka.ar). ¡Este cartel es tu objetivo!'];
+  if (!TUT.x0) { TUT.x0 = player.x; TUT.z0 = player.z; }
+  const done = [() => Math.hypot(player.x - TUT.x0, player.z - TUT.z0) > 10, () => !$('phone').classList.contains('hidden'), () => !!drive, () => !drive && TUT.drove, () => !!ECO.job];
+  if (drive) TUT.drove = true; if (TUT.i < steps.length && done[TUT.i]()) { TUT.i++; if (TUT.i >= steps.length) { TUT.ok = true; try { localStorage.setItem('friveka.tut', '1'); } catch (e) {} toast('🎓 ¡Tutorial completo!'); window.__tutText = ''; return; } }
+  window.__tutText = steps[TUT.i](); }
+setInterval(tutTick, 500);
 const WKEY = 'friveka.world.v1';
 function loadWorld() { try { const s = JSON.parse(localStorage.getItem(WKEY)); return s && isFinite(s.px) && isFinite(s.pz) ? s : null; } catch (e) { return null; } }
-function saveWorld() { if (window.__noSave || !started || intro || PAT.on) return; try { let px = player.x, pz = player.z; if (drive && !drive.passenger) { px = drive.car.x + Math.cos(drive.car.h + 1.57) * 3; pz = drive.car.z - Math.sin(drive.car.h + 1.57) * 3; } else if (drive) return; localStorage.setItem(WKEY, JSON.stringify({ px: +px.toFixed(1), pz: +pz.toFixed(1), yaw: +player.yaw.toFixed(2), strikes: law.wanted ? 2 : law.strikes, cars: myCars.filter(c => c.own).map(c => ({ k: c.k, col: c.col, x: +c.x.toFixed(1), z: +c.z.toFixed(1), h: +c.h.toFixed(2), cond: +(c.cond ?? 100).toFixed(1), broken: !!c.broken })) })); } catch (e) {} }
+function saveWorld() { if (window.__noSave || !started || intro || PAT.on) return; try { let px = player.x, pz = player.z; if (APT.inside && APT.back) { px = APT.back.x; pz = APT.back.z; } if (drive && !drive.passenger) { px = drive.car.x + Math.cos(drive.car.h + 1.57) * 3; pz = drive.car.z - Math.sin(drive.car.h + 1.57) * 3; } else if (drive) return; localStorage.setItem(WKEY, JSON.stringify({ px: +px.toFixed(1), pz: +pz.toFixed(1), yaw: +player.yaw.toFixed(2), strikes: law.wanted ? 2 : law.strikes, cars: myCars.filter(c => c.own).map(c => ({ k: c.k, col: c.col, x: +c.x.toFixed(1), z: +c.z.toFixed(1), h: +c.h.toFixed(2), cond: +(c.cond ?? 100).toFixed(1), broken: !!c.broken })) })); } catch (e) {} }
 setInterval(saveWorld, 5000); addEventListener('pagehide', saveWorld); document.addEventListener('visibilitychange', () => { if (document.hidden) saveWorld(); });
 $('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); intro = false; started = true; $('intro').classList.add('hidden'); player.fly = false; player.x = 965; player.z = 380; player.y = 1.7; player.yaw = 0; player.pitch = 0; const sv = loadWorld(); if (sv) { player.x = sv.px; player.z = sv.pz; player.yaw = sv.yaw || 0; if (sv.strikes) { law.strikes = sv.strikes; law.strikeT = 120; } for (const q of sv.cars || []) { const c = spawnOwn(q.k, q.col, q.x, q.z, q.h); c.cond = q.cond; if (q.broken) c.broken = true; } }
   if (!myCars.some(c => c.own)) { // tu auto queda sobre la calle más cercana y vos en la vereda al lado, mirando a lo largo de la calle
