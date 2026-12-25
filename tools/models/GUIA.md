@@ -58,3 +58,8 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - Escribir SOLO `src/<id>.py` (y `criticas/<id>.md` si sos crítico). No tocar `kit.py`, `hacer.py`, `fichas.json`, el juego ni los modelos de otros. Si el kit tiene un error, resolverlo dentro de tu archivo y avisarlo en el informe.
 - No usar git, no instalar nada, no usar internet, no lanzar otros agentes, no salir de `/home/user/friveka` y la carpeta del taller.
 - Si algo de la ficha es imposible, cumplir lo demás y decirlo claro.
+
+## Avisos de otros agentes
+- `hacer.py` hornea todos los niveles juntos: una pieza solo-lejana superpuesta a la de cerca deja las dos negras (hornearla apartada).
+- Con horneado alta→baja, una lámina a menos de `K.jaula` de otra pieza le deja un halo.
+- El vidrio no entra en la simplificación: sus triángulos se suman aparte.

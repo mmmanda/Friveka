@@ -12,6 +12,7 @@ MX, SX = .056, .352                         # medio montante central y borde int
 ZB, ZM0, ZM1, ZT = .235, .815, .965, 1.915  # travesaños: abajo, medio (dos bordes) y arriba
 HXC, HZ = .409, 1.045                       # eje del picaporte
 LEJOS = Vector((0, 3, 0)); SUELTA = Vector((2, 3, 0)) # la hoja se hornea separada del marco (ver colocar)
+MARCO_LEJOS = Vector((-3.5, 0, 0))
 
 class Lugares(list):
     """Lugares donde se exporta una pieza. A diferencia de copias(), reemplaza a la original: así la hoja se hornea lejos del
@@ -48,12 +49,13 @@ def modelo(K):
     def s_hoja(N): # rincón contra el tope del marco y canto de la hoja
         p = N.xyz(N.pos()); x = N.mat('ABSOLUTE', p[0]); return prod(N, N.rango(x, .435, .458, 1, .82), N.rango(p[2], 2.0, 2.028, 1, .82), N.rango(x, HX - .003, HX - .0005, 1, .7))
     def s_trav(N): p = N.xyz(N.pos()); x = N.mat('ABSOLUTE', p[0]); return prod(N, s_hoja(N), N.rango(x, SX - .005, SX - .001, 1, .68))
-    def s_tab(N): h = N.mat('SUBTRACT', N.xyz(N.pos())[1], LEJOS.y + yf(0)); return N.rango(h, .004, .0125, 1, .56)
+    def s_tab(N): h = N.mat('SUBTRACT', N.xyz(N.pos())[1], LEJOS.y + yf(0)); return prod(N, N.rango(h, .004, .0122, 1, .66), N.rango(h, .0126, .0136, 1, .78))
     def s_marco(N): # el rebaje donde cierra la hoja queda en penumbra
-        p = N.xyz(N.pos()); d = N.mat('MAXIMUM', N.mat('SUBTRACT', N.mat('ABSOLUTE', p[0]), LUZ), N.mat('SUBTRACT', p[2], ALTO)); dentro = N.rango(d, .0002, .0012, 1, 0); reb = N.mat('MULTIPLY', dentro, N.rango(p[1], -.0445, -.0425, 0, 1)); return N.mat('SUBTRACT', 1, N.mat('MULTIPLY', reb, .5))
+        p = N.xyz(N.pos()); d = N.mat('MAXIMUM', N.mat('SUBTRACT', N.mat('ABSOLUTE', p[0]), LUZ), N.mat('SUBTRACT', p[2], ALTO)); dentro = N.rango(d, .0002, .0012, 1, 0); reb = N.mat('MULTIPLY', dentro, N.rango(p[1], -.0445, -.0425, 0, 1)); tope = N.mat('MULTIPLY', N.rango(d, -.0108, -.0118, 0, 1), N.rango(p[1], -.0650, -.0620, 0, 1))  # el canto del tope no brilla como chapa
+        return prod(N, N.mat('SUBTRACT', 1, N.mat('MULTIPLY', reb, .5)), N.mat('SUBTRACT', 1, N.mat('MULTIPLY', tope, .3)))
     CL, CM = 0xf6f1e8, 0x70401f
     zl, zt, zm = veta(K, 'larguero', CL, 'Z', 1, s_hoja), veta(K, 'tablero', CL, 'Z', 1, s_tab), veta(K, 'montante', CL, 'Z', 1); xt = veta(K, 'travesano', CL, 'X', 1, s_trav); mz, mx = veta(K, 'jamba', CM, 'Z', 0, s_marco), veta(K, 'cabezal', CM, 'X', 0, s_marco)
-    acero = K.metal('acero', eje='Z', brillo=.3); lev = K.metal('acero', eje='X', brillo=.24); negro = K.liso(0x101113, rug=.7); lente = K.vidrio_opaco(0x0c1218); goma = K.goma(0x2a2624)
+    acero = K.metal('acero', eje='Z', brillo=.3, c=0xcbc7bd); lev = K.metal('acero', eje='X', brillo=.24, c=0xd3cfc5); negro = K.liso(0x101113, rug=.7); lente = K.vidrio_opaco(0x0c1218); goma = K.goma(0x2a2624)
 
     # ================= MARCO =================
     # sección de la jamba: (d = distancia desde la luz hacia afuera, y). Contramarco moldurado adelante y atrás, tope y rebaje
@@ -71,16 +73,17 @@ def modelo(K):
         K.espejo(tira(sec, piso, izq, mz, 'jamba', CJ, det, uv)); tira(sec, izq, der, mx, 'cabezal', CC, det, uv)
     # burlete de goma en el tope
     B = [(-.0120, -.0436), (0, -.0436)]
-    K.espejo(tira(B, piso, izq, goma, 'burlete', (-LUZ, -1, 1), CERCA_MEDIO, .4, .3)); tira(B, izq, der, goma, 'cburlete', (0, -1, ALTO), CERCA_MEDIO, .4, .3)
+    K.espejo(tira(B, piso, izq, goma, 'burlete', (-LUZ, -1, 1), CERCA, .4, .3)); tira(B, izq, der, goma, 'cburlete', (0, -1, ALTO), CERCA, .4, .3)
 
     # --- bisagras: nudillo con remates torneados sobre el eje de giro, y planchuelas embutidas
     ZBI = (.22, 1.02, 1.80); base = []
-    b = K.torno([(0, -.053), (.0045, -.0505), (.0068, -.045), (.0068, .045), (.0045, .0505), (0, .053)], (-LUZ, .0005, ZBI[0]), acero, 7, nombre='nudillo', detalle=CERCA_MEDIO, uv=1.6); K.copias(b, [(0, 0, z - ZBI[0]) for z in ZBI[1:]])
+    b = K.torno([(0, -.053), (.0068, -.045), (.0068, .045), (0, .053)], (-LUZ, .0005, ZBI[0]), acero, 7, nombre='nudillo', detalle=CERCA, uv=1.6)
     o = placa(K, [(y + YC, z + ZBI[0]) for y, z in rrect(.030, .090, .006, 2)], lambda a, b: (-LUZ + .0008, a, b), acero, (-1, YC, ZBI[0]), 'planchuela', CERCA); base.append((o, [(0, 0, z - ZBI[0]) for z in ZBI]))
     # --- cerradero en la jamba del otro lado
     base.append((placa(K, [(y + YC, z + 1.02) for y, z in rrect(.026, .200, .006, 2)], lambda a, b: (LUZ - .0008, a, b), acero, (1, YC, 1.02), 'cerradero', CERCA, 1.5), [(0, 0, 0)]))
     for z, h in ((1.075, .026), (.965, .034)): base.append((placa(K, [(y + YC, q + z) for y, q in rrect(.013, h, .003, 1)], lambda a, b: (LUZ - .0014, a, b), negro, (1, YC, z), 'boca', CERCA, .5), [(0, 0, 0)]))
-    for o, L in base: o.matrix_world = Matrix.Translation(SUELTA); K.P[o.name]['cop'] = Lugares(Matrix.Translation(Vector(p) - SUELTA) for p in L)
+    base.append((b, [(0, 0, z - ZBI[0]) for z in ZBI]))
+    for i, (o, L) in enumerate(base): D = SUELTA + Vector((.6 * i, -.8, 0)); o.matrix_world = Matrix.Translation(D) @ o.matrix_world; K.P[o.name]['cop'] = Lugares(Matrix.Translation(Vector(p) - D) for p in L)
 
     # ================= HOJA =================
     K.parte('hoja'); lug = {}
@@ -104,16 +107,16 @@ def modelo(K):
         o = K.pieza(V, F, zt, uvs=[[(V[k][0], V[k][2] * .7) for k in f] for f in F], nombre='tablero', suave=32, uv=1.25, detalle=CERCA_MEDIO); lug[orientar(o, (-.2, 1, (z0 + z1) / 2)).name] = 'cuatro'
     # --- hoja lejana: un paño por cuarto, con las molduras pintadas
     im = molduras(); ruta = os.path.join(K.out, 'molduras.png'); im.save(ruta); bi = bpy.data.images.load(ruta)
-    lj = veta(K, 'lejos', CL, 'Z', 1, lambda N: N.imagen(bi, N.uv(), 'EXTEND')[0]); V = [(-x, yf(h), z) for z in (Z0, Z1) for x, h in ((0, 0), (HX, 0), (HX, E))]; F = [(0, 1, 4, 3), (1, 2, 5, 4)]
+    lj = veta(K, 'lejos', CL, 'Z', 1, lambda N: N.imagen(bi, N.uv(), 'EXTEND')[0]); V = [(-x, yf(h), z) for z in (Z0, ALTO + .012) for x, h in ((0, 0), (LUZ + .012, 0), (LUZ + .012, E))]; F = [(0, 1, 4, 3), (1, 2, 5, 4)]
     o = K.pieza(V, F, lj, uvs=[[(-V[k][0] + V[k][1], V[k][2] * .8) for k in f] for f in F], cartel=[[(min(.985, -V[k][0] / HX), (V[k][2] - Z0) / (Z1 - Z0)) for k in f] for f in F], nombre='lejos', detalle=LEJANO, uv=.55, suave=30); lug[orientar(o, (0, 1, 1)).name] = 'cuatro'
 
     # ---- herrajes ----
-    o = escudo(K, HXC, .985, .044, .232, .012, acero, 'chapa', 3, 2.2, CERCA); lug[o.name] = 'ambos'
+    o = escudo(K, HXC, .985, .044, .232, .012, acero, 'chapa', 2, 2.2, CERCA); lug[o.name] = 'ambos'
     o = plana(K, HXC, .985, .044, .232, .010, acero, 'chapa_m', 1.2); lug[o.name] = 'ambos'
     # manija: cuello y palanca que dobla y vuelve apenas hacia la hoja
     EJ = suave([(HXC, .003, HZ), (HXC, .026, HZ), (HXC - .007, .0425, HZ + .0003), (HXC - .026, .0502, HZ + .001), (HXC - .066, .0508, HZ + .0015), (HXC - .104, .0488, HZ - .0005), (HXC - .126, .0440, HZ - .003)], 2)
     MED = suave([(.0105, .0105), (.0088, .0088), (.0085, .0092), (.0072, .0100), (.0066, .0104), (.0062, .0098), (.0055, .0082)], 2)
-    for idx, lados, det, uv in (([0, 2, 3, 4, 5, 6, 8, 10, 11, 12], 8, CERCA_MEDIO, 2), ([0, 4, 6, 12], 4, LEJANO, 1)):
+    for idx, lados, det, uv in (([0, 2, 4, 5, 6, 8, 11, 12], 8, CERCA_MEDIO, 2), ([0, 4, 6, 12], 4, LEJANO, 1)):
         R = []
         for i in idx:
             p, a, b = EJ[i], EJ[max(0, i - 1)], EJ[min(len(EJ) - 1, i + 1)]; tx, tn = b[0] - a[0], b[1] - a[1]; q = hypot(tx, tn); nx, nn = -tn / q, tx / q; rn, rz = MED[i][0], MED[i][1]; f0 = pi / 4 if lados == 4 else 0; k_ = 1.25 if lados == 4 else 1
@@ -121,29 +124,47 @@ def modelo(K):
         if lados > 4: c = [sum(p[k] for p in R[-1]) / lados for k in range(3)]; R.append([tuple(c[k] + (p[k] - c[k]) * .55 + (-.0035 if k == 0 else 0) for k in range(3)) for p in R[-1]])
         V = [p for r in R for p in r]; m = len(R); s = lados; F = [(i * s + q, i * s + (q + 1) % s, i * s + s + (q + 1) % s, i * s + s + q) for i in range(m - 1) for q in range(s)] + [tuple((m - 1) * s + q for q in range(s))]
         o = K.pieza(V, F, lev, nombre='manija', suave=60, uv=uv, detalle=det); lug[o.name] = 'ambos'; volumen(o)
+    # roseta donde nace la manija
+    o = K.torno([(.0150, .0036), (.0128, .0090)], (HXC, yf(0), HZ), acero, 9, rot=(90, 0, 0), nombre='roseta', detalle=CERCA, uv=2); abierta(o); lug[o.name] = 'ambos'
     # bocallave: tambor torneado con ojo de cerradura
-    o = K.torno([(.0128, .003), (.0120, .0064), (.0104, .0072)], (HXC, yf(0), .925), acero, 12, rot=(90, 0, 0), nombre='tambor', detalle=CERCA, uv=2.2); abierta(o); lug[o.name] = 'ambos'
+    o = K.torno([(.0128, .003), (.0120, .0064), (.0104, .0072)], (HXC, yf(0), .925), acero, 9, rot=(90, 0, 0), nombre='tambor', detalle=CERCA, uv=2.2); abierta(o); lug[o.name] = 'ambos'
     ojo = [(-.0018, -.0080), (.0018, -.0080), (.0012, -.0005)] + circ(.0032, 6, 0, .0025, -.9, pi + .9) + [(-.0012, -.0005)]
     o = placa(K, [(HXC + a, .925 + b) for a, b in ojo], lambda a, b: (a, yf(-.0076), b), negro, (HXC, 1, .925), 'ojo', CERCA, .6); lug[o.name] = 'ambos'
     # tornillo de la chapa
-    o = placa(K, circ(.0042, 6, HXC, .886), lambda a, b: (a, yf(-.0046), b), K.metal('acero', eje='X', brillo=.5, c=0x8f9396), (HXC, 1, .886), 'tornillo', CERCA, 2); lug[o.name] = 'ambos'
+    o = placa(K, circ(.0042, 6, HXC, .886), lambda a, b: (a, yf(-.0046), b), K.metal('acero', eje='X', brillo=.5, c=0x8f9396), (HXC, 1, .886), 'tornillo', CERCA, 2); lug[o.name] = 'ambos'; K.copias(o, [(0, 0, 1.085 - .886)]); torn = o.name
     # mirilla con aro torneado y lente oscura
-    o = K.torno([(.0170, 0), (.0160, .0034), (.0125, .0045), (.0088, .0014)], (0, yf(0), 1.50), acero, 12, rot=(90, 0, 0), nombre='mirilla', detalle=CERCA, uv=2); abierta(o, True); lug[o.name] = 'ambos'
-    o = K.torno([(.0092, .0012), (.0050, .0030), (0, .0036)], (0, yf(0), 1.50), lente, 8, rot=(90, 0, 0), nombre='lente', detalle=CERCA, uv=1); abierta(o); lug[o.name] = 'ambos'
+    o = K.torno([(.0170, 0), (.0150, .0044), (.0090, .0016)], (0, yf(0), 1.50), acero, 12, rot=(90, 0, 0), nombre='mirilla', detalle=CERCA, uv=2); abierta(o, True); lug[o.name] = 'ambos'
+    o = K.torno([(.0094, .0012), (0, .0036)], (0, yf(0), 1.50), lente, 10, rot=(90, 0, 0), nombre='lente', detalle=CERCA, uv=1); abierta(o); lug[o.name] = 'ambos'
     o = placa(K, circ(.0165, 8, 0, 1.50), lambda a, b: (a, yf(-.004), b), acero, (0, 1, 1.5), 'mirilla_m', MEDIO_LEJOS); lug[o.name] = 'ambos'
     # placa del número, lisa (el juego puede escribir encima)
-    o = escudo(K, 0, 1.615, .092, .060, .009, acero, 'numero', 2, 1.8, CERCA); lug[o.name] = 'suelta'
+    o = escudo(K, 0, 1.615, .092, .060, .009, grabado(K), 'numero', 1, 4.5, CERCA); lug[o.name] = 'suelta'
     o = plana(K, 0, 1.615, .092, .060, .009, acero, 'numero_m', 1.2); lug[o.name] = 'suelta'
     # canto: frente de cerradura con pestillo y cerrojo, y planchuelas de bisagra
     o = placa(K, [(y + YC, z + 1.02) for y, z in rrect(.022, .200, .005, 2)], lambda a, b: (HX + .0006, a, b), acero, (0, YC, 1.02), 'frente_cerradura', CERCA, 1.5); lug[o.name] = 'suelta'
     o = placa(K, [(y + YC, z + .965) for y, z in rrect(.011, .030, .003, 1)], lambda a, b: (HX + .0011, a, b), lev, (0, YC, .965), 'cerrojo', CERCA, 1.5); lug[o.name] = 'suelta'
     q = [(HX + .0006, YC + a, 1.075 + b) for a, b in ((-.0055, -.013), (.0055, -.013), (.0055, .013), (-.0055, .013))]; o = K.pieza(q + [(HX + .0026, YC - .0055, 1.063), (HX + .0026, YC - .0055, 1.087)], [(0, 1, 4), (1, 2, 5, 4), (2, 3, 5), (3, 0, 4, 5)], lev, nombre='pestillo', detalle=CERCA, uv=2); lug[orientar(o, (HX, YC, 1.075)).name] = 'suelta'
     for z in ZBI: o = placa(K, [(y + YC, q + z) for y, q in rrect(.030, .090, .006, 2)], lambda a, b: (-HX - .0008, a, b), acero, (0, YC, z), 'planchuela_hoja', CERCA); lug[o.name] = 'suelta'
+    # el marco lejano también se hornea aparte: superpuesto al de cerca se tapaban entre sí y salían negros los dos
+    for n, q in list(K.P.items()):
+        if q['sub'] == 'base' and q['det'] == LEJANO:
+            q['o'].matrix_world = Matrix.Translation(MARCO_LEJOS) @ q['o'].matrix_world
+            q['cop'] = Lugares(m @ Matrix.Translation(-MARCO_LEJOS) for m in [Matrix.Identity(4)] + list(q['cop']))
     colocar(K, lug)
 
     K.ao = .10; K.fuerza_ao = .9
-    if os.environ.get('PUERTA_ABIERTA'): K.vista('abierta', (1.7, -1.9, 1.7), (-.1, .3, 1.05), 50); K.vista('canto', (1.05, -.35, 1.45), (-.30, .75, 1.0), 45); K.vista('bisagra', (.35, -.75, 1.25), (-.45, .1, 1.05), 32); K.vista('cerradero', (-.25, .55, 1.35), (.47, -.03, 1.02), 36)
+    if os.environ.get('PUERTA_ABIERTA'): K.vista('abierta', (1.7, -1.9, 1.7), (-.1, .3, 1.05), 50); K.vista('canto', (-.05, 1.80, 1.35), (-.45, .93, 1.02), 30); K.vista('bisagra', (.35, -.75, 1.25), (-.45, .1, 1.05), 32); K.vista('cerradero', (-.25, .55, 1.35), (.47, -.03, 1.02), 36)
     else: K.vista('herrajes', (.05, -.75, 1.30), (.33, -.05, 1.05), 38); K.vista('atrás', (-.75, 1.9, 1.6), (.0, 0, 1.12), 50); K.vista('esquina', (-.05, -.85, 1.75), (-.36, -.03, 1.93), 38); K.vista('mirilla', (.18, -.6, 1.62), (0, -.03, 1.55), 38)
+
+def grabado(K):
+    """acero de la placa del número: filete hundido a 7 mm del borde y dos tornillos; el centro queda libre"""
+    def f(N):
+        p = N.xyz(N.pos()); x = N.mat('ABSOLUTE', N.mat('SUBTRACT', p[0], SUELTA.x)); z = N.mat('ABSOLUTE', N.mat('SUBTRACT', p[2], 1.615))
+        d = N.mat('MAXIMUM', N.mat('SUBTRACT', x, .039), N.mat('SUBTRACT', z, .023))       # <0 dentro del filete
+        filete = N.rango(N.mat('ABSOLUTE', d), .0010, .0030, .75, 0)
+        tor = N.rango(N.mat('SQRT', N.mat('ADD', N.mat('POWER', N.mat('SUBTRACT', x, .030), 2), N.mat('POWER', z, 2))), .0030, .0050, 1, 0)
+        col = N.mezcla(N.rango(N.ruido(1, 3, .6, 0, N.coord((160, 160, 2))), .3, .7, 0, .18), lin(0xd6d1c4), lin(0x9b978d)); col = N.mezcla(N.mat('MAXIMUM', filete, tor, lim=True), col, lin(0x6a665e))
+        return dict(color=col, rug=.3, metal=1)
+    return K.material('grabado', f)
 
 def molduras():
     """sombra pintada de los tableros para la hoja lejana (media hoja, x desde el eje hacia el larguero)"""
