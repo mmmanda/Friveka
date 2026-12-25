@@ -174,7 +174,7 @@ function driveCam(dt) { const c = drive.car; let dh = c.h - drive.camH; dh -= Ma
 const player = { x: 300, y: 1.7, z: 200, yaw: 0.6, pitch: 0, fly: false, flyH: 120, vy: 0 };
 let flySpeed = 90; const keys = {}; let intro = true; let hideUI = false;
 const law = createLaw({ tiles, T, scene, makeCar, blocked: (x, z, f) => blocked(x, z, f, true), waterAt, toast, sfx: AU.sfx, siren: AU.siren, hud: t => { const e = $('wanted'); e.textContent = t; e.classList.toggle('hidden', !t); }, mode: () => S.law, onBust });
-function onBust() { law.clear(); AU.sfx.bust(); if (drive) exitCar(); S.banUntil = Date.now() + 180000; save(); toast('🚔 ¡Te atraparon! No podés usar autos durante 3 minutos'); }
+function onBust() { law.clear(); AU.sfx.bust(); if (drive && drive.passenger) { try { UB.passengerExit(); } catch (e) { drive = null; document.body.classList.remove('driving'); } } else if (drive) exitCar(); S.banUntil = Date.now() + 180000; save(); toast('🚔 ¡Te atraparon! No podés usar autos durante 3 minutos'); }
 const PLACES = [];
 const HOME = [{ n: 'Capital (centro)', x: 965, z: 320, yaw: 0.6 }];
 
