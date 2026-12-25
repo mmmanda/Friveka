@@ -80,3 +80,4 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - Una lámina a menos de `K.jaula` de otra se estampa en la de abajo (bajar la jaula).
 - De lejos el simplificador borra láminas de ~4 cm de alto.
 - `N.xyz()` lleva un desplazamiento aleatorio por pieza: para pintar por posición usar `N.pos()`.
+- En el nivel lejano, PRUNE borra piezas chicas aunque sean detalle=3 (p. ej. ruedas): revisar que nada quede flotando.
