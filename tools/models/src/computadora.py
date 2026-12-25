@@ -76,7 +76,7 @@ def modelo(K):
     tecla2 = K.plastico(0xa7a9ac, brillo=.5, textura=.8)
     cuerpo_t = K.plastico(0x34363a, brillo=.45, textura=.9)
     goma = K.goma(0x1b1b1d)
-    raton = K.plastico(0xd7d6d1, brillo=.4, textura=.7)
+    raton = K.plastico(0x2c2e33, brillo=.4, textura=.7)
     tapete = K.tela(0x2d4b7c, trama=420, arrugas=.15)
 
     # ================= MONITOR =================
@@ -155,11 +155,11 @@ def modelo(K):
         w = W_ / 2 * plan * ala; hh = (.0305 * (1 - .50 * max(0, (t - .30) / .70) ** 1.25)) * max(.34, plan ** .55)
         c, s = cos(a), sin(a); x = w * math.copysign(abs(c) ** .84, c); sp = math.copysign(abs(s) ** .78, s)
         z = .0036 + (hh * sp if s > 0 else .0036 * sp); return (x, -L_ / 2 + t * L_, z)
-    ang_mouse = [2 * pi * i / 14 for i in range(14)]
+    ang_mouse = [2 * pi * i / 12 for i in range(12)]
     ms = K.loft([[sec(t, a) for a in ang_mouse] for t in ts], raton, en=(MX, MY, ZC), nombre='mouse', suave=70, uv=1.0); fix(ms)
     # línea entre botones y de la tapa, rueda
     zt = lambda t: sec(t, pi / 2)[2]
-    K.solo_relieve(K.cano([(0, -L_ / 2 + t * L_, zt(t) + .0001) for t in (.50, .6, .7, .8, .9, .97)], .00055, negro, seg=4, tapas=False, en=(MX, MY, ZC), nombre='division'))
+    K.solo_relieve(K.cano([(0, -L_ / 2 + t * L_, zt(t) + .0001) for t in (.50, .6, .7, .8, .9, .97)], .00055, gris_pie, seg=4, tapas=False, en=(MX, MY, ZC), nombre='division'))
     arc = [sec(.50, radians(d_)) for d_ in range(14, 167, 19)]
     K.solo_relieve(K.cano([(p[0], p[1], p[2] + .0002) for p in arc], .00055, negro, seg=4, tapas=False, en=(MX, MY, ZC), nombre='tapa'))
     K.cil(.0040, .0064, (MX - .0032, MY - L_ / 2 + .60 * L_, ZC + zt(.60) - .0006), goma, eje='X', seg=8, b=0, nombre='rueda', detalle=0, uv=.4)
