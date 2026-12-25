@@ -63,3 +63,5 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - `hacer.py` hornea todos los niveles juntos: una pieza solo-lejana superpuesta a la de cerca deja las dos negras (hornearla apartada).
 - Con horneado alta→baja, una lámina a menos de `K.jaula` de otra pieza le deja un halo.
 - El vidrio no entra en la simplificación: sus triángulos se suman aparte.
+- Si el nivel cercano pasa el máximo de triángulos, `hacer.py` lo simplifica sin avisar y puede romper formas: quedarse por debajo.
+- Con `version_alta`, donde el rayo no toca nada quedan manchas de otras piezas.
