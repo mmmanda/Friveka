@@ -1,30 +1,37 @@
-# Crítica: arbol_bajo (lapacho)
+# Crítica: arbol_bajo (lapacho) — tercera pasada: copa replanteada
 
-## Puntaje (antes → después)
 | Punto | Antes | Después |
 |---|---|---|
-| Silueta | 7 | 7 |
-| Medidas | 9 | 9 (3,6 × 3,6 × 4,65) |
+| Silueta | 7 | 9 |
+| Proporciones y medidas | 9 | 9 (3,6 × 3,6 × 4,65) |
 | Uniones | 8 | 8 |
-| Materiales / textura | 8 / 7 | 8 / 7 |
-| Sombreado (facetas) | 6 | 7 |
-| Nivel lejano | 5 (gemas facetadas) | 8 (domo liso 194 tri) |
-| Optimización | 8 | 8 (2734 / 850 / 194) |
-| Copa liviana | 5 | 6 |
+| Cantos | 8 | 8 |
+| Materiales | 8 | 8 |
+| Textura (nitidez) | 7 | 8 |
+| Sombreado (facetas) | 7 | 8 |
+| Nivel medio y lejano | 8 | 8 |
+| Uso / estilo común | 8 | 8 |
+| Optimización | 8 | 8 (2761 / 838 / 186; textura 46 %) |
+| Copa liviana | 6 | 9 |
+
+## Problemas hallados (todos atacados)
+1. Domo borroso asomando arriba de cerca. 2. Copa maciza, sin cielo entre las flores. 3. Caras planas de núcleos desde abajo.
+4. Ramas tapadas. 5. Sombra en el piso como un bloque. 6. Poca resolución para las flores (atlas gastado en racimos).
+7. Flores de la panza sin mirar hacia abajo. 8. Lejano angosto, liso y con textura corrida.
 
 ## Aplicado
-1. Nivel lejano: domo liso de 12 columnas (único con detalle 3) en lugar de 9 núcleos icosaédricos.
-2. Núcleos más chicos (×0,9) y más redondos (radio .86–1.0): más huecos entre ramilletes.
-3. Quitados 4 ramilletes de relleno bajos del interior: se ven ramas desde abajo.
-4. Los núcleos pasan a detalle 1 (cerca+medio).
+1. Fuera los núcleos; el domo ya no existe de cerca ni de medio.
+2. 20 ramilletes como cáscaras huecas de flores sueltas (~388) + 40 hojas; se ven ramas, ramitas y cielo.
+3. Flores de la panza mirando hacia abajo y algo más grandes; pétalos con ranura y largo desparejo.
+4. Nivel medio propio: 100 manojos de 5 pétalos con textura de racimo.
+5. Nivel lejano propio: cuerpo de contorno irregular con desplegado cilíndrico continuo y flores legibles.
+6. Atlas reducido (2048×1536) y más densidad para flor y hoja.
 
-## Débil / pendiente
-- El domo asoma, algo borroso, en la parte alta de la copa de cerca (textura estirada).
-- El domo lejano es algo más angosto que la copa cercana (salto al cambiar de nivel).
-- Copa sigue más tupida que liviana: sin transparencia no hay más aire dentro del presupuesto.
-- Caras planas de los núcleos desde abajo: no resueltas del todo.
+## Nota técnica
+`hacer.py` no permite piezas exclusivas de un nivel. Dentro de `src/arbol_bajo.py`, la clase `Solo(n)` se pasa como `detalle`
+(el taller evalúa `detalle >= nivel`). Si cambia esa comparación en `hacer.py`, hay que revisarlo.
 
-## Ronda final
-- Domo ajustado (radio ×0,78, tope 0,55 m bajo la copa, uv .5): el ancho lejano ahora casi coincide con el cercano. Con uv 1.0 el atlas se rompía (38 % de uso, manchas de corteza): se deshizo.
-- El domo todavía se ve algo borroso en la parte alta de cerca (puntaje textura 7).
-- Copa liviana 6 y facetas desde abajo 7: no llegaron a 8.
+## Lo más débil
+- De medio a lejos la copa pasa de calada a maciza (no hay presupuesto para huecos en 230 triángulos).
+- Muy de cerca los pétalos tienen borde recto (un triángulo cada uno).
+- Las flores son de una sola cara: desde abajo algunas se ven de canto.

@@ -1,12 +1,11 @@
-# Lapacho amarillo ornamental (árbol bajo de calle): tronco fino de corteza fisurada con raíces, horqueta con cuello,
-# 4 ramas nudosas y ramitas; copa ancha, achatada, hecha de 25 ramilletes (núcleos abollados con textura de racimo)
-# cubiertos de flores de 5 pétalos en geometría y hojas palmadas, puestas solo donde se ven (una pieza de cada una, repetida).
-# Nivel lejano: los 9 ramilletes grandes + tronco.
+# Lapacho amarillo ornamental (árbol bajo de calle): tronco fino de corteza fisurada con raíces, horqueta,
+# 4 ramas nudosas y ramitas; copa ancha, achatada y liviana: 20 ramilletes de flores de 5 pétalos en geometría
+# (cáscaras huecas, se ve el cielo y las ramas entre ellas) y hojas palmadas. Una pieza de cada una, repetida.
+# Cada nivel tiene su copa: medio = flores grandes; lejano = cuerpo liso achatado.
 from kit import *
 from PIL import Image, ImageDraw
-from mathutils.bvhtree import BVHTree
 
-AW, AH = 2048, 4096   # atlas: 3 franjas de racimo (2048×1024) + 3 flores de 512 + 1 hoja
+AW, AH = 2048, 1536   # atlas: franja de racimo en 3 tonos (solo nivel lejano) + 3 flores de 512 + 1 hoja
 
 def hexrgb(c): return ((c >> 16) & 255, (c >> 8) & 255, c & 255)
 def tono(c, k): return tuple(max(0, min(255, int(v * k))) for v in c)
@@ -42,27 +41,21 @@ def hojita(d, cx, cy, largo, ancho, ang, col):
 
 def atlas():
     q = random.Random(7); img = Image.new('RGB', (AW, AH), TONOS[1][3]); verde = hexrgb(0x5c8a2a)
+    fr = Image.new('RGB', (AW, 1024), TONOS[1][3]); d = ImageDraw.Draw(fr)
     for t, T in enumerate(TONOS):
-        fr = Image.new('RGB', (AW, 1024), T[3]); d = ImageDraw.Draw(fr)
-        def reparto(paso):
-            for j in range(int(1024 / paso) + 2):
-                for i in range(int(AW / paso) + 2): yield (i + (j % 2) * .5) * paso + q.uniform(-.3, .3) * paso, j * paso * .9 + q.uniform(-.3, .3) * paso
-        for x, y in reparto(88): flor(d, x, y, q.uniform(56, 68), q.uniform(0, 6.3), T, q, .80)          # capa de fondo, en sombra
-        for _ in range(95):
-            x, y = q.uniform(0, AW), q.uniform(0, 1024); a = q.uniform(0, 6.3)
-            for da in (-.75, 0, .75): hojita(d, x, y, q.uniform(62, 84), q.uniform(30, 38), a + da, tono(verde, q.uniform(.75, 1.05)))
-        for x, y in reparto(132):
-            R = q.uniform(52, 70); d.ellipse((x - R * .9, y - R * .75, x + R * .9, y + R * 1.05), fill=tono(T[3], .92))   # sombra propia
-            flor(d, x, y, R, q.uniform(0, 6.3), T, q, q.uniform(.96, 1.05))
-        img.paste(fr, (0, t * 1024))
-        fl = Image.new('RGB', (512, 512), tono(T[0], .70)); d = ImageDraw.Draw(fl); flor(d, 256, 256, 268, -pi / 2, T, random.Random(3 + t))
-        img.paste(fl, (t * 512, 3072))
+        for n_, (r0, r1, k) in enumerate(((60, 76, .86), (52, 70, 1.0))):
+            for _ in range(70 if n_ else 90):
+                flor(d, q.uniform(0, AW), q.uniform(t * 341, t * 341 + 341), q.uniform(r0, r1), q.uniform(0, 6.3), T, q, k)
+    img.paste(fr, (0, 0))
+    for t, T in enumerate(TONOS):
+        fl = Image.new('RGB', (512, 512), tono(T[0], .80)); d = ImageDraw.Draw(fl); flor(d, 256, 256, 268, -pi / 2, T, random.Random(3 + t))
+        img.paste(fl, (t * 512, 1024))
     ho = Image.new('RGB', (512, 512), tono(verde, .92)); d = ImageDraw.Draw(ho)
     d.polygon([(0, 256), (512, 256), (512, 512), (0, 512)], fill=tono(verde, .80))
     d.line([(0, 256), (512, 256)], fill=tono(verde, 1.4), width=18)
     for i in range(1, 7):
         for s in (-1, 1): d.line([(i * 70 - 30, 256), (i * 70 + 60, 256 + s * 190)], fill=tono(verde, 1.22), width=9)
-    img.paste(ho, (1536, 3072)); return img
+    img.paste(ho, (1536, 1024)); return img
 
 def uvpx(x, y): return (x / AW, 1 - y / AH)
 
@@ -82,152 +75,117 @@ def modelo(K):
         return dict(color=col, rug=.93, relieve=N.mat('ADD', surco, N.mat('MULTIPLY', f, .3)), prof=.016)
     corteza = K.material('corteza_lapacho', _corteza)
 
-    # ====================== ramilletes: geometría en radio de referencia R0 ======================
-    R0 = .5; lat = math.atan(.5); h_ = .866
-    def sph(la, lo): return Vector((cos(la) * cos(lo), cos(la) * sin(lo), sin(la)))
-    ICO = [sph(pi / 2, 0)] + [sph(lat, 2 * pi * i / 5) for i in range(5)] + [sph(-lat, 2 * pi * (i + .5) / 5) for i in range(5)] + [sph(-pi / 2, 0)]
-    def nucleo(semilla, t, nombre, det):
-        q = random.Random(semilla)
-        V = [v * R0 * q.uniform(.86, 1.0) * (1.0 if det == 3 else .90) for v in ICO]; V = [Vector((v.x, v.y, v.z * (.90 if v.z > 0 else .80))) for v in V]   # casi redondo: las flores rompen el contorno
-        U = lambda i: 1 + i % 5; L = lambda i: 6 + i % 5; F, uv, cuv = [], [], []
-        for i in range(5):   # red desplegada del icosaedro: la textura sigue de una cara a la otra
-            caras = [(0, U(i), U(i + 1)), (U(i), L(i), U(i + 1)), (U(i + 1), L(i), L(i + 1)), (L(i), 11, L(i + 1))]
-            net = [[(i + .5, 2 * h_), (i, h_), (i + 1, h_)], [(i, h_), (i + .5, 0), (i + 1, h_)], [(i + 1, h_), (i + .5, 0), (i + 1.5, 0)], [(i + .5, 0), (i + 1, -h_), (i + 1.5, 0)]]
-            for f, n_ in zip(caras, net):
-                F.append(f); uv.append([(a * .42, b * .42) for a, b in n_]); cuv.append([uvpx(40 + a * 355, t * 1024 + 974 - (b + h_) * 355) for a, b in n_])
-        o = K.pieza(V, F, mat, nombre=nombre, suave=80, detalle=1, uvs=uv, cartel=cuv, uv=1.15)
-        return o, BVHTree.FromPolygons(V, F)
+    # ====================== copa: ramilletes de flores sueltas, con aire entre ellos (sin cuerpos macizos de cerca) ======================
+    class Solo:
+        """pieza que existe en UN solo nivel (hacer.py pregunta det >= nivel)"""
+        def __init__(s, n): s.n = n
+        def __ge__(s, lod): return lod == s.n
 
-    def flor_unica(t):
+    def flor_unica(t, det=0, nombre='flor', ancho=.53, uv=4.0):
         """flor de 5 pétalos en copa, mirando a +Z, radio 1"""
-        V, F, UV, C = [(0, 0, -.30)], [], [], []
+        V, F, UV, C = [(0, 0, -.34)], [], [], []
         for i in range(5):
-            b = len(V); cuv = [uvpx(t * 512 + 256, 3072 + 256)]; uvl = [(0, 0)]
-            for a in (2 * pi * i / 5 - .56, 2 * pi * i / 5 + .56):
-                V.append((cos(a), sin(a), .06 if i % 2 else 0)); uvl.append((cos(a) * .16, sin(a) * .16))
-                am = a + pi / 2; cuv.append(uvpx(t * 512 + 256 + 246 * cos(am), 3072 + 256 - 246 * sin(am)))
+            b = len(V); cuv = [uvpx(t * 512 + 256, 1024 + 256)]; uvl = [(0, 0)]
+            for a in (2 * pi * i / 5 - ancho, 2 * pi * i / 5 + ancho):
+                r_ = 1.0 if a < 2 * pi * i / 5 else .90; V.append((r_ * cos(a), r_ * sin(a), .10 if i % 2 else -.02)); uvl.append((cos(a) * .16, sin(a) * .16))
+                am = a + pi / 2; cuv.append(uvpx(t * 512 + 256 + 246 * cos(am), 1024 + 256 - 246 * sin(am)))
             F.append((0, b, b + 1)); UV.append(uvl); C.append(cuv)
-        return K.pieza(V, F, mat, nombre='flor%d' % t, suave=80, detalle=0, uvs=UV, cartel=C, uv=1.5)
+        return K.pieza(V, F, mat, nombre='%s%d' % (nombre, t), suave=80, detalle=det, uvs=UV, cartel=C, uv=uv)
     def hojas_unicas():
         """hoja palmada: folíolos angostos que salen de un punto, en el plano XY"""
-        V, F, UV, C = [], [], [], []; tx = lambda u, v: uvpx(1536 + 10 + u * 490, 3072 + 256 - v * 250)
+        V, F, UV, C = [], [], [], []; tx = lambda u, v: uvpx(1536 + 10 + u * 490, 1024 + 256 - v * 250)
         for j, da in enumerate((-1.05, 0, 1.05)):
             eje = Vector((cos(da), sin(da), .12)); lado = Vector((-sin(da), cos(da), 0)); L = 1.15 if j == 1 else .92; w = L * .19; b = len(V)
             V += [(0, 0, 0), tuple(eje * (L * .5) - lado * w), tuple(eje * L - Vector((0, 0, .1))), tuple(eje * (L * .5) + lado * w)]
             lp = [(0, j * .1), (.13, j * .1 - .045), (.26, j * .1), (.13, j * .1 + .045)]; cp = [tx(0, 0), tx(.5, -1), tx(1, 0), tx(.5, 1)]
             for tri in ((0, 1, 2), (0, 2, 3)): F.append(tuple(b + i for i in tri)); UV.append([lp[i] for i in tri]); C.append([cp[i] for i in tri])
-        return K.pieza(V, F, mat, nombre='hojas', suave=80, detalle=0, uvs=UV, cartel=C, uv=1.2)
+        return K.pieza(V, F, mat, nombre='hojas', suave=80, detalle=0, uvs=UV, cartel=C, uv=2.5)
     def marco(p, x, z, s):
         x = (x - z * x.dot(z)).normalized(); y = z.cross(x)
         return Matrix(((x.x, y.x, z.x, p.x), (x.y, y.y, z.y, p.y), (x.z, y.z, z.z, p.z), (0, 0, 0, 1))) @ Matrix.Scale(s, 4)
-    VARS, BVH = [], []
-    for nombre, semilla, t, det in (('luz', 4, 0, 3), ('sombra', 11, 2, 3), ('medio', 8, 1, 1)):
-        o, bv = nucleo(semilla, t, 'nucleo_' + nombre, det)
-        VARS.append((o, t)); BVH.append(bv)
+    q = random.Random(12)
+    def girado(p, n, s):
+        x = n.orthogonal().normalized(); x = Matrix.Rotation(q.uniform(0, 6.28), 3, n) @ x; return marco(p, x, n, s)
+    def azar(a, b, c=None): return Vector((q.uniform(a, b), q.uniform(a, b), q.uniform(*(c or (a, b)))))
 
-    # ====================== armado de la copa: (x, y, z, radio, variante) ======================
-    def pol(az, r, z): return (r * cos(radians(az)), r * sin(radians(az)), z)
-    PUFS = []
-    def puf(az, r, z, rad, v): PUFS.append([Vector(pol(az, r, z)), rad, v])
-    # los 9 grandes (variantes 0 y 1) se enciman entre sí: arman la silueta y son los únicos del nivel lejano
-    puf(20, .06, 4.16, .74, 0); puf(48, .70, 3.82, .70, 0); puf(172, .74, 3.86, .72, 0); puf(284, .72, 3.76, .68, 0)
-    puf(352, 1.12, 3.40, .64, 1); puf(108, 1.08, 3.40, .68, 1); puf(226, 1.10, 3.34, .68, 1); puf(150, .20, 3.52, .66, 1); puf(312, 1.02, 3.24, .62, 1)
-    # relleno (variante 2), más chicos, rompen el contorno
-    for az, r, z, rad in ((112, .72, 4.10, .43), (232, .70, 4.14, .41), (346, .82, 4.06, .40), (22, 1.40, 3.74, .36), (80, 1.38, 3.66, .38), (140, 1.28, 3.66, .37),
-                          (200, 1.48, 3.60, .36), (262, 1.36, 3.70, .39), (328, 1.46, 3.66, .35), (285, 1.42, 3.24, .34), (8, 1.46, 3.42, .31), (207, 1.45, 3.34, .31)):
-        puf(az, r, z, rad, 2)
-    rot = [Matrix.Rotation(R.uniform(-.28, .28), 4, 'X') @ Matrix.Rotation(R.uniform(-.28, .28), 4, 'Y') @ Matrix.Rotation(R.uniform(0, 6.28), 4, 'Z') for _ in PUFS]
-    for p in PUFS: p[1] *= .93
-    VL = [[Vector(v.co) for v in o.data.vertices] for o, _ in VARS]
-    def M_de(i): p, rad, v = PUFS[i]; a, h = (.99, .95) if v < 2 else (.90, .86); return Matrix.Translation(p) @ rot[i] @ Matrix.Diagonal((a * rad / R0, a * rad / R0, h * rad / R0, 1))
-    def limites():
-        P = np.array([tuple(M_de(i) @ v) for i in range(len(PUFS)) for v in VL[PUFS[i][2]]]); return P.min(0), P.max(0)
-    W, D, H = K.ficha['medidas']; borde = .17   # lo que sobresalen las flores alrededor de los núcleos
-    for _ in range(8):   # la copa entra justo en la medida de la ficha y queda centrada
-        mn, mx = limites(); cx, cy = (mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2; ex, ey = mx[0] - mn[0], mx[1] - mn[1]
-        for p in PUFS:
-            p[0].x = (p[0].x - cx) * (1 + (W - 2 * borde - ex) / ex * 1.1); p[0].y = (p[0].y - cy) * (1 + (D - 2 * borde - ey) / ey * 1.1); p[0].z += H - borde * .8 - mx[2]
-    MATS = [M_de(i) for i in range(len(PUFS))]
+    # ramilletes: (azimut, radio en planta, altura, radio propio)
+    def pol(az, r, z): return Vector((r * cos(radians(az)), r * sin(radians(az)), z))
+    PUFS = [[pol(az, r, z), rad, 0] for az, r, z, rad in (
+        (20, .10, 4.30, .50), (95, .72, 4.10, .46), (215, .72, 4.16, .47), (335, .76, 4.06, .46),
+        (48, 1.08, 3.78, .44), (140, 1.02, 3.84, .46), (182, .55, 3.90, .40), (262, 1.00, 3.82, .45), (300, .40, 3.88, .38),
+        (12, 1.45, 3.48, .40), (78, 1.40, 3.40, .42), (118, 1.36, 3.54, .38), (170, 1.46, 3.38, .42), (225, 1.42, 3.46, .42), (290, 1.40, 3.36, .41), (342, 1.28, 3.62, .36),
+        (48, .62, 3.36, .36), (155, .60, 3.30, .36), (255, .70, 3.28, .38), (345, .66, 3.34, .34))]
+    W, D, H = K.ficha['medidas']; centro = Vector((0, 0, 3.25))
 
-    # flores y hojas: solo en la superficie que se ve (nunca enterradas dentro de otro ramillete), repartidas parejo
-    INV = [M.inverted() for M in MATS]; centro = Vector((0, 0, 3.35)); cand = []
-    for i, M in enumerate(MATS):
-        nm = M.to_3x3().inverted().transposed(); bv = BVH[PUFS[i][2]]
-        for k in range(150):
-            z = 1 - 2 * (k + .5) / 150; a = k * 2.39996 + i; d = Vector((sqrt(1 - z * z) * cos(a), sqrt(1 - z * z) * sin(a), z))
-            h = bv.ray_cast(d * 2, -d)[0]
-            if h is None: continue
-            p = M @ h; n = (nm @ d).normalized(); fuera = n.dot((p - centro).normalized())
-            if fuera < -.15: continue
-            q_ = p + n * .07
-            if any((INV[j] @ q_).length < R0 * .86 for j in range(len(PUFS)) if j != i): continue
-            cand.append((p, n, VARS[PUFS[i][2]][1], fuera))
-    CP = np.array([tuple(c[0]) for c in cand])
-    def repartir(n, peso, primero=0):
-        el = [primero]; dist = np.linalg.norm(CP - CP[primero], axis=1) * peso
-        while len(el) < n: j = int(np.argmax(dist)); el.append(j); dist = np.minimum(dist, np.linalg.norm(CP - CP[j], axis=1) * peso)
-        return el
-    N_FLOR, N_HOJA = 280, 46
-    peso = np.array([.75 + .35 * max(0, c[3]) + .25 * max(0, -c[1].z) for c in cand])   # prioridad al contorno y a la panza (se mira desde abajo)
-    sitios = repartir(N_FLOR, peso, max(range(len(cand)), key=lambda k: cand[k][0].z))
-    q = random.Random(12); flores, hojas_p = [[], [], []], []
-    for j in sitios:
-        p, n, t, _ = cand[j]; n2 = (n + Vector((q.uniform(-.55, .55), q.uniform(-.55, .55), q.uniform(-.3, .55)))).normalized()
-        x = n2.orthogonal().normalized(); x = Matrix.Rotation(q.uniform(0, 6.28), 3, n2) @ x
-        flores[t].append(marco(p + n * q.uniform(.03, .065), x, n2, q.uniform(.125, .165)))
-    libres = [j for j in range(len(cand)) if min(np.linalg.norm(CP[j] - CP[k]) for k in sitios) > .06 and cand[j][3] > .25 and cand[j][1].z > -.55]
-    CP = CP[libres]
-    for j in repartir(N_HOJA, np.ones(len(libres)), 7):
-        p, n, _, _ = cand[libres[j]]; x = n.orthogonal().normalized(); x = Matrix.Rotation(q.uniform(0, 6.28), 3, n) @ x
-        hojas_p.append(marco(p + n * .025, x + n * .4, (n - x * .4).normalized(), .21 * q.uniform(.9, 1.12)))
+    # flores de cada ramillete: sobre una cáscara achatada, mirando hacia afuera; nada hacia el interior de la copa salvo la panza
+    N_FLOR = 388
+    peso = [r * r for _, r, _ in PUFS]; FLO = []   # (ramillete, dirección, escala de radio)
+    for i, (p, rad, _) in enumerate(PUFS):
+        n = round(N_FLOR * peso[i] / sum(peso)); fuera = (p - centro).normalized(); M = int(n * 1.3) + 2; ds = []
+        for k in range(M):
+            z = 1 - 1.9 * (k + .5) / M; a = k * 2.39996 + i * 1.7; d = Vector((sqrt(1 - z * z) * cos(a), sqrt(1 - z * z) * sin(a), z))
+            ds.append((d.dot(fuera) + .55 * abs(d.z) + (.45 if d.z < -.3 else 0) + q.uniform(-.25, .25), d))
+        ds.sort(key=lambda c: -c[0])
+        FLO += [(i, d, q.uniform(.78, 1.08)) for _, d in ds[:n]]
+    matas = []   # [ramillete, desplazamiento respecto del centro, normal, radio, tono]
+    for i, d, e in FLO:
+        rad = PUFS[i][1]; off = Vector((d.x, d.y, d.z * .68)) * rad * e
+        n = (d + azar(-.4, .4, (-.6, .05) if d.z < -.15 else (-.2, .5))).normalized()
+        matas.append([i, off, n, (q.uniform(.15, .19) if d.z < -.15 else q.uniform(.13, .17)), 0 if d.z > .35 else 2 if d.z < -.3 else 1])
+    hojas_l = []
+    for k in q.sample(range(len(matas)), 40):
+        i, off, n, _, _ = matas[k]; x = n.orthogonal().normalized(); x = Matrix.Rotation(q.uniform(0, 6.28), 3, n) @ x
+        hojas_l.append([i, off * .96, x, n, .19 * q.uniform(.9, 1.15)])
 
-    # todo junto entra en la medida exacta (se corre la posición, no el tamaño de las piezas)
-    FL = [flor_unica(t) for t in range(3)]; HO = hojas_unicas(); BF = [tuple(v.co) for v in FL[0].data.vertices]; BH = [tuple(v.co) for v in HO.data.vertices]
-    sueltas = [(M, BF) for L in flores for M in L] + [(M, BH) for M in hojas_p] + [(M, VL[PUFS[i][2]]) for i, M in enumerate(MATS)]
-    k = [1.0, 1.0]; t_ = Vector((0, 0, 0))
-    def mover(M): N = M.copy(); p = M.translation; N.translation = Vector((p.x * k[0], p.y * k[1], p.z)) + t_; return N
+    FL = [flor_unica(t) for t in range(3)]; HO = hojas_unicas(); BF = [Vector(v.co) for v in FL[0].data.vertices]; BH = [Vector(v.co) for v in HO.data.vertices]
+    # la copa entra exacta en la medida de la ficha (se corre la posición de los ramilletes, no el tamaño de las flores)
+    def M_flor(m): i, off, n, s, _ = m; x = n.orthogonal().normalized(); return marco(PUFS[i][0] + off, Matrix.Rotation((off.x + off.z) * 40, 3, n) @ x, n, s)
+    def M_hoja(h): i, off, x, n, s = h; return marco(PUFS[i][0] + off, x + n * .4, (n - x * .4).normalized(), s)
     for _ in range(14):
-        P = np.array([tuple(mover(M) @ Vector(v)) for M, L in sueltas for v in L]); mn, mx = P.min(0), P.max(0)
-        for e, tot in enumerate((W, D)): k[e] *= 1 + (tot - (mx[e] - mn[e])) / (tot - .5); t_[e] -= (mn[e] + mx[e]) / 2
-        t_.z += H - mx[2]
-    MATS = [mover(M) for M in MATS]; flores = [[mover(M) for M in L] for L in flores]; hojas_p = [mover(M) for M in hojas_p]
-    for i, p in enumerate(PUFS): p[0] = MATS[i].translation.copy()
+        P = np.array([tuple(M @ v) for M, L in [(M_flor(m), BF) for m in matas] + [(M_hoja(h), BH) for h in hojas_l] for v in L]); mn, mx = P.min(0), P.max(0)
+        cx, cy = (mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2; kx = 1 + (W - (mx[0] - mn[0])) / (W - .6); ky = 1 + (D - (mx[1] - mn[1])) / (D - .6)
+        for p in PUFS: p[0].x = (p[0].x - cx) * kx; p[0].y = (p[0].y - cy) * ky; p[0].z += H - mx[2]
 
-    def repetir(o, lugares):
-        M0 = lugares[0]; o.data.transform(M0); inv = M0.inverted(); K.P[o.name]['cop'] += [M @ inv for M in lugares[1:]]; K.follaje(o, (0, 0, 2.9), .84)
-    for v, (o, t) in enumerate(VARS):
-        L = sorted((i for i in range(len(PUFS)) if PUFS[i][2] == v), key=lambda i: -PUFS[i][0].z)   # hornea la copia más alta
-        repetir(o, [MATS[i] for i in L])
-    for t in range(3): repetir(FL[t], sorted(flores[t], key=lambda M: -M.translation.z))
-    repetir(HO, sorted(hojas_p, key=lambda M: -M.translation.z))
+    def repetir(o, lugares, esf=True):
+        M0 = lugares[0]; o.data.transform(M0); inv = M0.inverted(); K.P[o.name]['cop'] += [M @ inv for M in lugares[1:]]
+        if esf: K.follaje(o, (0, 0, 2.9), .84)
+    for t in range(3): repetir(FL[t], [M_flor(m) for m in matas if m[4] == t])
+    repetir(HO, [M_hoja(h) for h in hojas_l])
 
+    # nivel medio: menos flores y más grandes, en los mismos ramilletes
+    medias = [[], [], []]
+    for i, (p, rad, _) in enumerate(PUFS):
+        fuera = (p - centro); fuera.z *= .5; fuera.normalize(); lado = fuera.cross(Vector((0, 0, 1))).normalized()
+        for k, d in enumerate((fuera, Vector((fuera.x * .3, fuera.y * .3, 1)), Vector((fuera.x * .4, fuera.y * .4, -1)), lado + fuera * .3 + Vector((0, 0, .3)), -lado + fuera * .3)):
+            d = d.normalized(); pp = p + Vector((d.x, d.y, d.z * .68)) * rad * .68; pp.x = max(-1.55, min(1.55, pp.x)); pp.y = max(-1.55, min(1.55, pp.y))
+            medias[(1, 0, 2, 1, 1)[k]].append(girado(pp, (d + azar(-.25, .25)).normalized(), min(rad * .68, .30)))
+    def mata(t):   # contorno de 5 pétalos anchos con textura de racimo entero: de lejos se lee como un puñado de flores
+        V, F, UV, C = [(0, 0, -.22)], [], [], []; x0, y0 = 300 + t * 600, t * 341 + 170
+        for i in range(5):
+            b_ = len(V)
+            for a in (2 * pi * i / 5 - .60, 2 * pi * i / 5 + .60): V.append((cos(a), sin(a), .05 if i % 2 else 0))
+            F.append((0, b_, b_ + 1)); UV.append([(V[j][0] * .2, V[j][1] * .2) for j in F[-1]]); C.append([uvpx(x0 + V[j][0] * 150, y0 - V[j][1] * 150) for j in F[-1]])
+        return K.pieza(V, F, mat, nombre='mata%d' % t, suave=80, detalle=Solo(1), uvs=UV, cartel=C, uv=1.6)
+    for t in range(3): repetir(mata(t), medias[t])
 
-    # ====================== domo: cuerpo liso de la copa (único que se ve de lejos; de cerca queda tapado por los ramilletes) ======================
-    DK = .78
+    # nivel lejano: cuerpo liso y achatado, de contorno irregular (no existe de cerca)
     def domo():
-        PT = np.array([tuple(MATS[i] @ v) for i in range(len(PUFS)) for v in VL[PUFS[i][2]]]); zmax, zmin = PT[:, 2].max(), PT[:, 2].min(); NC = 12
-        ang = np.arctan2(PT[:, 1], PT[:, 0]); anillos = []
-        for f in (.22, .45, .66, .84):
-            zj = zmax - f * (zmax - zmin); fila = []
+        NC = 11; V = [(0, 0, H - .12)]; F, UV, C = [], [], []
+        for j, (z, r) in enumerate(((4.38, .92), (3.98, 1.52), (3.52, 1.66), (3.16, 1.12))):
             for i in range(NC):
-                th = 2 * pi * i / NC; dth = np.abs((ang - th + pi) % (2 * pi) - pi); sel = (np.abs(PT[:, 2] - zj) < .24) & (dth < radians(17))
-                fila.append(float(np.max(PT[sel, 0] * cos(th) + PT[sel, 1] * sin(th))) if sel.any() else .5)
-            fila = [.5 * fila[i] + .25 * (fila[i - 1] + fila[(i + 1) % NC]) for i in range(NC)]; anillos.append((zj, [r * DK for r in fila]))
-        zt, zb = zmax - .55, zmin + .8; V = [(0, 0, zt)]; F, UV, C = [], [], []
-        for zj, fila in anillos:
-            for i in range(NC): th = 2 * pi * i / NC; V.append((fila[i] * cos(th), fila[i] * sin(th), zj))
-        V.append((0, 0, zb)); FAJA = [(0, 60), (0, 530), (1, 60), (2, 60), (2, 530)]   # (franja de tono, y): arriba luz, abajo sombra
-        def cara(ids, i, r, pts):   # pts: (fracción en la columna, borde 0 arriba / 1 abajo)
-            t, y0 = FAJA[r]; x0 = 100 + (i % 3) * 650; F.append(ids)
-            UV.append([((i + f) * .8, (r + e) * .45) for f, e in pts]); C.append([uvpx(x0 + f * 620, t * 1024 + y0 + e * 420) for f, e in pts])
-        R_ = lambda j, i: 1 + (j - 1) * NC + i % NC
+                th = 2 * pi * (i + .5 * (j % 2)) / NC; rr = r * q.uniform(.86, 1.08); V.append((rr * cos(th), rr * sin(th), z + q.uniform(-.12, .12)))
+        V.append((0, 0, 3.02)); R_ = lambda j, i: 1 + j * NC + i % NC
+        perfil = (0, .95, 1.60, 2.10, 2.55, 3.60)   # largo del perfil (m) en el vértice de arriba, cada anillo y el de abajo
+        def cara(ids, us, vs):   # desplegado cilíndrico continuo: us en columnas, vs = anillo
+            uvm = [(u * .85, perfil[v]) for u, v in zip(us, vs)]; F.append(ids); UV.append(uvm); C.append([uvpx(20 + u * 185, 10 + v * 275) for u, v in uvm])
         for i in range(NC):
-            cara((0, R_(1, i), R_(1, i + 1)), i, 0, [(.5, 0), (0, 1), (1, 1)])
-            for r, j in ((1, 1), (2, 2), (3, 3)):
-                cara((R_(j, i), R_(j + 1, i), R_(j, i + 1)), i, r, [(0, 0), (0, 1), (1, 0)])
-                cara((R_(j, i + 1), R_(j + 1, i), R_(j + 1, i + 1)), i, r, [(1, 0), (0, 1), (1, 1)])
-            cara((R_(4, i), len(V) - 1, R_(4, i + 1)), i, 4, [(0, 0), (.5, 1), (1, 0)])
-        o = K.pieza(V, F, mat, nombre='domo', suave=80, detalle=3, uvs=UV, cartel=C, uv=.5); K.follaje(o, (0, 0, 2.9), .84); return o
+            cara((0, R_(0, i), R_(0, i + 1)), (i + .5, i, i + 1), (0, 1, 1))
+            for j in range(3):   # anillos alternados media columna
+                a, b = R_(j, i), R_(j, i + 1); h = .5 * (j % 2)
+                if j % 2 == 0: c, d = R_(j + 1, i), R_(j + 1, i + 1); cara((a, c, b), (i, i + .5, i + 1), (j + 1, j + 2, j + 1)); cara((b, c, d), (i + 1, i + .5, i + 1.5), (j + 1, j + 2, j + 2))
+                else: c, d = R_(j + 1, i), R_(j + 1, i + 1); cara((a, d, b), (i + .5, i + 1, i + 1.5), (j + 1, j + 2, j + 1)); cara((a, c, d), (i + .5, i, i + 1), (j + 1, j + 2, j + 2))
+            cara((R_(3, i), len(V) - 1, R_(3, i + 1)), (i + .5, i + 1, i + 1.5), (4, 5, 4))
+        K.pieza(V, F, mat, nombre='domo', suave=80, detalle=Solo(2), uvs=UV, cartel=C, uv=.62)
     domo()
 
     # ====================== madera ======================
