@@ -1,4 +1,4 @@
-# Módulo de 1 m de ventana corrida de oficina, en aluminio pintado claro: vierteaguas con goterón, antepecho en chapa plegada
+# Módulo de 1 m de ventana corrida de oficina, en aluminio pintado claro: vierteaguas con goterón, antepecho en chapa con panel embutido
 # con juntas abiertas, umbral, paño fijo abajo, travesaño, hoja proyectante con manija, veneciana a medio bajar detrás del vidrio
 # (pintada), dintel con rejilla de ventilación, babeta superior y montante con tapa ranurada en el costado izquierdo.
 # Empalma por x=±0.5. Los tramos horizontales son media pieza reflejada (comparten textura) y el nivel lejano está hecho a mano.
@@ -93,29 +93,40 @@ def vidrio_img():
     d.rectangle((0, Y(.355), W, H), fill=(78, 74, 66, 80))
     im = Image.alpha_composite(im, c.filter(ImageFilter.GaussianBlur(2.2)))
     # veneciana: cabezal, lamas de 50 mm, zócalo y cintas
-    zb = 1.030; paso = .050; c, d = capa()
-    d.rectangle((0, Y(ZG1), W, Y(zb)), fill=(30, 36, 44, 150))
-    z = 1.485
-    while z > zb + .025:
-        y = Y(z); h = .036 * EP
-        for j in range(int(h) + 1):
-            t = j / h; k = 1.06 - .34 * t
-            d.line((0, y + j, W, y + j), fill=(int(196 * k), int(198 * k), int(192 * k), 255))
+    zb = 1.040; paso = .064; c, d = capa()
+    d.rectangle((0, Y(ZG1), W, Y(zb)), fill=(24, 32, 42, 205))
+    z = 1.486
+    while z > zb + .050:
+        y = Y(z); h = .046 * EP
+        d.rectangle((0, y, W, y + h * .55), fill=(214, 216, 208, 255)); d.rectangle((0, y + h * .55, W, y + h), fill=(156, 160, 158, 255))
         z -= paso
     d.rectangle((0, Y(zb + .024), W, Y(zb)), fill=(170, 172, 168, 255)); d.line((0, Y(zb), W, Y(zb)), fill=(96, 100, 100, 255), width=2)
     d.rectangle((0, Y(ZG1), W, Y(1.492)), fill=(178, 180, 176, 255))
     for x in (-.24, .30):
-        d.rectangle((X(x) - 2, Y(1.49), X(x) + 2, Y(zb)), fill=(104, 106, 102, 255))
+        d.rectangle((X(x) - 3, Y(1.49), X(x) + 3, Y(zb)), fill=(88, 90, 88, 255))
     # varilla para orientar las lamas
     d.line((X(.405), Y(1.49), X(.412), Y(.86)), fill=(178, 190, 196, 230), width=3); d.line((X(.412), Y(.88), X(.413), Y(.80)), fill=(90, 98, 104, 240), width=5)
     im = Image.alpha_composite(im, c)
     # tinte del vidrio sobre lo de adentro
-    im = Image.alpha_composite(im, Image.new('RGBA', (W, H), (52, 92, 126, 58)))
+    im = Image.alpha_composite(im, Image.new('RGBA', (W, H), (52, 92, 126, 44)))
     # edificios de enfrente reflejados abajo (empiezan y terminan a la misma altura)
     c, d = capa(); x = VX0
     for w, h in ((.11, .50), (.15, .58), (.19, .44), (.12, .54), (.22, .41), (.09, .52), (.066, .50)):
         d.rectangle((X(x), Y(h), X(x + w) + 1, H), fill=(14, 22, 30, 80)); x += w
-    im = Image.alpha_composite(im, c.filter(ImageFilter.GaussianBlur(3)))
+    im = Image.alpha_composite(im, c.filter(ImageFilter.GaussianBlur(1.6)))
+    c, d = capa()                                             # ventanas de los edificios de enfrente
+    x = VX0
+    for w, h in ((.11, .50), (.15, .58), (.19, .44), (.12, .54), (.22, .41), (.09, .52), (.066, .50)):
+        z = h - .045
+        while z > .33:
+            u = x + .022
+            while u + .026 < x + w:
+                d.rectangle((X(u), Y(z), X(u + .026), Y(z - .034)), fill=(132, 168, 196, 46)); u += .048
+            z -= .068
+        x += w
+    for x0 in (-.34, .09):                                    # tubos de luz adentro
+        d.rectangle((X(x0), Y(.645), X(x0 + .22), Y(.625)), fill=(226, 232, 214, 70))
+    im = Image.alpha_composite(im, c.filter(ImageFilter.GaussianBlur(1.2)))
     # reflejos en diagonal y nubes
     c, d = capa()
     d.polygon([(X(-.40), Y(.30)), (X(-.02), Y(1.548)), (X(.17), Y(1.548)), (X(-.21), Y(.30))], fill=(208, 230, 246, 34))
@@ -145,8 +156,18 @@ def modelo(K):
         return o_(N, N.rango(ax, .4695, .471, 0, 1),
                   punto(N, (ax, p[1], p[2]), .430, .082, .0065), punto(N, (ax, p[1], p[2]), .430, .212, .0065),
                   punto(N, (ax, p[1], p[2]), .430, 1.627, .0065), punto(N, (ax, p[1], p[2]), .430, 1.687, .0065),
-                  y_(N, N.rango(ax, .165, .170, 1, 0), o_(N, cerca_de(N, p[2], 1.636, .0045), cerca_de(N, p[2], 1.657, .0045), cerca_de(N, p[2], 1.678, .0045))))
-    al_base = pintado(K, 'alu_chapa', claro, .36, lineas=l_chapa)
+                  y_(N, N.rango(ax, .165, .170, 1, 0), o_(N, cerca_de(N, p[2], 1.640, .0075), cerca_de(N, p[2], 1.672, .0075))))
+    def chapa(N):
+        a = lin(claro); p = N.xyz(N.pos()); ru = N.ruido(5, 3, .6); col = N.mezcla(N.rango(ru, .35, .7, 0, .07), a, mezcla(a, (0, 0, 0), .4))
+        sombra = o_(N, y_(N, N.rango(p[2], .200, .236, 0, 1), N.rango(p[2], .24, .245, 1, 0)), y_(N, N.rango(p[2], 1.672, 1.709, 0, 1), N.rango(p[2], 1.712, 1.715, 1, 0)))
+        col = N.mezcla(N.mat('MULTIPLY', sombra, .3), col, mezcla(a, (0, 0, 0), .6))
+        chorro = y_(N, N.rango(N.ruido(1, 3, .6, 0, N.coord((28, 28, 2.5))), .52, .72), N.rango(p[2], .08, .23, .1, 1), N.rango(p[2], .24, .26, 1, 0))
+        col = N.mezcla(N.mat('MULTIPLY', chorro, .28), col, lin(0x9c998f))
+        col = N.mezcla(N.mat('MINIMUM', l_chapa(N, p), 1), col, mezcla(a, (0, 0, 0), .62))
+        labio = y_(N, N.rango(N.mat('ABSOLUTE', N.mat('SUBTRACT', p[0], CX)), .165, .170, 1, 0), o_(N, cerca_de(N, p[2], 1.654, .006), cerca_de(N, p[2], 1.686, .006)))
+        col = N.mezcla(labio, col, (1, 1, 1))                  # labio de cada persiana de la rejilla, que toma luz
+        return dict(color=col, rug=N.rango(ru, .3, .7, .32, .44))
+    al_base = K.material('alu_chapa', chapa)
     al_marco = pintado(K, 'alu_marco', 0xdededc, .3, lineas=lambda N, p: N.rango(N.mat('ABSOLUTE', p[0]), .4965, .498, 0, 1))
     def l_hoja(N, p):
         x, z = p[0], p[2]; q = []
@@ -164,7 +185,8 @@ def modelo(K):
         o = barrido(K, perfil, [lambda p: (x0, p[0], p[1]), lambda p: (x1, p[0], p[1])], mat, nom, inv=False, uv=uv, det=det, suave=40)
         K.P[o.name]['cop'].append(Matrix.Translation((2 * x1, 0, 0)) @ S); return o
     barrido(K, PIE[:8], [lambda p: (-M, p[0], p[1]), lambda p: (M, p[0], p[1])], al_marco, 'vierteaguas', uv=.8, suave=40)
-    tramo(PIE[7:17], al_base, 'antepecho')
+    tramo(PIE[7:17], al_base, 'antepecho', uv=1.15)
+    boton(K, (CX, -.051, .147), .790, .122, .009, al_base, 'panel', ch=.011, det=CM, uv=1.0)
     tramo(PIE[16:], al_marco, 'umbral')
     tramo(CAB[:8], al_marco, 'marco_sup')
     tramo(CAB[7:14], al_base, 'dintel')
@@ -173,14 +195,14 @@ def modelo(K):
     tramo(PT, al_marco, 'travesano')
 
     # costados (cierran el módulo cuando queda en la punta de la tira)
-    cara(K, [(M, y, z) for y, z in PIE + CAB], al_marco, (1, 0, 0), 'costado_d', uv=.45)
-    izq = [(AF, .012), (-.064, .000), (-.080, .004), (-.080, .022), (-.076, .028), (-.030, .046), (-.030, 1.718), (-.079, 1.722), (-.079, 1.736), (-.074, 1.742), (AF, 1.760)]
-    cara(K, [(-M, y, z) for y, z in izq], al_marco, (-1, 0, 0), 'costado_i', uv=.45)
+    cara(K, [(M, y, z) for y, z in PIE + CAB], al_marco, (1, 0, 0), 'costado_d', uv=.3)
+    izq = [(AF, .012), (-.064, .000), (-.080, .004), (-.080, .022), (-.076, .028), (-.069, .0315), (-.069, 1.718), (-.079, 1.722), (-.079, 1.736), (-.074, 1.742), (AF, 1.760)]
+    cara(K, [(-M, y, z) for y, z in izq], al_marco, (-1, 0, 0), 'costado_i', uv=.3)
     o = cara(K, [(-M, y, z) for y, z in PT], al_marco, (-1, 0, 0), 'punta_trav', uv=.5, det=CERCA); o.data.transform(Matrix.Translation((2 * M, 0, 0))); o.data.flip_normals()
 
     # ================= MONTANTE (tapa ranurada) =================
     zs = lambda y: .046 + (y + .040) * .5                       # apoya sobre la pendiente del vierteaguas
-    PMo = [(-M, -.030), (-M, -.069), (-.496, -.073), (-.479, -.073), (-.477, -.068), (-.469, -.068), (-.467, -.073), (-.451, -.073), (XM, -.069), (XM, GY)]
+    PMo = [(-M, -.069), (-.496, -.073), (-.479, -.073), (-.477, -.068), (-.469, -.068), (-.467, -.073), (-.451, -.073), (XM, -.069), (XM, GY)]
     barrido(K, PMo, [lambda p: (p[0], p[1], max(.028, min(zs(p[1]), .046))), lambda p: (p[0], p[1], 1.718)], al_mont, 'montante', inv=True, uv=1.0, det=CM, suave=40, comp=.5)
 
     # ================= HOJA PROYECTANTE (marco a inglete) =================
@@ -202,10 +224,14 @@ def modelo(K):
     uvc = lambda x, z: ((x - VX0) / (VX1 - VX0), (z - ZG0) / (ZG1 - ZG0))
     for nom, x0, x1, z0, z1 in (('vidrio_bajo', XM, M, ZG0, ZT0), ('vidrio_alto', XM + PB - .001, M - PB + .001, ZT1 + PB - .001, ZG1 - PB + .001)):
         q = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
-        cara(K, [(x, GY, z) for x, z in q], vid, (0, -1, 0), nom, uv=.85, det=TODOS, cartel=[uvc(x, z) for x, z in q])
+        cara(K, [(x, GY, z) for x, z in q], vid, (0, -1, 0), nom, uv=1.18 if nom == 'vidrio_alto' else .7, det=TODOS, cartel=[uvc(x, z) for x, z in q])
 
-    lejos = pintado(K, 'alu_lejos', claro, .34)
-    lejano(K, lejos, lejos, lejos, lejos)
+    lejos = pintado(K, 'alu_lejos', 0xdcdcda, .34)
+    def l_lejos(N, p):                                        # panel del antepecho y rejilla insinuados (las piezas lejanas están corridas en LEJOS)
+        ax = N.mat('ABSOLUTE', N.mat('SUBTRACT', p[0], LEJOS.x + CX))
+        return N.mat('MULTIPLY', o_(N, y_(N, N.rango(ax, .39, .40, 1, 0), o_(N, cerca_de(N, p[2], .090, .008), cerca_de(N, p[2], .206, .006))),
+                                    y_(N, N.rango(ax, .165, .175, 1, 0), o_(N, cerca_de(N, p[2], 1.642, .008), cerca_de(N, p[2], 1.674, .008)))), .55)
+    lejano(K, pintado(K, 'alu_lejos_chapa', 0xdcdcda, .34, lineas=l_lejos), lejos, lejos, lejos)
 
     K.ao = .07; K.fuerza_ao = .85
     K.vista('pie', (-1.15, -.85, .55), (-.30, 0, .17), 30)
@@ -236,9 +262,9 @@ def lejano(K, al_base, al_marco, al_hoja, al_mont):
     lado = [(AF, .012), (-.064, .000), (-.080, .004), (-.040, .046), (-.064, .292), (GY, .303), (GY, 1.545), (-.064, 1.593), (-.079, 1.740), (AF, 1.760)]
     aparte(cara(K, [(-M, y, z) for y, z in lado], al_marco, (-1, 0, 0), 'l_costado', uv=.3, det=LEJANO), True)
 
-def boton(K, en, w, h, f, mat, nombre):
+def boton(K, en, w, h, f, mat, nombre, ch=None, det=CERCA, uv=.9):
     """pieza chica apoyada en una cara que mira al frente: frente achaflanado y cuatro cantos (10 triángulos)"""
-    x, y, z = en; a, b, c = w / 2, h / 2, min(w * .22, h * .3, .004)
+    x, y, z = en; a, b, c = w / 2, h / 2, ch or min(w * .22, h * .3, .004)
     V = [(x - a, y, z - b), (x + a, y, z - b), (x + a, y, z + b), (x - a, y, z + b), (x - a + c, y - f, z - b + c), (x + a - c, y - f, z - b + c), (x + a - c, y - f, z + b - c), (x - a + c, y - f, z + b - c)]
     F = [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-    return K.pieza(V, F, mat, uvs=[[(V[k][0], V[k][2] + V[k][1]) for k in fa] for fa in F], nombre=nombre, detalle=CERCA, uv=.9, suave=30)
+    return K.pieza(V, F, mat, uvs=[[(V[k][0], V[k][2] + V[k][1]) for k in fa] for fa in F], nombre=nombre, detalle=det, uv=uv, suave=30)
