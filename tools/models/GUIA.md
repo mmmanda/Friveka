@@ -79,3 +79,4 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - `K.torno` agrega tapas en los extremos del perfil: borrarlas si no se quieren.
 - Una lámina a menos de `K.jaula` de otra se estampa en la de abajo (bajar la jaula).
 - De lejos el simplificador borra láminas de ~4 cm de alto.
+- `N.xyz()` lleva un desplazamiento aleatorio por pieza: para pintar por posición usar `N.pos()`.
