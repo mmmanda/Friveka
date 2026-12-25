@@ -2,10 +2,12 @@
 from kit import *
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import bpy, bmesh, os
+import numpy as np
 
 ZS = (4.05, 3.75, 3.45)      # centros de las lentes (obligatorios, el juego prende un disco en y=-0.40)
 FY, BY = -.348, -.090        # frente y espalda del cuerpo del cabezal
 PASOS = ((0, 0, .3), (0, 0, -.3))
+PASOS_ABAJO = ((0, 0, -.3), (0, 0, -.6))
 
 class En:
     """niveles exactos en los que aparece una pieza (se usa en detalle=): deja dibujar a mano la versión de lejos"""
@@ -42,10 +44,52 @@ def media(K, aros, mat, tapa=False, **kw):
     if tapa: F.append(tuple((len(aros) - 1) * s + q for q in range(s)))
     return K.pieza(V, F, mat, **kw)
 
+def perfil(t):
+    """visera a un ángulo t desde arriba: (avance 0..1, radio de la punta, y de la punta)"""
+    k = max(0, min(1, (cos(t) + .66) / 1.42)); k = k * k * (3 - 2 * k); return k, .1262 + .0163 * k, -.397 - .059 * k
+
+def pintura_visera(K, ANG):
+    """mitad de arriba de la imagen: cara de afuera; mitad de abajo: interior mate. u = ángulo, v = fondo (1 = borde)"""
+    W, H = 128, 128; im = np.zeros((H, W, 3))
+    for x in range(W):
+        t = ANG * min(1, max(0, (x / (W - 1) - .01) / .98)); largo = -.3715 - perfil(t)[2]; borde = 1 - .0105 / largo
+        for y in range(H):
+            v = 1 - (y + .5) / H; fuera = v >= .5; d = min(1, max(0, (v - (.52 if fuera else .02)) / .46))
+            if d > borde: c = (112, 119, 128) if fuera else (104, 111, 120)
+            elif fuera: c = np.array((40, 44, 50)) + np.array((9, 10, 11)) * d
+            else: c = np.array((8, 9, 10)) + np.array((10, 11, 12)) * d
+            im[y, x] = c
+    return K.lamina(Image.fromarray(im.astype('u1')), rug=.5)
+
+def visera(ANG, n, z, R=.1245, inset=None, V=None, F=None, U=None):
+    """inset=None: media visera cerrada (se espeja). Si no, dos láminas completas (afuera/adentro) metidas inset=(a,b) m: fuente del horneado"""
+    V, F, U = ([], [], []) if V is None else (V, F, U)
+    b0 = len(V); media_ = inset is None; capas = ((0, 1), (1, 2)) if media_ else ((0, 1), (2, 3))
+    m = 3 if media_ else 4
+    for i in range(n + 1):
+        t = ANG * i / n if media_ else ANG * (2 * i / n - 1); k, rf, yf = perfil(t); e = R - .1245
+        if media_: P = ((R, -.3715), (rf + e, yf), (R - .0036, -.3715))
+        else: P = ((R - inset[0], -.3715), (rf - .0004, yf + .001), (rf - .0006, yf + .001), (R - inset[1], -.3715)) # las láminas quedan DENTRO de la visera de cerca (si asoman, la manchan)
+        for r, y in P: V.append((r * sin(t), y, z + r * cos(t)))
+    for i in range(n):
+        ua, ub = [.01 + .98 * (i + s) / n if media_ else .01 + .98 * abs(2 * (i + s) / n - 1) for s in (0, 1)]
+        for c, (q, r) in enumerate(capas):
+            F.append((b0 + m * i + q, b0 + m * i + r, b0 + m * i + m + r, b0 + m * i + m + q))
+            d0, d1 = (0, 1) if c == 0 else (1, 0); base = .52 if c == 0 else .02
+            U.append([(ua, base + .46 * d0), (ua, base + .46 * d1), (ub, base + .46 * d1), (ub, base + .46 * d0)])
+    if media_: F.append((b0 + 3 * n + 2, b0 + 3 * n + 1, b0 + 3 * n)); U.append([(.99, .02), (.99, .03), (.98, .02)])
+    return V, F, U
+
+class SinSombra(list):
+    """copias de una pieza lejana que salen en la malla pero no tapan nada al hornear: hacer.py recorre la lista para
+    crear las copias que hacen sombra (la ve vacía) y la concatena para exportar (la ve entera). Sin esto, la copia
+    lejana envuelve a la pieza de cerca y la deja negra"""
+    def __iter__(s): return iter(())
+
 def modelo(K):
     gris = parejo(K, 'gris_columna', 0x757c84, .44, .12)
     grisf = K.pintura(0x757c84, brillo=.42, desgaste=.5, grano=.3)
-    negro = parejo(K, 'negro_cuerpo', 0x222529, .46, .15)
+    negro = parejo(K, 'negro_cuerpo', 0x272b30, .46, .15)
     mate = parejo(K, 'negro_mate', 0x181a1c, .72, .1)
     goma = K.goma(0x141416)
     zinc = K.metal('galvanizado')
@@ -57,13 +101,13 @@ def modelo(K):
     K.solo_relieve(K.torno([(.049, 2.694), (.0530, 2.697), (.0530, 2.705), (.049, 2.708)], mat=gris, seg=32, nombre='cordon'))
     sin_tapas(K.torno([(.0455, 4.262), (.0455, 4.278), (.033, 4.294), (0, 4.300)], mat=mate, seg=10, nombre='tapa_cano', suave=50, uv=.5, detalle=1), (0,))
     # placa de anclaje, cartelas y cuatro pernos con tuerca
-    def aro(ins, z): return [(x, y, z) for x, y in rrect(.300 - 2 * ins, .112 - 2 * ins, .024 - ins, 3)]
+    def aro(ins, z): return [(x, y, z) for x, y in rrect(.300 - 2 * ins, .104 - 2 * ins, .024 - ins, 3)]
     quitar(K.loft([aro(0, 0), aro(0, .0125), aro(.0035, .016)], grisf, nombre='placa', uv=.8, detalle=1), lambda f: all(v.co.z < 1e-5 for v in f.verts))
     c = K.extruir([(.046, .015), (.140, .015), (.140, .030), (.062, .150), (.046, .150)], .008, (0, -.004, 0), grisf, eje='Y', r=0, nombre='cartela', uv=.8, detalle=1); quitar(c, lambda f: all(v.co.z < .0151 for v in f.verts) or all(v.co.x < .0461 for v in f.verts)); K.espejo(c)
     for x in (-.112, .112):
-        for y in (-.034, .034): K.solo_relieve(K.cil(.0175, .003, (x, y, .0155), zinc, seg=20, b=.001, nombre='arandela'))
-    t = sin_tapas(K.cil(.0148, .013, (.112, .034, .016), zinc, seg=6, b=0, nombre='tuerca', detalle=0, uv=1.1, suave=20), (0,)); K.espejo(t, 'X'); K.espejo(t, 'Y')
-    v = sin_tapas(K.cil(.0082, .014, (.112, .034, .0285), zinc, seg=6, b=0, nombre='perno', detalle=0, uv=.9), (0,)); K.espejo(v, 'X'); K.espejo(v, 'Y')
+        for y in (-.032, .032): K.solo_relieve(K.cil(.0175, .003, (x, y, .0155), zinc, seg=20, b=.001, nombre='arandela'))
+    t = sin_tapas(K.cil(.0148, .013, (.112, .032, .016), zinc, seg=6, b=0, nombre='tuerca', detalle=0, uv=1.1, suave=20), (0,)); K.espejo(t, 'X'); K.espejo(t, 'Y')
+    v = sin_tapas(K.cil(.0082, .014, (.112, .032, .0285), zinc, seg=6, b=0, nombre='perno', detalle=0, uv=.9), (0,)); K.espejo(v, 'X'); K.espejo(v, 'Y')
     # tapa de registro curva con dos tornillos
     US, VS = (-1, -.93, 0, .93, 1), (0, .02, .98, 1)
     def reg(u, v):
@@ -88,6 +132,10 @@ def modelo(K):
     b = media(K, [contorno(0, 4.1945), contorno(0, 4.232), contorno(.020, 4.250)], negro, tapa=True, nombre='tapa', uv=.55, suave=50, detalle=0); K.P[b.name]['cop'].append(espejo_z(ZS[1])); K.espejo(b)
     K.solo_relieve(K.extruir(rrect(.150, .215, .022, 5, -.222, ZS[1]), .0035, (.1690, 0, 0), negro, eje='X', r=.002, n=2, nombre='panel_lateral'))
 
+    K.solo_relieve(K.extruir(rrect(.236, .226, .026, 5, 0, ZS[1]), .0035, (0, BY - .001, 0), negro, eje='Y', r=.002, n=2, nombre='contratapa'))
+    for x in (-.098, .098):
+        for z in (-.092, .092): K.solo_relieve(K.cil(.008, .004, (x, BY, ZS[1] + z), tornillo, seg=10, b=.001, rot=(-90, 0, 0), nombre='tornillo_contratapa'))
+
     # puerta de cada cuerpo con su aro portalente (media puerta, espejada)
     def cuad(ins, y, w=.161, h=.143, r=.026):
         w, h, r = w - ins, h - ins, r - ins; return [(0, y, -h)] + [(w - r + r * sin(t), y, -h + r - r * cos(t)) for t in (0, pi / 4, pi / 2)] + [(w - r + r * cos(t), y, h - r + r * sin(t)) for t in (0, pi / 4, pi / 2)] + [(0, y, h)]
@@ -99,27 +147,18 @@ def modelo(K):
     p = K.pieza(V, F, negro, en=(0, 0, ZS[1]), nombre='puerta', uv=1.0, suave=35, detalle=0); K.copias(p, PASOS); K.espejo(p)
     for x in (-.146, .146): # tornillos de las esquinas
         for z in (-.128, .128): K.solo_relieve(K.cil(.0065, .003, (x, -.3712, ZS[1] + z), tornillo, seg=14, b=.001, rot=(90, 0, 0), nombre='tornillo_puerta'))
-    # visera cortada: larga arriba, se recoge hacia abajo
+    # visera cortada y acampanada: larga y abierta arriba, se recoge hacia abajo; borde gastado más claro (pintado, sin triángulos)
     ANG = 8 * pi / NC # 131°: cada paso de la visera coincide con uno del aro
-    def visera(n, z, R=.1245, V=None, F=None, labio=True, lados=(1,)):
-        V, F = ([], []) if V is None else (V, F)
-        for sx in lados:
-            b0 = len(V); m = 3
-            for i in range(n + 1):
-                t = ANG * i / n if labio else ANG * (2 * i / n - 1); k = max(0, min(1, (cos(t) + .55) / 1.35)); k = k * k * (3 - 2 * k); yf = -.396 - .057 * k
-                for r, y in ((R, -.3715), (R - .0008, yf), (R - (.0036 if labio else .004), -.3715)): V.append((r * sin(t), y, z + r * cos(t)))
-            for i in range(n):
-                for q in range(m - 1): F.append((b0 + m * i + q, b0 + m * i + q + 1, b0 + m * i + q + m + 1, b0 + m * i + q + m))
-            if labio: F.append((b0 + 3 * n + 2, b0 + 3 * n + 1, b0 + 3 * n))
-        return V, F
-    vi = K.pieza(*visera(8, 0), mate, en=(0, 0, ZS[1]), nombre='visera', uv=.8, suave=40, detalle=0); K.copias(vi, PASOS); K.espejo(vi)
+    vmat = pintura_visera(K, ANG)
+    V, F, U = visera(ANG, 8, 0)
+    vi = K.pieza(V, F, vmat, en=(0, 0, ZS[1]), nombre='visera', uv=2.0, suave=40, detalle=0, cartel=U); K.copias(vi, PASOS); K.espejo(vi)
     # lentes apagadas: domo suave, siempre detrás del disco del juego
     for z, nom, vid, bor, br in zip(ZS, ('rojo', 'amarillo', 'verde'), ((150, 26, 20), (160, 108, 16), (14, 118, 66)), ((44, 8, 7), (52, 33, 6), (4, 34, 20)), ((206, 92, 82), (214, 172, 84), (84, 190, 138))):
         s = 22; R = .1035; Vv = [(R * sin(2 * pi * i / s), -.3845, -R * cos(2 * pi * i / s)) for i in range(s)] + [(0, -.3962, 0)]; Ff = [(i, (i + 1) % s, s) for i in range(s)]
         q = [[(Vv[a][0] / (2 * R) + .5, Vv[a][2] / (2 * R) + .5) for a in f] for f in Ff]
         K.pieza(Vv, Ff, panal(K, 'lente_' + nom, vid, bor, br), en=(0, 0, z), nombre='lente_' + nom, uvs=[[(a * 2 * R, b * 2 * R) for a, b in f] for f in q], cartel=q, uv=1.9, suave=80, detalle=1)
     # bisagra larga y cierre de cada puerta
-    bi = K.cil(.0065, .15, (-.1715, -.354, ZS[1] - .075), mate, seg=6, b=0, nombre='bisagra', detalle=0, uv=.5); sin_tapas(bi); K.copias(bi, PASOS)
+    bi = K.cil(.0065, .15, (-.1668, -.356, ZS[1] - .075), mate, seg=6, b=0, nombre='bisagra', detalle=0, uv=.5); sin_tapas(bi); K.copias(bi, PASOS)
     ci = K.pieza([(.160, -.3725, -.017), (.160, -.3725, .017), (.1765, -.367, -.011), (.1765, -.367, .011), (.1765, -.350, -.011), (.1765, -.350, .011), (.165, -.347, -.017), (.165, -.347, .017)], [(0, 2, 3, 1), (2, 4, 5, 3), (4, 6, 7, 5), (1, 3, 5, 7), (0, 6, 4, 2)], K.metal('acero', 0x7d8186, brillo=.5), en=(0, 0, ZS[1]), nombre='cierre', detalle=0, uv=.7); K.copias(ci, PASOS)
 
     # ---------------- soportes: abrazadera partida + brazo con brida ----------------
@@ -145,25 +184,33 @@ def modelo(K):
     simple(K.loft([planta(.004, 3.250), planta(0, 4.232), planta(.018, 4.250)], negro, nombre='cuerpo_simple', uv=.45, suave=50),
            lambda x, y, z: (x * .992, min(max(y, -.3708), BY - .0015), min(max(z, 3.2515), 4.2485)), 1, 2)
     for z in (3.6, 3.9): K.solo_relieve(K.caja((.31, .002, .008), (0, -.3715, z), K.liso(0x0a0b0c, .9), r=0, nombre='junta'))
-    for n, R, niv in ((8, .126, 1), (5, .131, 2)):
-        V, F = [], []
-        for z in ZS: visera(n, z, R, V, F, False)
-        Va, Fa = [], [] # pieza alta: una chapa fina por dentro del espesor de la visera, un poco más larga
-        for z in ZS:
-            i0 = len(Va)
-            for i in range(17):
-                t = ANG * (i / 8 - 1); k = max(0, min(1, (cos(t) + .55) / 1.35)); k = k * k * (3 - 2 * k); Va += [(.1228 * sin(t), y, z + .1228 * cos(t)) for y in (-.3718, -.402 - .0585 * k)]
-            Fa += [(i0 + 2 * i, i0 + 2 * i + 1, i0 + 2 * i + 3, i0 + 2 * i + 2) for i in range(16)]
-        simple(K.pieza(V, F, mate, nombre='visera_simple', uv=.35, suave=60), None, niv, copia=(Va, Fa))
-    s = 9; V = [(.104 * sin(2 * pi * i / s), -.391, z - .104 * cos(2 * pi * i / s)) for z in ZS for i in range(s)]
+    for n, R, niv in ((8, .1255, 1), (5, .130, 2)):
+        V, F = [], []; v_, f_, _ = visera(ANG, n, ZS[0], R, inset=(0, .0036)) # baja: afuera y adentro unidas en el borde
+        for i in range(n + 1): V += [v_[4 * i], v_[4 * i + 1], v_[4 * i + 3]]
+        for i in range(n):
+            for q in range(2): F.append((3 * i + q, 3 * i + q + 1, 3 * i + q + 4, 3 * i + q + 3))
+        Va, Fa, Ua = visera(ANG, 16, ZS[0], inset=(.0008, .0028))
+        o = K.pieza(V, F, vmat, nombre='visera_simple', uv=1.5 if niv == 1 else 1.2, suave=60)
+        a = K.pieza(Va, Fa, vmat, nombre='alta', cartel=Ua); K.version_alta(o, a); K.P[o.name]['det'] = En(niv)
+        K.P[o.name]['cop'] = SinSombra(Matrix.Translation(q) for q in PASOS_ABAJO)
+    s = 10; V = [(.104 * sin(2 * pi * i / s), -.391, z - .104 * cos(2 * pi * i / s)) for z in ZS for i in range(s)]
     simple(K.pieza(V, [tuple(j * s + i for i in range(s)) for j in range(3)], negro, nombre='lente_simple', uv=.8), lambda x, y, z: (x, -.3838, z), 2)
-    co = sin_tapas(K.torno([(.0520, 0), (.0520, 2.70), (.0425, 2.79), (.0425, 4.295)], mat=gris, seg=7, nombre='columna_simple', uv=.3, suave=60), (0,))
-    simple(co, lambda x, y, z: (x * .93, y * .93, min(z, 4.292)), 2)
-    simple(quitar(K.caja((.296, .110, .016), (0, 0, .008), grisf, r=0, nombre='placa_simple', uv=.4), lambda f: f.normal.z < -.9), lambda x, y, z: (x * .97, y * .97, min(z, .0068)), 2)
+    # columna lejana: tres tramos de ocho caras. El de arriba REUSA la textura de un tramo limpio del caño (copia afinada):
+    # horneado en su lugar quedaban manchas negras donde van las abrazaderas
+    def tramo(z_a, z_b, r, nombre, **kw):
+        V = [(r * cos(pi / 4 * i), r * sin(pi / 4 * i), z) for z in (z_a, z_b) for i in range(8)]
+        return K.pieza(V, [(i, (i + 1) % 8, 8 + (i + 1) % 8, 8 + i) for i in range(8)], gris, nombre=nombre, suave=65, **kw)
+    Z1, Z2 = 1.672, 2.69
+    for z_a, z_b in ((0, Z1), (Z1, Z2)):
+        co = tramo(z_a, z_b, .054, 'columna_simple', uv=.5)
+        K.version_alta(co, tramo(z_a, z_b, .0475, 'alta')); K.P[co.name]['det'] = En(2)
+    s_ = (4.295 - Z2) / (Z2 - Z1) # del tramo limpio al caño de arriba
+    K.P[co.name]['cop'] = SinSombra([Matrix.Translation((0, 0, Z2 - Z1 * s_)) @ Matrix.Diagonal((.78, .78, s_, 1))])
+    simple(quitar(K.caja((.296, .102, .016), (0, 0, .008), grisf, r=0, nombre='placa_simple', uv=.4), lambda f: f.normal.z < -.9), lambda x, y, z: (x * .97, y * .97, min(z, .0068)), 2)
     cs = sin_tapas(K.torno([(.0488, -.024), (.0488, .024)], (0, 0, z0), grisf, 8, nombre='collar_simple', uv=.35, suave=60)); K.copias(cs, [dz]); simple(cs, lambda x, y, z: (x * .94, y * .94, z * .94), 1)
     V, F = [], []
     for z in (z0, z0 + dz[2]):
-        i = len(V); V += [(sx * .026, y, z + sz * .019) for y in (-.037, -.091) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; F += [(i + q, i + (q + 1) % 4, i + 4 + (q + 1) % 4, i + 4 + q) for q in range(4)]
+        i = len(V); V += [(sx * .026, y, z + sz * .019) for y in (-.037, -.091) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; F += [(i + q, i + (q + 1) % 4, i + 4 + (q + 1) % 4, i + 4 + q) for q in (0, 1, 3)]
     bs = K.pieza(V, F, grisf, nombre='brazo_simple', uv=.35); bm = bmesh.new(); bm.from_mesh(bs.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(bs.data); bm.free()
     simple(bs, lambda x, y, z: (x * .9, y, z - .002 * (1 if (z - z0 if z > 3.9 else z - z0 - dz[2]) > 0 else -1)), 2)
 
