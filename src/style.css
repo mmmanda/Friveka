@@ -158,3 +158,8 @@ body.driving #btns .ped:active,body.driving #btns .ped.on{filter:brightness(1.25
 .wjob{margin:12px 14px;border:2px dashed;border-radius:14px;padding:12px}.wjob h3{margin:0 0 6px}.wjob p{margin:0 0 8px;line-height:1.35}.wbtn{width:100%;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:15px;background:#111;color:#fff}.wsn{padding:8px;border-radius:8px;background:#eef3fa;margin:0}.wsn.no{background:#fde4e4;color:#a22}.wsn.ok{background:#e1f6e8;color:#165}.wf{padding:10px;text-align:center;font-size:11px;margin-top:10px}
 #ubDrv{padding:6px 14px 12px;font-size:13px}#ubDrv button{width:100%;border:0;border-radius:12px;padding:11px;font-weight:700;background:#111;color:#fff;margin-top:4px}#mailList .ml button{margin-top:6px;border:0;border-radius:10px;background:#2a6df0;color:#fff;padding:7px 12px;font-weight:700}
 #radar{position:fixed;left:50%;bottom:150px;translate:-50% 0;z-index:21;background:rgba(10,20,50,.88);color:#fff;border-radius:14px;padding:8px 14px;font:700 14px system-ui;display:none;text-align:center}#radar.red{background:rgba(160,20,20,.92)}
+
+/* HUD minimalista */
+#loc{padding:5px 11px 5px 6px;min-width:0;border-radius:12px;gap:7px;opacity:.85}#loc .ico{width:26px;height:26px}#loc small,#loc span{display:none}#loc b{font-size:12.5px;margin:0}
+#compass{width:min(230px,30vw);opacity:.6}body.touch #compass{width:min(210px,28vw)}
+#toast{padding:6px 12px;font-size:12px;border-radius:999px;opacity:.92}

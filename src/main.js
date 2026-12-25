@@ -65,7 +65,7 @@ async function pump() {
 
 // ---- colisiones (edificios y árboles) ----
 let hitObj = null;
-function blocked(x, z, feet, noPol) {
+function blocked(x, z, feet, noPol) { if (window.__inApt) return false;
   hitObj = null;
   const ci = Math.floor(x / T), cj = Math.floor(z / T);
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
@@ -235,7 +235,8 @@ $('bRun').addEventListener('pointerdown', e => { e.preventDefault(); runBtn = !r
 $('bRun').addEventListener('click', e => e.preventDefault());
 $('bCar').addEventListener('pointerdown', e => { e.preventDefault(); toggleCar(); });
 function toggleFly() { if (drive) return; player.fly = !player.fly; if (player.fly) player.y = Math.max(player.y, 60); }
-function toast(t) { try { if (vr && vr.toast) vr.toast(t); } catch (_) {} const e = $('toast'); e.textContent = t; e.classList.remove('hidden'); setTimeout(() => e.classList.add('hidden'), 6000); }
+const noEmoji = s => String(s).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s{2,}/g, ' ').trim();
+function toast(t) { t = noEmoji(t); try { if (vr && vr.toast) vr.toast(t); } catch (_) {} const e = $('toast'); e.textContent = t; e.classList.remove('hidden'); setTimeout(() => e.classList.add('hidden'), 6000); }
 function toggleFS() {
   const d = document, el = d.documentElement;
   if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
@@ -518,7 +519,7 @@ function loop() {
   if (frame % 2 === 0) pump();
   if (!intro && !hideUI && frame % 6 === 0) { if (!(vr && vr.isOn())) drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 12 === 0) updatePlace(); }
   if (!hideUI && !(vr && vr.isOn()) && (drive ? frame % 3 === 0 && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 1 || Math.abs(player.yaw - lastMini[2]) > 0.02) : (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05))) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
-  if (frame % 6 === 0) { updateStats(player, frame); const hp = !drive && !intro ? APT.prompt() : ''; const hit = !drive && !player.fly && !intro && !APT.inside ? (carsNear(player.x, player.z, 4.5) || (UB.canBoard() ? { uber: true } : null)) : null; $('prompt').classList.toggle('hidden', !hit && !hp); if (hit) $('prompt').textContent = touchMode ? '🚗 Subir' : 'E · subir al auto'; else if (hp) $('prompt').textContent = touchMode ? '🚪 ' + hp.replace('E · ', '') : hp; $('bCar').classList.toggle('on', !!hit || !!hp || !!drive); $('bCarT').textContent = drive ? 'Bajar' : (!hit && hp) ? (/salir/.test(hp) ? 'Salir' : /entrar/.test(hp) ? 'Entrar' : 'Usar') : 'Subir'; updateCtx({ near: !!hit || !!hp, drive: !!drive }); }
+  if (frame % 6 === 0) { updateStats(player, frame); const hp = !drive && !intro ? APT.prompt() : ''; const hit = !drive && !player.fly && !intro && !APT.inside ? (carsNear(player.x, player.z, 4.5) || (UB.canBoard() ? { uber: true } : null)) : null; $('prompt').classList.toggle('hidden', !hit && !hp); if (hit) $('prompt').textContent = touchMode ? 'Subir' : 'E · subir al auto'; else if (hp) $('prompt').textContent = touchMode ? hp.replace('E · ', '') : hp; $('bCar').classList.toggle('on', !!hit || !!hp || !!drive); $('bCarT').textContent = drive ? 'Bajar' : (!hit && hp) ? (/salir/.test(hp) ? 'Salir' : /entrar/.test(hp) ? 'Entrar' : 'Usar') : 'Subir'; updateCtx({ near: !!hit || !!hp, drive: !!drive }); }
   renderer.render(scene, camera);
 }
 $('go').disabled = true;
@@ -539,7 +540,7 @@ const FIRST = (() => { try { return !localStorage.getItem('friveka.world.v1') &&
 function tutTick() { if (FIRST && started && !intro && !TUT.asked && !drive) { firstT += 0.5; if (APT.home || firstT > 20) { TUT.asked = true; if (APT.home) { APT.enter(); try { localStorage.setItem('friveka.home.in', '1'); } catch (e) {} }
       if (!TUT.ok) { let yes = false; try { yes = confirm('🎓 ¿Querés hacer el tutorial? (son 5 pasos cortos; podés saltearlo)'); } catch (e) {} if (!yes) { TUT.ok = true; try { localStorage.setItem('friveka.tut', '1'); } catch (e) {} } } } }
   if (TUT.ok || !started || intro || (FIRST && !TUT.asked)) { if (window.__tutText) window.__tutText = ''; return; }
-  const steps = [() => touchMode ? '🎓 1/5 · Movete con el joystick y mirá arrastrando' : '🎓 1/5 · Movete con WASD y mirá con el mouse', () => '🎓 2/5 · Abrí el celular 📱', () => '🎓 3/5 · Subite a tu auto 🚗', () => '🎓 4/5 · Manejá un poco y bajate (3 infracciones = policía)', () => '🎓 5/5 · Conseguí empleo (local o Chrome: friveka.ar)'];
+  const steps = [() => touchMode ? '/5 · Movete con el joystick y mirá arrastrando' : '🎓 1/5 · Movete con WASD y mirá con el mouse', () => '/5 · Abrí el celular 📱', () => '/5 · Subite a tu auto 🚗', () => '/5 · Manejá un poco y bajate (3 infracciones = policía)', () => '/5 · Conseguí empleo (local o Chrome: friveka.ar)'];
   if (!TUT.x0) { TUT.x0 = player.x; TUT.z0 = player.z; }
   const done = [() => Math.hypot(player.x - TUT.x0, player.z - TUT.z0) > 10, () => !$('phone').classList.contains('hidden'), () => !!drive, () => TUT.dd > 120 || (!drive && TUT.drove), () => !!ECO.job];
   if (drive) { TUT.drove = true; if (TUT.lx !== undefined) TUT.dd = (TUT.dd || 0) + Math.hypot(player.x - TUT.lx, player.z - TUT.lz); TUT.lx = player.x; TUT.lz = player.z; } else TUT.lx = undefined; if (TUT.i < steps.length && done[TUT.i]()) { TUT.i++; if (TUT.i >= steps.length) { TUT.ok = true; try { localStorage.setItem('friveka.tut', '1'); } catch (e) {} toast('🎓 ¡Tutorial completo!'); window.__tutText = ''; return; } }
