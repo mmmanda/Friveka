@@ -21,6 +21,42 @@ def curva_punta(x, y):
     return -k * min(abs(y)/.95, 1.1)**2 * _sm((abs(x) - 1.52) / .70)
 A.curva_punta = curva_punta
 
+_seccion = A.seccion
+def seccion(x):
+    """la sección del sedán sin el labio del pasarrueda (hacía bultos facetados): el arco lo dibuja el revestimiento"""
+    p = _seccion(x); lab = .013 * _sm((A.RARCO + .06 - A.en_arco(x)) / .06)
+    for i, k in ((3, 1), (4, 1), (5, .3)): p[i] = (p[i][0] - lab*k, p[i][1])
+    return p
+A.seccion = seccion
+
+ARCO_ANG = (0, 14, 30, 46, 62, 76, 86, 94, 104, 118, 134, 150, 166, 180)   # caen justo en las estaciones de la piel
+def arcos(K, piel, M):
+    """revestimiento de plástico negro de los pasarruedas, apoyado en los vértices de la chapa (identidad del hatch)"""
+    for c, nom in ((XR, 'arco_del'), (-XR, 'arco_tras')):
+        aros = []
+        for g in ARCO_ANG:
+            a = radians(g); x = c + A.RARCO*cos(a)
+            i = min(range(len(piel.X)), key=lambda k: abs(piel.X[k] - x))
+            e = piel.v(i, 3)
+            def en(rr, sale):
+                xx, zz = c + rr*cos(a), A.ZR + rr*sin(a)
+                return (xx, max(piel.lado(xx, zz)[1], e[1] - .006) + sale, zz)
+            aros.append([(e[0], e[1] - .035, e[2]), (e[0], e[1] + .012, e[2]), en(A.RARCO + .046, .012), en(A.RARCO + .052, -.004)])
+        def pata(q): return [(px, py, .232) for px, py, pz in q]       # baja recta hasta el zócalo
+        aros = [pata(aros[0])] + aros + [pata(aros[-1])]
+        V = [p for q in aros for p in q]; F, Z, U = [], [], []; L = 0.
+        angs = (-15,) + ARCO_ANG + (195,)
+        for i in range(len(angs) - 1):
+            dl = radians(angs[i+1] - angs[i])*A.RARCO
+            for j, (v0, v1) in enumerate(((0, .04), (.04, .09), (.09, .11))):
+                F.append((i*4 + j, i*4 + j + 1, i*4 + j + 5, i*4 + j + 4)); Z.append('bajo')   # plástico mate: sin brillos que marquen las facetas
+                U.append([(L, v0), (L, v1), (L + dl, v1), (L + dl, v0)])
+            L += dl
+        p0, p1, p3 = (Vector(V[i]) for i in (F[1][0], F[1][1], F[1][3]))
+        if (p1 - p0).cross(p3 - p0).y < 0: F = [f[::-1] for f in F]; U = [u[::-1] for u in U]
+        o = _malla(K, nom, M, V, F, Z, 10**9, uvs=U, detalle=1, uv=.6, suave=50); K.espejo(o, 'Y')
+A.arcos = arcos
+
 def punta(s, ang, z, frente=True, sale=0):
     """igual que Piel.punta del sedán, con el centro de barrido de este auto (más corto)"""
     sg = 1 if frente else -1; a = radians(abs(ang)); d = Vector((sg*cos(a), sin(a), 0)); c = Vector((1.5*sg, 2e-4, z))
@@ -47,7 +83,7 @@ A._estaciones = _estaciones
 def _zona(x0, x1, r):
     xm = (x0 + x1) / 2
     if r <= 2: return 'bajo'
-    if r == 3: return 'zocalo' if A.en_arco(xm) > A.RARCO + .02 else 'pintura'
+    if r == 3: return 'zocalo'
     if r in (10, 11):
         if -.08 < xm < .02 or -1.06 < xm < -.97: return 'negro'       # parantes B y de la puerta trasera
         if -1.42 < xm < .95: return 'vidrio'                          # puertas y ventanilla fija
@@ -96,8 +132,8 @@ A._imgs_juntas = _imgs_juntas
 def vidriado(K, piel, M):
     idx = lambda a, b: [i for i, x in enumerate(piel.X) if a - .011 <= x <= b + .011]
     ii = idx(-1.42, .95)
-    _cano(K, [piel.v(i, 10, .003) for i in ii], .011, M['cromo'], 'moldura_cintura', detalle=0)
-    _cano(K, [piel.v(ii[0], 10, .002)] + [piel.v(i, 12, .002) for i in ii] + [piel.v(ii[-1], 10, .002)], .011, M['negro'], 'marco_vent', detalle=0)
+    _cano(K, [piel.v(i, 10, .003) for i in ii], .011, M['cromo'], 'moldura_cintura', seg=3, detalle=0)
+    _cano(K, [piel.v(ii[0], 10, .002)] + [piel.v(i, 12, .002) for i in ii] + [piel.v(ii[-1], 10, .002)], .011, M['negro'], 'marco_vent', seg=3, detalle=0)
     for x0, x1 in ((.24, 1.08), (-2.14, -1.74)):
         jj = idx(x0, x1)
         borde = [piel.v(jj[0], r) for r in (15, 14, 13)] + [piel.v(i, 13) for i in jj[1:-1]] + [piel.v(jj[-1], r) for r in (13, 14, 15)]
@@ -199,11 +235,47 @@ def img_piloto():
     d.rounded_rectangle((4, 4, W - 5, H - 5), 62, outline=(20, 2, 4), width=12)
     return im.resize((256, 256), Image.LANCZOS)
 
-FARO = A.FARO
+FARO = (27, 66, lambda t: .600 + .075*t**1.3, lambda t: .690 + .085*t**.7 - .03*max(0, t - .8)*5)
 PILOTO = (41, 75, lambda t: .765 + .035*max(0, t - .6)/.4, lambda t: 1.045 + .030*t - .03*max(0, t - .75)*4)
-PARRILLA = A.PARRILLA
+PARRILLA = (-25, 25, lambda t: .618, lambda t: .678)   # ranura fina entre faros
+BOCA = (-33, 33, lambda t: .278 + .040*max(0, abs(2*t - 1) - .7)/.3, lambda t: .565 - .105*max(0, abs(2*t - 1) - .5)/.5)
 
-def lente_alta(K, piel, img, a0, a1, zinf, zsup, nu=6, nv=5, alto=.021, rug=.07, luz=.18, nombre='piloto', uv=1.3):
+def img_faro():
+    """faro propio del hatch: corto y alto, dos lupas redondas y firma diurna en gancho. u=0 adentro, u=1 afuera"""
+    W, H = 640, 256; im = Image.new('RGB', (W, H), (10, 11, 14)); d = ImageDraw.Draw(im)
+    for y in range(14, H - 14):
+        c = int(120 - 90 * (y - 14) / (H - 28)); d.line((14, y, W - 15, y), fill=(c, c + 7, c + 17))
+    for x0 in (86, 262):
+        d.rounded_rectangle((x0, 88, x0 + 156, 188), 26, fill=(18, 24, 34), outline=(198, 206, 216), width=11)
+        d.rounded_rectangle((x0 + 26, 112, x0 + 130, 164), 16, fill=(122, 158, 198)); d.line((x0 + 40, 124, x0 + 116, 124), fill=(240, 248, 255), width=13)
+    L = [(30, 44), (440, 40), (575, 66), (598, 190), (470, 214)]
+    d.line(L, fill=(150, 176, 204), width=34, joint='curve'); d.line(L, fill=(250, 253, 255), width=18, joint='curve')
+    d.rounded_rectangle((448, 96, 545, 176), 26, fill=(206, 122, 26))
+    for y in (116, 136, 156): d.line((462, y, 532, y), fill=(252, 190, 84), width=9)
+    d.rounded_rectangle((5, 5, W - 6, H - 6), 70, outline=(8, 9, 11), width=14)
+    return im.resize((384, 160), Image.LANCZOS)
+
+def img_parrilla():
+    W, H = 768, 80; im = Image.new('RGB', (W, H), (12, 13, 15)); d = ImageDraw.Draw(im)
+    for y in (26, 50):
+        d.rectangle((0, y, W, y + 7), fill=(176, 182, 190)); d.rectangle((0, y + 7, W, y + 12), fill=(4, 4, 5))
+    return im.resize((384, 40), Image.LANCZOS)
+
+def img_boca():
+    """parrilla baja trapezoidal de panal, con marco satinado"""
+    W, H = 768, 320; im = Image.new('RGB', (W, H), (22, 23, 26)); d = ImageDraw.Draw(im)
+    q = [(70, 18), (W - 70, 18), (W - 14, 120), (W - 96, H - 18), (96, H - 18), (14, 120)]
+    d.polygon(q, fill=(30, 32, 36))
+    for r in range(12):
+        for c in range(22):
+            x = c*38 + (r % 2)*19; y = 14 + r*26
+            d.polygon([(x + 8, y + 3), (x + 26, y + 3), (x + 34, y + 13), (x + 26, y + 23), (x + 8, y + 23), (x, y + 13)], fill=(5, 6, 7), outline=(66, 70, 77))
+    m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).polygon(q, fill=255)
+    base = Image.new('RGB', (W, H), (22, 23, 26)); base.paste(im, (0, 0), m); d = ImageDraw.Draw(base)
+    d.line(q + q[:1], fill=(150, 156, 165), width=13, joint='curve')
+    return base.resize((384, 160), Image.LANCZOS)
+
+def lente_alta(K, piel, img, a0, a1, zinf, zsup, nu=6, nv=5, alto=.021, rug=.07, luz=.18, nombre='piloto', uv=1.3, frente=False):
     """como A.lente pero con más filas: el parante trasero es muy curvo y la chapa asomaba a través de la óptica"""
     TU = [0, .05] + [i/nu for i in range(1, nu)] + [.95, 1]; TV = [0, .07] + [i/nv for i in range(1, nv)] + [.93, 1]
     V, F, C = [], [], []; m = len(TU)
@@ -211,11 +283,12 @@ def lente_alta(K, piel, img, a0, a1, zinf, zsup, nu=6, nv=5, alto=.021, rug=.07,
         for i, tu in enumerate(TU):
             borde = i in (0, m - 1) or j in (0, len(TV) - 1)
             z = zinf(tu) + (zsup(tu) - zinf(tu))*tv
-            V.append(piel.punta(a0 + (a1 - a0)*tu, z, False, -.006 if borde else alto))
+            V.append(piel.punta(a0 + (a1 - a0)*tu, z, frente, -.006 if borde else alto))
     for j in range(len(TV) - 1):
         for i in range(m - 1):
-            q = [(i, j), (i+1, j), (i+1, j+1), (i, j+1)][::-1]
-            F.append([b*m + a for a, b in q]); C.append([(1 - TU[a], TV[b]) for a, b in q])
+            q = [(i, j), (i+1, j), (i+1, j+1), (i, j+1)]
+            if not frente: q = q[::-1]
+            F.append([b*m + a for a, b in q]); C.append([(TU[a] if frente else 1 - TU[a], TV[b]) for a, b in q])
     L = abs(radians(a1 - a0))*.75; H = abs(zsup(.5) - zinf(.5))
     return K.pieza(V, F, K.lamina(img, rug=rug, luz=luz), nombre=nombre, cartel=C, uvs=[[(u*L, v*H) for u, v in c] for c in C], detalle=1, uv=uv, suave=60)
 
@@ -223,24 +296,25 @@ def puntas(K, piel, M, patente):
     cromo = M['cromo']
     ref = K.luz(0xa00c14, .08)
     o = K.cano([piel.punta(a, .565, False, .002) for a in (47, 52, 57, 62)], .013, ref, seg=4, nombre='reflector', detalle=0, uv=.5); K.espejo(o, 'Y')
-    f = A.lente(K, piel, A.img_faro(), *FARO, nu=8, alto=.016, rug=.05, luz=.12, nombre='faro', uv=1.45); K.espejo(f, 'Y')
-    A.lente(K, piel, A.img_parrilla(), *PARRILLA, nu=8, alto=.009, rug=.25, metal=.35, nombre='parrilla', uv=1.2)
-    K.cano(A._borde_lente(piel, *PARRILLA, True, .008, 6), .0095, cromo, seg=4, cerrado=True, nombre='marco_parr', detalle=0, uv=.3)
+    f = lente_alta(K, piel, img_faro(), *FARO, frente=True, nu=6, nv=2, alto=.016, rug=.05, luz=.12, nombre='faro', uv=1.45); K.espejo(f, 'Y')
+    A.lente(K, piel, img_parrilla(), *PARRILLA, nu=8, alto=.009, rug=.25, metal=.35, nombre='parrilla', uv=1.2)
+    K.cano(A._borde_lente(piel, *PARRILLA, True, .008, 6), .006, cromo, seg=4, cerrado=True, nombre='marco_parr', detalle=0, uv=.3)
     n = 14; q = [(cos(2*pi*i/n), sin(2*pi*i/n)) for i in range(n)]
     def emblema(x, z, s, r, nombre):
         V = [(x, s*r*c, z + r*v) for c, v in q]; C = [[(.5 + .5*c, .5 + .5*v) for c, v in q]]
         K.pieza(V, [tuple(range(n))], K.lamina(A.img_emblema(), rug=.18, metal=.6), nombre=nombre, cartel=C, uvs=[[(u*.11, v*.11) for u, v in C[0]]], uv=1.6, detalle=1)
         V2 = [(x - s*.016, s*(r + .006)*c, z + (r + .006)*v) for c, v in q] + V
         K.pieza(V2, [(i, (i+1) % n, (i+1) % n + n, i + n) for i in range(n)], cromo, nombre=nombre + '_borde', uvs=[[(i*.027, 0), ((i+1)*.027, 0), ((i+1)*.027, .018), (i*.027, .018)] for i in range(n)], detalle=0, uv=.5)
-    emblema(piel.punta(0, .606)[0] + .022, .606, 1, .058, 'emblema')
-    emblema(piel.punta(0, .872, False)[0] - .016, .872, -1, .046, 'emblema_cola')
-    A.lente(K, piel, A.img_toma(), -36, 36, lambda t: .268 + .020*max(0, abs(2*t - 1) - .7)/.3, lambda t: .392 - .030*max(0, abs(2*t - 1) - .6)/.4, nu=10, alto=.008, rug=.5, nombre='toma', uv=.55)
-    a = A.lente(K, piel, A.img_antiniebla(), 40, 55, .335, .408, nu=3, alto=.011, rug=.08, nombre='antiniebla', uv=1.3); K.espejo(a, 'Y')
+    emblema(piel.punta(0, .648)[0] + .022, .648, 1, .050, 'emblema')
+    emblema(piel.punta(0, .948, False)[0] - .014, .948, -1, .048, 'emblema_cola')
+    A.lente(K, piel, img_boca(), *BOCA, nu=10, alto=.008, rug=.4, metal=.2, nombre='toma', uv=.8)
+    a = A.lente(K, piel, A.img_antiniebla(), 41, 55, .322, .400, nu=3, alto=.011, rug=.08, nombre='antiniebla', uv=1.3); K.espejo(a, 'Y')
     pil = lente_alta(K, piel, img_piloto(), *PILOTO); K.espejo(pil, 'Y')
-    _cano(K, [piel.punta(a, .955, False, .006) for a in (-37, -25, -12, 0, 12, 25, 37)], .010, cromo, 'moldura_cola', detalle=0, espejo=False)
+    # manija del portón: listón corto sobre la patente, con las puntas hundidas en la chapa
+    _cano(K, [piel.punta(a, .862, False, s_) for a, s_ in ((-19, -.008), (-15, .007), (-5, .010), (5, .010), (15, .007), (19, -.008))], .013, cromo, 'moldura_cola', detalle=0, espejo=False)
     A.lente(K, piel, A.img_toma(), -40, 40, .372, .500, frente=False, nu=10, alto=.008, rug=.5, nombre='difusor', uv=.45)
-    _cano(K, [piel.punta(a, .535, False, .003) for a in (-40, -27, -13, 0, 13, 27, 40)], .007, cromo, 'moldura_parag', detalle=0, espejo=False)
-    for frente, z in ((True, .462), (False, .752)):
+    _cano(K, [piel.punta(a, .515, False, .001) for a in (-40, -27, -13, 0, 13, 27, 40)], .012, M['negro'], 'moldura_parag', detalle=0, espejo=False)
+    for frente, z in ((True, .445), (False, .752)):
         s = 1 if frente else -1; x = piel.punta(0, z, frente)[0]
         xc = x + .0135*s; C = [[(0, 0), (1, 0), (1, 1), (0, 1)]]
         K.pieza([(xc, -.212*s, z - .072), (xc, .212*s, z - .072), (xc, .212*s, z + .072), (xc, -.212*s, z + .072)], [(0, 1, 2, 3)], K.lamina(A.img_patente(patente), rug=.4), nombre='patente', cartel=C, uvs=[[(u*.42, v*.14) for u, v in C[0]]], uv=2.0, detalle=1)
@@ -253,42 +327,38 @@ A.puntas = puntas
 def lejano(K, piel, M, patente):
     """nivel lejano dibujado a mano: la misma piel con pocas secciones, y luces y patentes en láminas. Se hornea apartado"""
     D = APARTE2; T = Matrix.Translation(-D); Sy = Matrix.Diagonal((1, -1, 1, 1)); R = A.RARCO
-    X = [-L2, -2.14, -1.74, -XR - R*.72, -XR, -XR + R*.72, -XR + R, -.50, -.08, .02, .24, .62, XR - R, XR - R*.72, XR, XR + R*.72, XR + R, 2.10, L2]
-    X.insert(3, -XR - R); X.remove(.62)
-    IDS = [2, 4, 7, 9, 12, 15]; REP = [3, 4, 7, 10, 13]
+    X = [-L2, -2.14, -1.74, -XR - R, -XR - R*.45, -XR + R*.45, -XR + R, -.08, .02, .24, XR - R, XR - R*.45, XR + R*.45, XR + R, 2.10, L2]
+    IDS = [0, 2, 4, 7, 9, 12, 15]; REP = [1, 3, 4, 7, 10, 13]   # la primera fila es el piso y la pared interior del arco
     S = [A.seccion(x) for x in X]; N = len(IDS); n = len(X)
     V = [tuple(Vector(A.P(x, *s[i])) + D) for x, s in zip(X, S) for i in IDS]
     caras, zonas = [], []
     for i in range(n - 1):
         for r in range(N - 1):
-            a = i*N + r; caras.append((a, a+1, a+N+1, a+N)); zonas.append('zocalo' if r == 0 else _zona(X[i], X[i+1], REP[r]))
+            a = i*N + r; caras.append((a, a+1, a+N+1, a+N)); zonas.append('zocalo' if r == 1 else _zona(X[i], X[i+1], REP[r]))
     primera_tapa = len(V)
     for i, x, inv in ((n-1, X[-1], False), (0, X[0], True)):
-        base = len(V); V += [tuple(Vector(A.P(x, S[i][k][0]*(1 - j), S[i][k][1])) + D) for k in IDS for j in (0, 1)]
-        for r in range(N - 1):
+        base = len(V); V += [tuple(Vector(A.P(x, S[i][k][0]*(1 - j), S[i][k][1])) + D) for k in IDS[1:] for j in (0, 1)]
+        for r in range(N - 2):
             a = base + r*2; q = (a, a+2, a+3, a+1)
             caras.append(q[::-1] if inv else q); zonas.append('zocalo' if r == 0 else 'pintura')
-    b = len(V); V += [tuple(Vector(q) + D) for q in ((-2.19, 0, .42), (-2.19, .76, .42), (-2.05, .84, .235), (-2.05, 0, .235))]; caras.append((b, b+1, b+2, b+3)); zonas.append('bajo')   # cierra bajo la cola
-    for c in (XR, -XR):
-        b = len(V); V += [tuple(Vector(q) + D) for q in ((c - .40, .62, .23), (c - .40, .62, .68), (c + .40, .62, .68), (c + .40, .62, .23))]; caras.append((b, b+1, b+2, b+3)); zonas.append('bajo')
-    b = len(V); V += [tuple(Vector(q) + D) for q in ((-2.05, 0, .235), (-2.05, .84, .235), (2.05, .84, .235), (2.05, 0, .235))]; caras.append((b, b+1, b+2, b+3)); zonas.append('bajo')
     mats = {k: desplazado(K, M[k], D) for k in ('pintura', 'vidrio', 'negro', 'zocalo', 'bajo')}
     K.M[mats['vidrio']]['d']['tinte'] = K.M[M['pintura']]['d']['tinte']
-    o = _malla(K, 'lejos', mats, V, caras, zonas, primera_tapa, suave=50, uv=.28, detalle=LEJANO)
+    o = _malla(K, 'lejos', mats, V, caras, zonas, primera_tapa, suave=50, uv=.6, detalle=LEJANO)
     K.P[o.name]['cop'] = Lugares([T, Sy @ T])
     def lamina(img, a0, a1, zi, zs, frente, nombre, sale=.02, doble=True, **kw):
-        angs = [a0 + (a1 - a0)*t for t in (0, .5, 1)]
-        V = [tuple(Vector(piel.punta(a, z(t), frente, sale)) + D) for z in (zi, zs) for a, t in zip(angs, (0, .5, 1))]
-        F = [(0, 1, 4, 3), (1, 2, 5, 4)]; uv = [(t, v) for v in (0, 1) for t in (0, .5, 1)]
+        TT = (0, .5, 1) if nombre == 'parrilla_l' else (0, .33, .67, 1); m = len(TT)
+        VV = (0, .5, 1) if nombre == 'piloto_l' else (0, 1)
+        V = [tuple(Vector(piel.punta(a0 + (a1 - a0)*t, zi(t) + (zs(t) - zi(t))*v, frente, sale)) + D) for v in VV for t in TT]
+        F = [(j*m + i, j*m + i+1, (j+1)*m + i+1, (j+1)*m + i) for j in range(len(VV) - 1) for i in range(m - 1)]; uv = [(t, v) for v in VV for t in TT]
         if not frente: F = [f[::-1] for f in F]; uv = [(1 - t, v) for t, v in uv]
         C = [[uv[i] for i in f] for f in F]
         o = K.pieza(V, F, K.lamina(img, **kw), nombre=nombre, cartel=C, uvs=[[(u*.5, v*.14) for u, v in c] for c in C], uv=.34, detalle=LEJANO, suave=60)
         K.P[o.name]['cop'] = Lugares([T, Sy @ T] if doble else [T])
-    lamina(A.img_faro(), *FARO, True, 'faro_l', rug=.05, luz=.12)
-    lamina(img_piloto(), *PILOTO, False, 'piloto_l', sale=.05, rug=.07, luz=.18)
-    lamina(A.img_parrilla(), *PARRILLA, True, 'parrilla_l', doble=False, rug=.25, metal=.35)
-    for frente, z in ((True, .462), (False, .752)):
-        s = 1 if frente else -1; xc = piel.punta(0, z, frente)[0] + .03*s; C = [[(0, 0), (1, 0), (1, 1), (0, 1)]]
+    lamina(img_faro(), *FARO, True, 'faro_l', sale=.03, rug=.05, luz=.12)
+    lamina(img_piloto(), *PILOTO, False, 'piloto_l', sale=.065, rug=.07, luz=.18)
+    lamina(img_boca(), *BOCA, True, 'parrilla_l', doble=False, sale=.03, rug=.4, metal=.2)
+    for frente, z in ((True, .445), (False, .752)):
+        s = 1 if frente else -1; xc = piel.punta(0, z, frente)[0] + .045*s; C = [[(0, 0), (1, 0), (1, 1), (0, 1)]]
         o = K.pieza([tuple(Vector(q) + D) for q in ((xc, -.21*s, z - .07), (xc, .21*s, z - .07), (xc, .21*s, z + .07), (xc, -.21*s, z + .07))], [(0, 1, 2, 3)], K.lamina(A.img_patente(patente), rug=.4), nombre='patente_l', cartel=C, uvs=[[(u*.4, v*.13) for u, v in C[0]]], uv=.45, detalle=LEJANO)
         K.P[o.name]['cop'] = Lugares([T])
 A.lejano = lejano
