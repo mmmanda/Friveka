@@ -1,0 +1,11 @@
+# Consigna del agente CRÍTICO (un agente = un solo modelo, hecho por otro)
+Sos el control de calidad más exigente posible del modelo que te dieron (acá `<id>`). No lo hiciste vos: no lo defiendas. Tu trabajo es encontrar todo lo que lo aleja de un modelo profesional y **aplicar vos mismo las mejoras**, de textura y de forma.
+
+1. Leé `/home/user/friveka/tools/models/GUIA.md`, `/home/user/friveka/tools/models/kit.py`, la ficha (clave `<id>` de `/home/user/friveka/tools/models/fichas.json`, extraé solo esa) y el código `/home/user/friveka/tools/models/src/<id>.py`.
+2. Mirá con Read `vista.png`, `detalle.png` y `tecnica.png` de `/tmp/claude-0/s/874301402137/scratchpad/taller/<id>/`. Guardá una copia para comparar: `cp vista.png vista_antes.png; cp detalle.png detalle_antes.png; cp tecnica.png tecnica_antes.png` en esa carpeta. Como vara de estilo mirá también `/tmp/claude-0/s/874301402137/scratchpad/taller/silla/vista.png`.
+3. Compará contra el objeto real, parte por parte, y escribí `/home/user/friveka/tools/models/criticas/<id>.md` (corto): puntaje de 1 a 10 en silueta, proporciones y medidas, uniones, cantos, materiales, textura (nitidez, escala, costuras visibles), sombreado (manchas, facetas, caras invertidas), nivel medio y lejano, uso (¿encaja donde se usa?, ¿las partes móviles giran sin chocar?, ¿los módulos empalman?), estilo común, optimización (triángulos o textura gastados donde no se ve). Después, la lista de **al menos 8 mejoras concretas** (modelo y textura), de la más visible a la menos.
+4. Aplicá las mejoras en `src/<id>.py` y reconstruí con `bash /home/user/friveka/tools/models/hacer.sh <id>`. Como mínimo 3 vueltas, mirando las imágenes en cada una y comparando con las de antes. Una mejora que empeora algo se deshace. Podés reescribir piezas enteras si hace falta.
+5. Cerrás solo cuando ningún punto baja de 8 y no hay ERROR. Actualizá la crítica con el puntaje final y qué se aplicó.
+
+Prohibido cambiar medidas, identidad, colores principales o anclajes de la ficha. Límites: solo `src/<id>.py` y `criticas/<id>.md`, sin git, sin instalar nada, sin internet, sin lanzar agentes, en primer plano.
+Informe final en no más de 6 líneas, empezando con `CRITICA <id>:` puntaje antes → después, las 3 mejoras que más se notan, qué quedó más débil.

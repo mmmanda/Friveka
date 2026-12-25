@@ -1,0 +1,2176 @@
+{
+ "arbol_frondoso": {
+  "nombre": "Árbol frondoso de vereda",
+  "conjunto": "calle",
+  "medidas": [
+   4.6,
+   4.0,
+   6.4
+  ],
+  "tex": 512,
+  "tris": [
+   2800,
+   850,
+   230
+  ],
+  "nota": "Fresno/tipa joven: tronco 2,8 m con corteza y arranque de 3–4 ramas visibles, copa verde redondeada e irregular (centro a 4,2 m, radio ~2). Copa = masa de lóbulos deformados + racimos de hojas como geometría (polígonos de 4–8 triángulos, sin transparencias) que rompen la silueta; usar K.follaje para sombreado suave. Hojas con tinte=1 PERO pintadas de su verde real (el juego multiplica por un tono suave). El nivel lejano no debe parecer un huevo liso.",
+  "reemplaza": "árbol frondoso de vereda + árbol de cajas de los patios de escuela",
+  "tolerancia": 0.07,
+  "muestra": "#ffffff",
+  "tinte": true
+ },
+ "arbol_pino": {
+  "nombre": "Pino",
+  "conjunto": "calle",
+  "medidas": [
+   3.8,
+   3.8,
+   7.6
+  ],
+  "tex": 512,
+  "tris": [
+   2800,
+   850,
+   230
+  ],
+  "nota": "Conífera de vereda: 7–9 pisos de ramas irregulares que caen, puntas de follaje sueltas, tronco visible abajo ~0,6 m. Verde oscuro 0x2f6b3f. Hojas con tinte=1 pero con su verde real. Sin transparencias; K.follaje para el sombreado.",
+  "reemplaza": "pino de vereda",
+  "tolerancia": 0.07,
+  "muestra": "#ffffff",
+  "tinte": true
+ },
+ "arbol_bajo": {
+  "nombre": "Lapacho amarillo",
+  "conjunto": "calle",
+  "medidas": [
+   3.6,
+   3.6,
+   4.65
+  ],
+  "tex": 512,
+  "tris": [
+   2800,
+   850,
+   230
+  ],
+  "nota": "Árbol bajo ornamental de copa amarillo-ocre (el modelo viejo es ocre 0xb9b255): tronco fino que se abre en 3–4 ramas, copa ancha y achatada, liviana, con racimos florales amarillos y algo de hoja. Follaje con tinte=1 pero con su color real.",
+  "reemplaza": "árbol bajo ocre",
+  "tolerancia": 0.07,
+  "muestra": "#ffffff",
+  "tinte": true
+ },
+ "farol": {
+  "nombre": "Farol de calle",
+  "conjunto": "calle",
+  "medidas": [
+   1.45,
+   0.34,
+   6.2
+  ],
+  "tex": 256,
+  "tris": [
+   1500,
+   500,
+   150
+  ],
+  "nota": "Columna de alumbrado: caño cónico metálico gris 0x4c5158 con base y tapa de registro, pernos, brazo curvo hacia +X (en Blender) que llega a x=1,37 y luminaria LED vial con difusor (material luz). La columna está en x=0,y=0.",
+  "reemplaza": "farol de calle",
+  "centrado": false
+ },
+ "farola_plaza": {
+  "nombre": "Farola de plaza",
+  "conjunto": "calle",
+  "medidas": [
+   0.7,
+   0.7,
+   4.7
+  ],
+  "tex": 256,
+  "tris": [
+   1700,
+   550,
+   170
+  ],
+  "nota": "Farola ornamental de plaza: columna de fundición negra torneada con base moldurada y farol superior (vidrio opalino con luz propia, techito metálico).",
+  "reemplaza": "farola del Paseo Libertad 3"
+ },
+ "semaforo": {
+  "nombre": "Semáforo",
+  "conjunto": "calle",
+  "medidas": [
+   0.36,
+   0.5,
+   4.3
+  ],
+  "tex": 256,
+  "tris": [
+   1900,
+   650,
+   200
+  ],
+  "nota": "Columna en x=0,y=0 (caño gris, base con pernos) y cabezal vertical de 3 luces de .34×1.0×.3 m con centro a z=3,75 y hacia el frente (centro del cabezal en y=-0.24). Lentes de r=0,10 m centradas EXACTO en z=4,05 / 3,75 / 3,45 e y=-0.40 (rojo, amarillo, verde apagadas: vidrio oscuro teñido con textura de nido; el juego prende un disco encima, así que nada puede tapar el centro). Viseras curvas sobre cada lente, soportes al poste.",
+  "reemplaza": "semáforo",
+  "centrado": false
+ },
+ "poste_cartel": {
+  "nombre": "Poste de cartel de calle",
+  "conjunto": "calle",
+  "medidas": [
+   0.14,
+   0.14,
+   4.4
+  ],
+  "tex": 128,
+  "tris": [
+   500,
+   220,
+   80
+  ],
+  "nota": "Caño galvanizado con tapa, base con pernos y dos abrazaderas a z=3,95 y z=2,95 donde el juego cuelga las chapas con el nombre de la calle (no modelar las chapas).",
+  "reemplaza": "poste de cartel de calle"
+ },
+ "mastil": {
+  "nombre": "Mástil con bandera",
+  "conjunto": "calle",
+  "medidas": [
+   2.5,
+   0.5,
+   9.0
+  ],
+  "tex": 256,
+  "tris": [
+   1800,
+   600,
+   200
+  ],
+  "nota": "Mástil blanco de 9 m en x=0,y=0 con base de hormigón, roldana, driza y bola en la punta. parte(\"bandera\"): paño ondeado (geometría con pliegues) de 2,4×1,5 m hacia +X, arriba, con franjas horizontales celeste 0x74acdf / blanco / celeste. Sin sol ni caras.",
+  "reemplaza": "mástil de escuelas",
+  "centrado": false,
+  "partes": [
+   "bandera"
+  ]
+ },
+ "banco_patio": {
+  "nombre": "Banco sin respaldo",
+  "conjunto": "calle",
+  "medidas": [
+   2.4,
+   0.5,
+   0.5
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   350,
+   120
+  ],
+  "nota": "Banco de patio: tablones de madera clara 0xc9a06a con cantos redondos sobre dos apoyos de hormigón premoldeado curvos o de caño.",
+  "reemplaza": "bancos de escuelas y de los Paseos"
+ },
+ "banco_plaza": {
+  "nombre": "Banco de plaza",
+  "conjunto": "calle",
+  "medidas": [
+   2.4,
+   0.62,
+   0.9
+  ],
+  "tex": 512,
+  "tris": [
+   2400,
+   800,
+   240
+  ],
+  "nota": "Banco clásico de plaza argentina: listones de madera 0x6b4a2f en asiento y respaldo curvos, costados y apoyabrazos de fundición negra con curvas.",
+  "reemplaza": "banco del Paseo Libertad 3"
+ },
+ "cantero": {
+  "nombre": "Cantero con plantas",
+  "conjunto": "calle",
+  "medidas": [
+   2.4,
+   2.4,
+   1.2
+  ],
+  "tex": 512,
+  "tris": [
+   2800,
+   900,
+   240
+  ],
+  "nota": "Cantero cuadrado de hormigón/ladrillo a la vista terracota 0x8a6b4a de .5 m de alto con borde moldurado, tierra y arbustos y flores hasta 1,2 m (hojas como geometría, sin transparencias, K.follaje).",
+  "reemplaza": "canteros de plaza, Paseos y Starbucks",
+  "tolerancia": 0.04
+ },
+ "fuente": {
+  "nombre": "Fuente",
+  "conjunto": "calle",
+  "medidas": [
+   8.0,
+   8.0,
+   2.55
+  ],
+  "tex": 512,
+  "tris": [
+   3200,
+   1100,
+   300
+  ],
+  "nota": "Fuente de plaza: borde de piedra clara 0xcfd2d6 de base cuadrada con esquinas redondeadas u octogonal, agua celeste quieta con brillo, columna central torneada y plato superior de 2,8 m con agua que cae (chorros como geometría sólida translúcida con K.vidrio).",
+  "reemplaza": "fuentes de la plaza y de los Paseos"
+ },
+ "surtidor": {
+  "nombre": "Surtidor de nafta",
+  "conjunto": "calle",
+  "medidas": [
+   0.72,
+   0.95,
+   1.75
+  ],
+  "tex": 512,
+  "tris": [
+   2800,
+   900,
+   260
+  ],
+  "nota": "Surtidor de estación argentina visto por ambos lados anchos (frente -Y y atrás +Y iguales): cuerpo blanco 0xf2f4f7 con parte superior azul 0x0b3d91, pantalla con números de litros y pesos (luz propia), teclado, 2 picos por lado con manguera negra curva y portapicos. Sin marca.",
+  "reemplaza": "surtidores de la estación de servicio"
+ },
+ "totem_marca": {
+  "nombre": "Tótem de marca",
+  "conjunto": "calle",
+  "medidas": [
+   2.0,
+   0.64,
+   10.1
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   350,
+   130
+  ],
+  "nota": "Poste cuadrado negro 0x2d2f33 de .4 m con base y bulones hasta z=7,5 y caja luminosa de 2,0×.60×2,6 m (z 7,5–10,1) con marco de aluminio redondeado y dos caras planas blancas con luz propia tenue: el juego pega el logo encima (caras a y=±0.30, sin nada que sobresalga delante).",
+  "reemplaza": "postes con cartel de las franquicias"
+ },
+ "atril_promo": {
+  "nombre": "Atril de promoción",
+  "conjunto": "calle",
+  "medidas": [
+   1.6,
+   0.5,
+   2.2
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   350,
+   120
+  ],
+  "nota": "Cartel de pie: marco de aluminio de esquinas redondeadas, panel de 1,45×1,2 m centrado a z=1,5 (blanco liso: el juego pega la promo encima, cara en y=-0.05), columna y base pesada redondeada.",
+  "reemplaza": "atriles de promoción de los Paseos"
+ },
+ "contenedor": {
+  "nombre": "Contenedor de residuos",
+  "conjunto": "calle",
+  "medidas": [
+   2.8,
+   2.0,
+   1.55
+  ],
+  "tex": 512,
+  "tris": [
+   2600,
+   850,
+   240
+  ],
+  "nota": "Contenedor plástico/chapa de reciclaje: cuerpo trapezoidal con nervaduras, tapa curva gris oscura con manija, ruedas, etiqueta de reciclaje. Cuerpo con tinte.",
+  "reemplaza": "contenedores del centro de reciclaje",
+  "muestra": "#2e6fd6",
+  "tinte": true
+ },
+ "auto_sedan": {
+  "nombre": "Auto sedán",
+  "conjunto": "autos",
+  "medidas": [
+   4.84,
+   1.99,
+   1.54
+  ],
+  "tex": 1024,
+  "tris": [
+   9500,
+   2900,
+   650
+  ],
+  "nota": "Sedán compacto argentino típico, tres volúmenes. Apunta a +X. Ruedas apoyadas en z=0, radio .34, centros a x=±0.6·(largo/2-.12), y=±0.86. Carrocería moldeada (loft o malla subdividida): capó, parabrisas inclinado, techo curvo, pasarruedas, líneas de cintura, puertas con juntas (solo_relieve), manijas, espejos, paragolpes integrados, parrilla, faros y luces traseras con volumen, patentes argentinas inventadas adelante y atrás, llantas de aleación con rayos y neumático con flanco. Vidrios opacos oscuros brillantes (vidrio_opaco). Pintura con tinte=1. Modelar una mitad y reflejar (espejo en Y) para ganar nitidez.",
+  "reemplaza": "autos sedán de la calle, propios y de Uber",
+  "muestra": "#c43b3b",
+  "tinte": true
+ },
+ "auto_hatch": {
+  "nombre": "Auto hatch",
+  "conjunto": "autos",
+  "medidas": [
+   4.44,
+   1.99,
+   1.58
+  ],
+  "tex": 1024,
+  "tris": [
+   9500,
+   2900,
+   650
+  ],
+  "nota": "Hatch de 5 puertas, dos volúmenes, portón trasero. Apunta a +X. Ruedas apoyadas en z=0, radio .34, centros a x=±0.6·(largo/2-.12), y=±0.86. Carrocería moldeada (loft o malla subdividida): capó, parabrisas inclinado, techo curvo, pasarruedas, líneas de cintura, puertas con juntas (solo_relieve), manijas, espejos, paragolpes integrados, parrilla, faros y luces traseras con volumen, patentes argentinas inventadas adelante y atrás, llantas de aleación con rayos y neumático con flanco. Vidrios opacos oscuros brillantes (vidrio_opaco). Pintura con tinte=1. Modelar una mitad y reflejar (espejo en Y) para ganar nitidez.",
+  "reemplaza": "autos hatch",
+  "muestra": "#2f5fb0",
+  "tinte": true
+ },
+ "auto_suv": {
+  "nombre": "Camioneta SUV",
+  "conjunto": "autos",
+  "medidas": [
+   4.94,
+   1.99,
+   1.76
+  ],
+  "tex": 1024,
+  "tris": [
+   9500,
+   2900,
+   650
+  ],
+  "nota": "SUV mediana, trompa alta, barras de techo, protecciones negras en pasarruedas y zócalos. Apunta a +X. Ruedas apoyadas en z=0, radio .34, centros a x=±0.6·(largo/2-.12), y=±0.86. Carrocería moldeada (loft o malla subdividida): capó, parabrisas inclinado, techo curvo, pasarruedas, líneas de cintura, puertas con juntas (solo_relieve), manijas, espejos, paragolpes integrados, parrilla, faros y luces traseras con volumen, patentes argentinas inventadas adelante y atrás, llantas de aleación con rayos y neumático con flanco. Vidrios opacos oscuros brillantes (vidrio_opaco). Pintura con tinte=1. Modelar una mitad y reflejar (espejo en Y) para ganar nitidez.",
+  "reemplaza": "camionetas",
+  "muestra": "#b9bcc0",
+  "tinte": true
+ },
+ "autobomba": {
+  "nombre": "Autobomba",
+  "conjunto": "autos",
+  "medidas": [
+   10.0,
+   2.8,
+   3.0
+  ],
+  "tex": 1024,
+  "tris": [
+   7000,
+   2300,
+   600
+  ],
+  "nota": "Camión de bomberos (apunta a +X): cabina doble roja con parabrisas grande, cuerpo con persianas metálicas de aluminio, manguera/bomba, escalera sobre el techo, barra de luces azul-roja, franjas reflectivas, ruedas dobles atrás (radio .5), paragolpes blanco. Texto \"BOMBEROS\". Rojo 0xc0141c.",
+  "reemplaza": "autobombas del cuartel"
+ },
+ "silla": {
+  "nombre": "Silla",
+  "conjunto": "comun",
+  "medidas": [
+   0.4,
+   0.4,
+   0.88
+  ],
+  "tex": 256,
+  "tris": [
+   2200,
+   700,
+   240
+  ],
+  "nota": "REFERENCIA del taller. Casco plástico curvo con tinte y patas de caño oscuro.",
+  "reemplaza": "sillas de patios de comida, escuelas, salud, comisarías, bomberos, bancos, bibliotecas y hogar",
+  "muestra": "#d3202b",
+  "tinte": true
+ },
+ "mesa": {
+  "nombre": "Mesa",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   0.8,
+   0.75
+  ],
+  "tex": 256,
+  "tris": [
+   1100,
+   420,
+   140
+  ],
+  "nota": "Mesa de comedor/patio de comidas: tapa rectangular de 25 mm con esquinas redondeadas (tapa con tinte, borde ABS), columna central y base de fundición negra con cuatro pies.",
+  "reemplaza": "mesas de comidas, Paseos y salas",
+  "muestra": "#e9e5dc",
+  "tinte": true
+ },
+ "mesa_larga": {
+  "nombre": "Mesa de lectura",
+  "conjunto": "comun",
+  "medidas": [
+   4.2,
+   1.2,
+   0.75
+  ],
+  "tex": 512,
+  "tris": [
+   1500,
+   550,
+   180
+  ],
+  "nota": "Mesa larga de biblioteca: tapa de madera media con dos guías de luz bajas y cajas de enchufes, bastidor y patas metálicas negras (3 pórticos). Las sillas van aparte.",
+  "reemplaza": "mesas de lectura y del centro comunitario"
+ },
+ "gondola": {
+  "nombre": "Góndola vacía (módulo de 1 m)",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   0.7,
+   2.0
+  ],
+  "tex": 256,
+  "tris": [
+   1300,
+   480,
+   160
+  ],
+  "nota": "Módulo de góndola de supermercado de doble frente (-Y y +Y): zócalo a z=.15, 4 estantes por lado con piso a z=.15, .60, 1.05 y 1.50, profundidad útil .30 por lado, panel central perforado (solo_relieve), portaprecios con etiquetas, parantes ranurados, remate superior con tinte. Los productos van aparte: los estantes deben quedar libres y planos. Tiene que encajar con otro módulo al lado (laterales planos en x=±0.5).",
+  "reemplaza": "góndolas de kioscos, almacenes, supermercados, farmacias, ópticas y librerías",
+  "muestra": "#e9e5dc",
+  "tinte": true
+ },
+ "prod_cajas": {
+  "nombre": "Productos: cajas",
+  "conjunto": "comun",
+  "medidas": [
+   0.98,
+   0.29,
+   0.33
+  ],
+  "tex": 512,
+  "tris": [
+   1500,
+   520,
+   140
+  ],
+  "nota": "Cajas de cereal, galletitas, té, fideos: tamaños distintos. Fila de productos de 0.98 m de ancho para apoyar en un estante (frente a -Y, no hace falta detallar atrás ni abajo). Envases con etiquetas inventadas en español, variadas y bien diseñadas; 2–3 productos distintos repetidos en grupos como en un súper real, alguno corrido o faltante para que no sea perfecto.",
+  "reemplaza": "cubos de colores de las góndolas y heladeras"
+ },
+ "prod_botellas": {
+  "nombre": "Productos: botellas",
+  "conjunto": "comun",
+  "medidas": [
+   0.98,
+   0.29,
+   0.34
+  ],
+  "tex": 512,
+  "tris": [
+   1500,
+   520,
+   140
+  ],
+  "nota": "Botellas de gaseosa, agua, jugo y aceite: siluetas torneadas, tapas, líquido visible como color, etiquetas envolventes. Fila de productos de 0.98 m de ancho para apoyar en un estante (frente a -Y, no hace falta detallar atrás ni abajo). Envases con etiquetas inventadas en español, variadas y bien diseñadas; 2–3 productos distintos repetidos en grupos como en un súper real, alguno corrido o faltante para que no sea perfecto.",
+  "reemplaza": "cubos de colores de las góndolas y heladeras"
+ },
+ "prod_latas": {
+  "nombre": "Productos: latas y frascos",
+  "conjunto": "comun",
+  "medidas": [
+   0.98,
+   0.29,
+   0.26
+  ],
+  "tex": 512,
+  "tris": [
+   1500,
+   520,
+   140
+  ],
+  "nota": "Latas de conserva, frascos de mermelada y café apilados en dos niveles. Fila de productos de 0.98 m de ancho para apoyar en un estante (frente a -Y, no hace falta detallar atrás ni abajo). Envases con etiquetas inventadas en español, variadas y bien diseñadas; 2–3 productos distintos repetidos en grupos como en un súper real, alguno corrido o faltante para que no sea perfecto.",
+  "reemplaza": "cubos de colores de las góndolas y heladeras"
+ },
+ "prod_bolsas": {
+  "nombre": "Productos: paquetes blandos",
+  "conjunto": "comun",
+  "medidas": [
+   0.98,
+   0.29,
+   0.32
+  ],
+  "tex": 512,
+  "tris": [
+   1500,
+   520,
+   140
+  ],
+  "nota": "Bolsas de papas fritas, yerba, azúcar, pan lactal: volúmenes inflados con pliegues y sellos. Fila de productos de 0.98 m de ancho para apoyar en un estante (frente a -Y, no hace falta detallar atrás ni abajo). Envases con etiquetas inventadas en español, variadas y bien diseñadas; 2–3 productos distintos repetidos en grupos como en un súper real, alguno corrido o faltante para que no sea perfecto.",
+  "reemplaza": "cubos de colores de las góndolas y heladeras"
+ },
+ "prod_farmacia": {
+  "nombre": "Productos: farmacia y perfumería",
+  "conjunto": "comun",
+  "medidas": [
+   0.98,
+   0.29,
+   0.28
+  ],
+  "tex": 512,
+  "tris": [
+   1500,
+   520,
+   140
+  ],
+  "nota": "Frascos de champú con dosificador, cremas, cajitas de remedios, jabones. Fila de productos de 0.98 m de ancho para apoyar en un estante (frente a -Y, no hace falta detallar atrás ni abajo). Envases con etiquetas inventadas en español, variadas y bien diseñadas; 2–3 productos distintos repetidos en grupos como en un súper real, alguno corrido o faltante para que no sea perfecto.",
+  "reemplaza": "cubos de colores de las góndolas y heladeras"
+ },
+ "estante_libros": {
+  "nombre": "Estante con libros (módulo de 1 m)",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   0.74,
+   2.4
+  ],
+  "tex": 512,
+  "tris": [
+   2400,
+   800,
+   240
+  ],
+  "nota": "Biblioteca de madera de doble frente (-Y y +Y), 5 estantes por lado llenos de libros de altos, grosores y colores distintos, algunos inclinados y un par acostados, lomos con líneas y títulos simulados. Laterales planos en x=±0.5 para encajar módulos.",
+  "reemplaza": "estantes de bibliotecas y librerías"
+ },
+ "heladera_exhibidora": {
+  "nombre": "Heladera exhibidora (módulo)",
+  "conjunto": "comun",
+  "medidas": [
+   0.9,
+   1.0,
+   2.2
+  ],
+  "tex": 512,
+  "tris": [
+   2600,
+   850,
+   240
+  ],
+  "nota": "Heladera vertical de bebidas con puerta de vidrio (K.vidrio), marco redondeado, manija, burlete, 5 estantes con botellas y latas adentro (frentes simples), luz interior, visera superior luminosa sin marca y rejilla inferior. Laterales planos para poner varias en fila.",
+  "reemplaza": "heladeras de kioscos y almacenes"
+ },
+ "caja_registradora": {
+  "nombre": "Caja registradora",
+  "conjunto": "comun",
+  "medidas": [
+   0.8,
+   0.6,
+   0.5
+  ],
+  "tex": 256,
+  "tris": [
+   1700,
+   600,
+   200
+  ],
+  "nota": "Puesto de cobro: pantalla táctil con soporte y menú en pantalla (mira a +Y, hacia el cajero), visor de cliente con importe (mira a -Y), lector de tarjetas con teclado, cajón de dinero, impresora de tickets.",
+  "reemplaza": "cajas de kioscos y mostradores"
+ },
+ "mostrador": {
+  "nombre": "Mostrador (módulo de 1 m)",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   1.0,
+   1.1
+  ],
+  "tex": 256,
+  "tris": [
+   1100,
+   420,
+   140
+  ],
+  "nota": "Módulo de mostrador de atención: frente (-Y) con panel curvo o acanalado con tinte, zócalo retirado oscuro, tapa de piedra/solid surface con canto redondeado que vuela 5 cm, atrás (+Y) estantes de trabajo. Laterales planos en x=±0.5.",
+  "reemplaza": "mostradores de comidas, heladerías, cine, kioscos",
+  "muestra": "#c81f2d",
+  "tinte": true
+ },
+ "caja_super": {
+  "nombre": "Caja de supermercado",
+  "conjunto": "comun",
+  "medidas": [
+   0.9,
+   2.9,
+   1.4
+  ],
+  "tex": 512,
+  "tris": [
+   2800,
+   900,
+   260
+  ],
+  "nota": "Línea de caja: cinta transportadora negra con rodillos y separador, escáner, puesto de cajero con pantalla (a z≤1,4), zona de embolsado de acero con bolsas, frente lateral con tinte, poste corto con número luminoso. El cliente circula por -X.",
+  "reemplaza": "cajas de supermercados",
+  "muestra": "#1f7a3a",
+  "tinte": true
+ },
+ "carrito": {
+  "nombre": "Carrito de supermercado",
+  "conjunto": "comun",
+  "medidas": [
+   0.55,
+   1.0,
+   0.95
+  ],
+  "tex": 512,
+  "tris": [
+   3000,
+   950,
+   260
+  ],
+  "nota": "Changuito de alambre: canasto de varillas (usar pocas varillas reales y el resto con paneles finos), manija plástica con tinte atrás (+Y), asiento rebatible, chasis de caño y 4 ruedas giratorias. El frente angosto va a -Y.",
+  "reemplaza": "carritos",
+  "muestra": "#d6252b",
+  "tinte": true
+ },
+ "isla_golosinas": {
+  "nombre": "Isla de golosinas",
+  "conjunto": "comun",
+  "medidas": [
+   4.1,
+   1.9,
+   1.5
+  ],
+  "tex": 512,
+  "tris": [
+   3600,
+   1200,
+   320
+  ],
+  "nota": "Exhibidor central de kiosco: mueble con tinte de esquinas redondeadas, borde claro, bandejas inclinadas en escalera con cajas display de alfajores, chocolates, caramelos y chicles (envoltorios de colores inventados).",
+  "reemplaza": "isla de golosinas de OPEN 25HS",
+  "muestra": "#20408f",
+  "tinte": true
+ },
+ "maquina_peluches": {
+  "nombre": "Máquina de peluches",
+  "conjunto": "comun",
+  "medidas": [
+   1.3,
+   1.1,
+   2.1
+  ],
+  "tex": 512,
+  "tris": [
+   3000,
+   950,
+   260
+  ],
+  "nota": "Máquina de garra: cuerpo celeste-verde 0x62d1c6 con vidrio real arriba (K.vidrio), garra cromada, montón de peluches (formas simples: osos y estrellas SIN ojos con pupilas), panel con palanca y botón, boca de premios, marquesina con luces.",
+  "reemplaza": "máquina de peluches de McKio"
+ },
+ "verduleria": {
+  "nombre": "Mesa de frutas y verduras",
+  "conjunto": "comun",
+  "medidas": [
+   2.4,
+   1.2,
+   1.15
+  ],
+  "tex": 512,
+  "tris": [
+   3200,
+   1000,
+   280
+  ],
+  "nota": "Exhibidor de verdulería: mesa de madera inclinada con 6 cajones con manzanas, limones, naranjas, lechugas, tomates y berenjenas (montones con frutas reales en la capa de arriba) y cartelitos de precio.",
+  "reemplaza": "cajones de frutas de los supermercados"
+ },
+ "exhibidor_ropa": {
+  "nombre": "Exhibidor de ropa",
+  "conjunto": "comun",
+  "medidas": [
+   1.4,
+   0.92,
+   2.0
+  ],
+  "tex": 512,
+  "tris": [
+   2800,
+   900,
+   260
+  ],
+  "nota": "Mueble de tienda deportiva: estructura negra y madera clara, barral con remeras y camperas en perchas (tela con caída y pliegues), estantes con prendas dobladas y zapatillas.",
+  "reemplaza": "exhibidores de ropa y calzado"
+ },
+ "televisor": {
+  "nombre": "Televisor en exhibición",
+  "conjunto": "comun",
+  "medidas": [
+   2.8,
+   0.25,
+   1.8
+  ],
+  "tex": 512,
+  "tris": [
+   700,
+   300,
+   110
+  ],
+  "nota": "Televisor grande de pared con marco fino, parte trasera curva y soporte; pantalla encendida (luz propia) con un paisaje de sierras y cielo dibujado con PIL. Cuelga de la pared (+Y es la pared).",
+  "reemplaza": "paredes de televisores",
+  "apoyo": "pared"
+ },
+ "cajero": {
+  "nombre": "Cajero automático",
+  "conjunto": "comun",
+  "medidas": [
+   1.3,
+   0.8,
+   2.0
+  ],
+  "tex": 512,
+  "tris": [
+   2000,
+   700,
+   220
+  ],
+  "nota": "Cajero automático de lobby: gabinete gris oscuro redondeado, pantalla con menú (luz propia), teclado metálico, ranuras de tarjeta y billetes con luces, visera con cartel luminoso \"CAJERO 24 HS\", cámara.",
+  "reemplaza": "cajeros del banco"
+ },
+ "ventanilla_banco": {
+  "nombre": "Ventanilla de banco (módulo)",
+  "conjunto": "comun",
+  "medidas": [
+   2.0,
+   1.3,
+   2.4
+  ],
+  "tex": 512,
+  "tris": [
+   1900,
+   650,
+   200
+  ],
+  "nota": "Módulo de atención bancaria: mostrador con frente de panel con tinte y tapa de mármol, vidrio blindado con marco y bandeja pasadinero, micrófono, del lado +Y monitor y silla no. Laterales planos en x=±1.",
+  "reemplaza": "mostrador del banco",
+  "muestra": "#0f6b73",
+  "tinte": true
+ },
+ "maquina_helado": {
+  "nombre": "Máquina de helado soft",
+  "conjunto": "comun",
+  "medidas": [
+   2.4,
+   1.0,
+   1.7
+  ],
+  "tex": 512,
+  "tris": [
+   2600,
+   850,
+   250
+  ],
+  "nota": "Mueble bajo oscuro con dos máquinas de helado soft de acero inoxidable: palancas, picos, bandeja de goteo, pantalla y torres de cucuruchos y vasitos.",
+  "reemplaza": "máquina de helado de McDonald's Postres"
+ },
+ "pochoclera": {
+  "nombre": "Pochoclera",
+  "conjunto": "comun",
+  "medidas": [
+   1.8,
+   1.6,
+   1.7
+  ],
+  "tex": 512,
+  "tris": [
+   2600,
+   850,
+   250
+  ],
+  "nota": "Máquina de pochoclo de cine: cabina con vidrios (K.vidrio) sobre base roja 0xd2232a, montaña de pochoclo dorado, olla colgante de acero, techo rojo a dos aguas con moldura dorada y luz cálida.",
+  "reemplaza": "pochocleras del cine"
+ },
+ "plancha": {
+  "nombre": "Plancha de cocina",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   0.8,
+   1.15
+  ],
+  "tex": 512,
+  "tris": [
+   2300,
+   780,
+   230
+  ],
+  "nota": "Plancha a gas: superficie de hierro usada con medallones cocinándose, salpicadero atrás, canaleta de grasa, perillas, espátula, armario inferior. Superficie de trabajo a z=.95. Equipo gastronómico de acero inoxidable con patas regulables, frente hacia -Y (lado del empleado). Antes era una caja blanca lisa para los 13 puestos de trabajo.",
+  "reemplaza": "estación \"Plancha\""
+ },
+ "freidora": {
+  "nombre": "Freidora doble",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   0.8,
+   1.2
+  ],
+  "tex": 512,
+  "tris": [
+   2300,
+   780,
+   230
+  ],
+  "nota": "Freidora de dos cubas con aceite dorado, canastos de alambre con papas, mangos, perillas y termostato. Borde de trabajo a z=.95. Equipo gastronómico de acero inoxidable con patas regulables, frente hacia -Y (lado del empleado). Antes era una caja blanca lisa para los 13 puestos de trabajo.",
+  "reemplaza": "estación \"Freidora\""
+ },
+ "dispenser_bebidas": {
+  "nombre": "Dispenser de bebidas",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   0.8,
+   1.65
+  ],
+  "tex": 512,
+  "tris": [
+   2300,
+   780,
+   230
+  ],
+  "nota": "Torre de gaseosas con 6 picos y botones de sabores (colores y nombres inventados, luz propia), rejilla de goteo, dispensador de hielo, torres de vasos, sobre mueble de z=.95. Equipo gastronómico de acero inoxidable con patas regulables, frente hacia -Y (lado del empleado). Antes era una caja blanca lisa para los 13 puestos de trabajo.",
+  "reemplaza": "estación \"Dispenser\""
+ },
+ "cafetera": {
+  "nombre": "Cafetera espresso",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   0.8,
+   1.5
+  ],
+  "tex": 512,
+  "tris": [
+   2300,
+   780,
+   230
+  ],
+  "nota": "Máquina espresso de dos grupos con portafiltros, vaporizadores, manómetros y tazas arriba, molinillo con tolva de granos al costado, sobre mueble con tapa de madera a z=.95. Equipo gastronómico de acero inoxidable con patas regulables, frente hacia -Y (lado del empleado). Antes era una caja blanca lisa para los 13 puestos de trabajo.",
+  "reemplaza": "estaciones \"Cafetera\" y \"Azúcar\""
+ },
+ "estacion_aderezos": {
+  "nombre": "Estación de aderezos",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   0.8,
+   1.15
+  ],
+  "tex": 512,
+  "tris": [
+   2300,
+   780,
+   230
+  ],
+  "nota": "Mesada refrigerada con cubetas gastronorm: lechuga, tomate en rodajas, cebolla, pepino, queso, y mamaderas de mayonesa, mostaza y kétchup. Tapa a z=.95. Equipo gastronómico de acero inoxidable con patas regulables, frente hacia -Y (lado del empleado). Antes era una caja blanca lisa para los 13 puestos de trabajo.",
+  "reemplaza": "estación \"Aderezos\""
+ },
+ "panera": {
+  "nombre": "Panera y tostadora",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   0.8,
+   1.45
+  ],
+  "tex": 512,
+  "tris": [
+   2300,
+   780,
+   230
+  ],
+  "nota": "Bandejas con panes de hamburguesa con sésamo y pan de lomito, tostadora de cinta y pinzas. Mesada a z=.95. Equipo gastronómico de acero inoxidable con patas regulables, frente hacia -Y (lado del empleado). Antes era una caja blanca lisa para los 13 puestos de trabajo.",
+  "reemplaza": "estación \"Panera\""
+ },
+ "heladera_cocina": {
+  "nombre": "Heladera de cocina",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   0.8,
+   1.95
+  ],
+  "tex": 256,
+  "tris": [
+   1300,
+   480,
+   160
+  ],
+  "nota": "Heladera vertical de acero de dos puertas con manijas embutidas, termómetro digital, rejilla superior y ruedas. Equipo gastronómico de acero inoxidable con patas regulables, frente hacia -Y (lado del empleado). Antes era una caja blanca lisa para los 13 puestos de trabajo.",
+  "reemplaza": "estación \"Heladera\""
+ },
+ "mesada_acero": {
+  "nombre": "Mesada de acero",
+  "conjunto": "comun",
+  "medidas": [
+   2.0,
+   0.8,
+   0.9
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   350,
+   120
+  ],
+  "nota": "Mesa de trabajo de acero con estante inferior, patas redondas regulables, salpicadero bajo y canto doblado.",
+  "reemplaza": "mesadas de las cocinas de comidas rápidas"
+ },
+ "campana": {
+  "nombre": "Campana extractora",
+  "conjunto": "comun",
+  "medidas": [
+   2.0,
+   1.0,
+   0.6
+  ],
+  "tex": 256,
+  "tris": [
+   800,
+   320,
+   110
+  ],
+  "nota": "Campana industrial de acero colgada: filtros en ángulo, luces, borde doblado y ducto de salida arriba.",
+  "reemplaza": "campanas de cocina",
+  "apoyo": "aire"
+ },
+ "vitrina_panaderia": {
+  "nombre": "Vitrina de panadería",
+  "conjunto": "comun",
+  "medidas": [
+   1.6,
+   0.8,
+   1.25
+  ],
+  "tex": 512,
+  "tris": [
+   2900,
+   950,
+   260
+  ],
+  "nota": "Vitrina con vidrio curvo (K.vidrio), estantes con facturas argentinas (medialunas, vigilantes, bolas de fraile), pan y tortas, luz cálida, base con tinte.",
+  "reemplaza": "estación \"Vitrina\"",
+  "muestra": "#b8742a",
+  "tinte": true
+ },
+ "vitrina_helados": {
+  "nombre": "Vitrina de helados",
+  "conjunto": "comun",
+  "medidas": [
+   1.6,
+   0.8,
+   1.25
+  ],
+  "tex": 512,
+  "tris": [
+   2700,
+   900,
+   260
+  ],
+  "nota": "Vitrina heladera con vidrio curvo (K.vidrio) y dos filas de 5 bachas de acero con helados de colores distintos con montañas espatuladas y cartelitos de sabor, base con tinte.",
+  "reemplaza": "estación \"Vitrina de sabores\" y cubas de helado de Grido, Freddo y Tucu",
+  "muestra": "#1d3f9b",
+  "tinte": true
+ },
+ "estacion_envases": {
+  "nombre": "Estación de envases",
+  "conjunto": "comun",
+  "medidas": [
+   1.0,
+   0.8,
+   1.5
+  ],
+  "tex": 512,
+  "tris": [
+   2300,
+   780,
+   230
+  ],
+  "nota": "Estantería de empaque: bolsas de papel madera, cajitas de hamburguesa, vasos, tapas y servilletas ordenadas, mesada a z=.95. Equipo gastronómico de acero inoxidable con patas regulables, frente hacia -Y (lado del empleado). Antes era una caja blanca lisa para los 13 puestos de trabajo.",
+  "reemplaza": "estación \"Envases\""
+ },
+ "tacho": {
+  "nombre": "Tacho de basura",
+  "conjunto": "comun",
+  "medidas": [
+   0.45,
+   0.45,
+   0.9
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   350,
+   120
+  ],
+  "nota": "Tacho de local gastronómico: cuerpo redondeado gris oscuro, tapa vaivén, aro y pedal.",
+  "reemplaza": "estación \"Tacho\""
+ },
+ "cama_hospital": {
+  "nombre": "Cama de hospital",
+  "conjunto": "instituciones",
+  "medidas": [
+   2.2,
+   3.0,
+   1.5
+  ],
+  "tex": 512,
+  "tris": [
+   2700,
+   900,
+   260
+  ],
+  "nota": "Cama hospitalaria articulada (cabecera en +Y a z=1,5, colchón a z=.9): cabecera y piecera plásticas curvas 0x1f8aa8, barandas laterales, colchón con sábana blanca y manta con pliegues, almohada, ruedas con freno, control colgante. Es ancha porque la usan bolas de 1,4 m.",
+  "reemplaza": "camas de hospital y guardia"
+ },
+ "camilla": {
+  "nombre": "Camilla de consultorio",
+  "conjunto": "instituciones",
+  "medidas": [
+   2.0,
+   2.5,
+   0.8
+  ],
+  "tex": 256,
+  "tris": [
+   1300,
+   480,
+   160
+  ],
+  "nota": "Camilla de examen: estructura de caño blanco, tapizado celeste 0x4aa3df en dos cuerpos con cabecera algo levantada en +Y, rollo de papel.",
+  "reemplaza": "camillas de consultorio"
+ },
+ "escritorio": {
+  "nombre": "Escritorio de oficina",
+  "conjunto": "instituciones",
+  "medidas": [
+   3.4,
+   1.2,
+   0.78
+  ],
+  "tex": 512,
+  "tris": [
+   1700,
+   600,
+   190
+  ],
+  "nota": "Escritorio de oficina pública: tapa de madera 0x8a6a45 con canto, patas metálicas, faldón, cajonera con manijas de un lado (del lado +Y se sienta el empleado), pasacables. Libre arriba.",
+  "reemplaza": "escritorios de comisaría, bomberos, municipalidad, universidad y docentes"
+ },
+ "pupitre": {
+  "nombre": "Pupitre escolar",
+  "conjunto": "instituciones",
+  "medidas": [
+   1.0,
+   0.5,
+   0.77
+  ],
+  "tex": 256,
+  "tris": [
+   1100,
+   420,
+   140
+  ],
+  "nota": "Pupitre: tapa de melamina madera clara 0xc99a64 con canto azul, estructura de caño gris, rejilla portalibros y gancho para mochila. La silla va aparte (del lado +Y).",
+  "reemplaza": "pupitres"
+ },
+ "mesita_infantil": {
+  "nombre": "Mesita de jardín",
+  "conjunto": "instituciones",
+  "medidas": [
+   1.0,
+   0.7,
+   0.38
+  ],
+  "tex": 256,
+  "tris": [
+   800,
+   320,
+   110
+  ],
+  "nota": "Mesita de jardín de infantes: tapa de esquinas muy redondas con tinte, patas gorditas de madera clara.",
+  "reemplaza": "mesitas de jardín",
+  "muestra": "#f06a4d",
+  "tinte": true
+ },
+ "banquito": {
+  "nombre": "Banquito infantil",
+  "conjunto": "instituciones",
+  "medidas": [
+   0.3,
+   0.3,
+   0.3
+  ],
+  "tex": 128,
+  "tris": [
+   600,
+   260,
+   100
+  ],
+  "nota": "Banquito de jardín: asiento redondo tapizado o plástico con tinte y tres patas de madera.",
+  "reemplaza": "cubos-asiento de jardín",
+  "muestra": "#4aa3df",
+  "tinte": true
+ },
+ "computadora": {
+  "nombre": "Computadora",
+  "conjunto": "instituciones",
+  "medidas": [
+   0.8,
+   0.45,
+   0.42
+  ],
+  "tex": 256,
+  "tris": [
+   1100,
+   420,
+   140
+  ],
+  "nota": "Monitor con pantalla encendida (escritorio simple), teclado y mouse, para apoyar en una mesa. El usuario está del lado -Y.",
+  "reemplaza": "computadoras de bibliotecas y oficinas"
+ },
+ "butaca": {
+  "nombre": "Butaca de cine",
+  "conjunto": "instituciones",
+  "medidas": [
+   1.0,
+   0.95,
+   1.2
+  ],
+  "tex": 512,
+  "tris": [
+   2300,
+   780,
+   240
+  ],
+  "nota": "Butaca de cine/teatro bordó 0xb2232a: respaldo y asiento rebatible tapizados con costuras, apoyabrazos con posavasos, laterales. Se ponen en fila: ancho exacto 1,0. Frente a -Y.",
+  "reemplaza": "butacas de cine y teatro"
+ },
+ "banco_espera": {
+  "nombre": "Asientos de sala de espera",
+  "conjunto": "instituciones",
+  "medidas": [
+   2.6,
+   0.9,
+   1.0
+  ],
+  "tex": 512,
+  "tris": [
+   2300,
+   780,
+   240
+  ],
+  "nota": "Tándem de 4 asientos de chapa perforada (perforado con solo_relieve) o casco plástico con tinte sobre viga y patas cromadas, apoyabrazos en las puntas.",
+  "reemplaza": "asientos de la terminal, salud y municipio",
+  "muestra": "#2f6fb5",
+  "tinte": true
+ },
+ "reja": {
+  "nombre": "Reja de calabozo (módulo de 1 m)",
+  "conjunto": "instituciones",
+  "medidas": [
+   1.0,
+   0.1,
+   2.55
+  ],
+  "tex": 128,
+  "tris": [
+   900,
+   380,
+   130
+  ],
+  "nota": "Módulo de reja: 8 barrotes redondos, travesaños planos arriba, abajo y al medio, soldaduras. Pintura gris 0x2b2d31 gastada. Encaja con otros a los lados.",
+  "reemplaza": "reja de comisaría"
+ },
+ "cucheta": {
+  "nombre": "Cama de calabozo",
+  "conjunto": "instituciones",
+  "medidas": [
+   2.4,
+   2.5,
+   0.7
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   350,
+   120
+  ],
+  "nota": "Cama de celda ancha: bastidor de hierro amurado con colchón fino gris 0x6a6f78 y manta doblada.",
+  "reemplaza": "cucheta de comisaría"
+ },
+ "aro_basquet": {
+  "nombre": "Aro de básquet",
+  "conjunto": "instituciones",
+  "medidas": [
+   2.0,
+   2.0,
+   4.0
+  ],
+  "tex": 512,
+  "tris": [
+   2000,
+   700,
+   220
+  ],
+  "nota": "Aro de patio: columna acolchada en la base (y=+0.9), brazo hacia el frente, tablero blanco 2,0×1,1 con recuadro, aro naranja a z=3,05 y red (geometría simple).",
+  "reemplaza": "aros de escuelas y del CEF (dos versiones distintas)",
+  "centrado": false
+ },
+ "tribuna": {
+  "nombre": "Tribuna (módulo de 2 m)",
+  "conjunto": "instituciones",
+  "medidas": [
+   2.0,
+   6.6,
+   2.75
+  ],
+  "tex": 512,
+  "tris": [
+   1900,
+   650,
+   200
+  ],
+  "nota": "Módulo de tribuna de 6 filas que sube hacia +Y (primera fila en -Y): estructura metálica galvanizada, tablones de asiento con tinte y pisos de chapa. Laterales planos en x=±1.",
+  "reemplaza": "tribunas del CEF",
+  "muestra": "#2b3a5a",
+  "tinte": true
+ },
+ "aparato_gym": {
+  "nombre": "Banco de pesas",
+  "conjunto": "instituciones",
+  "medidas": [
+   1.0,
+   2.0,
+   1.3
+  ],
+  "tex": 512,
+  "tris": [
+   2400,
+   800,
+   240
+  ],
+  "nota": "Banco de press: estructura de caño negro, tapizado rojo 0xe63946, soportes y barra olímpica con discos (la barra puede ir a lo largo de X, sin pasar de 1,0 m).",
+  "reemplaza": "aparatos del CEF"
+ },
+ "locker": {
+  "nombre": "Lockers (módulo de 1 m)",
+  "conjunto": "instituciones",
+  "medidas": [
+   1.0,
+   0.5,
+   2.0
+  ],
+  "tex": 256,
+  "tris": [
+   1000,
+   380,
+   130
+  ],
+  "nota": "Módulo de 3 columnas × 2 puertas de chapa 0x4a6fa5 con rejillas, manijas, numeritos y zócalo. Frente a -Y.",
+  "reemplaza": "lockers de vestuarios"
+ },
+ "banco_iglesia": {
+  "nombre": "Banco de iglesia",
+  "conjunto": "instituciones",
+  "medidas": [
+   2.0,
+   0.8,
+   0.95
+  ],
+  "tex": 512,
+  "tris": [
+   1500,
+   550,
+   180
+  ],
+  "nota": "Banco de capilla de madera oscura 0x7a4a24: laterales con perfil tallado curvo, respaldo inclinado, reclinatorio.",
+  "reemplaza": "bancos de la capilla"
+ },
+ "altar": {
+  "nombre": "Altar",
+  "conjunto": "instituciones",
+  "medidas": [
+   5.0,
+   2.0,
+   1.0
+  ],
+  "tex": 512,
+  "tris": [
+   1900,
+   650,
+   200
+  ],
+  "nota": "Mesa de altar de piedra clara 0xe9e1d0 con columnas o arcos en el frente, mantel blanco con caída y bordado simple, dos candelabros bajos (dentro de z=1,0 no: dejar candelabros afuera).",
+  "reemplaza": "altar de la capilla"
+ },
+ "cruz": {
+  "nombre": "Cruz de pared",
+  "conjunto": "instituciones",
+  "medidas": [
+   2.0,
+   0.2,
+   2.8
+  ],
+  "tex": 256,
+  "tris": [
+   500,
+   220,
+   90
+  ],
+  "nota": "Cruz latina de madera oscura 0x5b3d22 con cantos trabajados y placa metálica en la unión. Sin figura. Cuelga de la pared.",
+  "reemplaza": "cruz de la capilla",
+  "apoyo": "pared"
+ },
+ "maceta": {
+  "nombre": "Planta en maceta",
+  "conjunto": "instituciones",
+  "medidas": [
+   0.8,
+   0.8,
+   1.1
+  ],
+  "tex": 512,
+  "tris": [
+   2300,
+   780,
+   230
+  ],
+  "nota": "Maceta de terracota 0xb5643a torneada con tierra y planta de hojas anchas (ficus/monstera) hecha con hojas curvas reales (copias que comparten textura).",
+  "reemplaza": "plantas del vivero y halls",
+  "tolerancia": 0.05
+ },
+ "maceta_flores": {
+  "nombre": "Maceta con flores",
+  "conjunto": "instituciones",
+  "medidas": [
+   0.8,
+   0.8,
+   0.9
+  ],
+  "tex": 512,
+  "tris": [
+   2300,
+   780,
+   230
+  ],
+  "nota": "Maceta baja de cemento con planta en flor (geranio/hortensia): follaje compacto y racimos de flores con tinte.",
+  "reemplaza": "plantas del vivero (variante)",
+  "tolerancia": 0.05,
+  "muestra": "#e0457b",
+  "tinte": true
+ },
+ "mesa_vivero": {
+  "nombre": "Mesa de vivero",
+  "conjunto": "instituciones",
+  "medidas": [
+   3.6,
+   1.2,
+   0.8
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   350,
+   120
+  ],
+  "nota": "Mesada de vivero: tablones de madera 0x7a5a3a gastados con borde, patas de tirante y estante inferior de listones.",
+  "reemplaza": "mesas del vivero"
+ },
+ "tobogan": {
+  "nombre": "Tobogán de jardín",
+  "conjunto": "instituciones",
+  "medidas": [
+   4.6,
+   3.2,
+   1.6
+  ],
+  "tex": 512,
+  "tris": [
+   2200,
+   750,
+   230
+  ],
+  "nota": "Juego de jardín de infantes: plataforma amarilla 0xf2c230 con baranda roja 0xe63946, escalerita y tobogán plástico celeste 0x4aa3df con bordes altos y caída suave hacia +X, túnel bajo la plataforma. Todo de cantos muy redondos.",
+  "reemplaza": "tobogán de jardines"
+ },
+ "cubo_goma": {
+  "nombre": "Cubo de goma",
+  "conjunto": "instituciones",
+  "medidas": [
+   0.6,
+   0.6,
+   0.6
+  ],
+  "tex": 128,
+  "tris": [
+   500,
+   220,
+   90
+  ],
+  "nota": "Bloque de goma eva para jardín con cantos muy redondos, costuras y una figura simple en relieve en cada cara (círculo, triángulo, estrella). Con tinte.",
+  "reemplaza": "cubos de jardín",
+  "muestra": "#f2c230",
+  "tinte": true
+ },
+ "pizarron": {
+  "nombre": "Pizarrón",
+  "conjunto": "instituciones",
+  "medidas": [
+   5.0,
+   0.12,
+   1.2
+  ],
+  "tex": 512,
+  "tris": [
+   500,
+   220,
+   90
+  ],
+  "nota": "Pizarrón verde 0x2f5d46 de pared con marco de madera, bandeja con tizas y borrador, restos de tiza y una cuenta escrita suave. Cuelga de la pared (+Y es la pared).",
+  "reemplaza": "pizarrones de escuelas y universidad",
+  "apoyo": "pared"
+ },
+ "cama": {
+  "nombre": "Cama de una plaza",
+  "conjunto": "hogar",
+  "medidas": [
+   1.0,
+   2.05,
+   1.05
+  ],
+  "tex": 512,
+  "tris": [
+   2500,
+   850,
+   250
+  ],
+  "nota": "Cama de departamento (cabecera en +Y): bastidor de madera media con patas, cabecera curva tapizada o de madera a z=1,05, colchón, acolchado con tinte y pliegues que cae a los costados, almohada mullida.",
+  "reemplaza": "cama del departamento",
+  "muestra": "#3b6ea5",
+  "tinte": true
+ },
+ "sofa": {
+  "nombre": "Sillón de dos cuerpos",
+  "conjunto": "hogar",
+  "medidas": [
+   2.2,
+   0.9,
+   1.0
+  ],
+  "tex": 512,
+  "tris": [
+   2700,
+   900,
+   260
+  ],
+  "nota": "Sillón tapizado con tinte: dos almohadones de asiento y dos de respaldo con costuras y leve hundimiento, brazos redondeados, patas de madera cónicas. Frente a -Y.",
+  "reemplaza": "sillón del departamento",
+  "muestra": "#3b6ea5",
+  "tinte": true
+ },
+ "mesa_ratona": {
+  "nombre": "Mesa ratona",
+  "conjunto": "hogar",
+  "medidas": [
+   1.4,
+   0.8,
+   0.53
+  ],
+  "tex": 256,
+  "tris": [
+   1100,
+   420,
+   140
+  ],
+  "nota": "Mesa ratona de madera 0x6b4a2f de cantos curvos con estante de varillas, patas cónicas inclinadas, y encima un libro y un mate con bombilla.",
+  "reemplaza": "mesa ratona del departamento"
+ },
+ "heladera_hogar": {
+  "nombre": "Heladera de casa",
+  "conjunto": "hogar",
+  "medidas": [
+   0.8,
+   0.72,
+   1.7
+  ],
+  "tex": 256,
+  "tris": [
+   1300,
+   480,
+   160
+  ],
+  "nota": "Heladera con freezer arriba, blanca, puertas curvas con juntas, manijas metálicas, imanes y una nota en la puerta.",
+  "reemplaza": "heladera del departamento"
+ },
+ "mesada_cocina": {
+  "nombre": "Mesada con bacha",
+  "conjunto": "hogar",
+  "medidas": [
+   1.6,
+   0.6,
+   1.15
+  ],
+  "tex": 512,
+  "tris": [
+   2100,
+   720,
+   220
+  ],
+  "nota": "Bajo mesada de cocina: tapa de granito a z=.90 con zócalo de azulejo, bacha de acero embutida, grifería monocomando (llega a z=1,15), puertas y cajones con tinte y tiradores, zócalo retirado.",
+  "reemplaza": "mesada del departamento",
+  "muestra": "#e7e2d8",
+  "tinte": true
+ },
+ "cocina": {
+  "nombre": "Cocina a gas",
+  "conjunto": "hogar",
+  "medidas": [
+   0.6,
+   0.6,
+   1.0
+  ],
+  "tex": 512,
+  "tris": [
+   1900,
+   650,
+   200
+  ],
+  "nota": "Cocina de 4 hornallas: rejas de hierro, quemadores, perillas, horno con vidrio opaco y manija, salpicadero a z=1,0; pava arriba si entra en la medida.",
+  "reemplaza": "no existía: hace falta para los interiores reales"
+ },
+ "alacena": {
+  "nombre": "Alacena",
+  "conjunto": "hogar",
+  "medidas": [
+   1.6,
+   0.35,
+   0.7
+  ],
+  "tex": 256,
+  "tris": [
+   700,
+   300,
+   110
+  ],
+  "nota": "Alacena de pared de tres puertas con tinte y tiradores, una con vidrio esmerilado opaco. Cuelga de la pared (+Y).",
+  "reemplaza": "no existía: hace falta para los interiores reales",
+  "apoyo": "pared",
+  "muestra": "#e7e2d8",
+  "tinte": true
+ },
+ "puerta": {
+  "nombre": "Puerta de departamento",
+  "conjunto": "hogar",
+  "medidas": [
+   1.1,
+   0.16,
+   2.12
+  ],
+  "tex": 256,
+  "tris": [
+   1300,
+   480,
+   160
+  ],
+  "nota": "Puerta interior con marco. Base: marco de madera de 8 cm (jambas x=±0.55, cabezal z=2,12). parte(\"hoja\"): hoja placa de .94×2,04×.045 m con molduras, mirilla, picaporte de los dos lados, cerradura y número de placa vacío; la hoja va cerrada en su lugar, con bisagras en x=-0.47,y=0. Hoja con tinte.",
+  "reemplaza": "puerta del departamento",
+  "partes": [
+   "hoja"
+  ],
+  "muestra": "#7a4a2a",
+  "tinte": true
+ },
+ "puerta_edificio": {
+  "nombre": "Puerta de entrada de edificio",
+  "conjunto": "hogar",
+  "medidas": [
+   1.6,
+   0.18,
+   2.5
+  ],
+  "tex": 512,
+  "tris": [
+   2000,
+   700,
+   220
+  ],
+  "nota": "Entrada de edificio argentino: marco de aluminio/hierro negro con paño fijo lateral y luz superior de vidrio (K.vidrio) y parte(\"hoja\") de .95×2,1 m de hierro y vidrio con barral vertical dorado, cerradura y bisagras en x=-0.72,y=0.",
+  "reemplaza": "no existía: hace falta para los interiores reales",
+  "partes": [
+   "hoja"
+  ]
+ },
+ "puerta_vidrio": {
+  "nombre": "Hoja de puerta de local",
+  "conjunto": "hogar",
+  "medidas": [
+   1.2,
+   0.1,
+   2.7
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   350,
+   120
+  ],
+  "nota": "Hoja vidriada de local comercial (K.vidrio con marco de aluminio oscuro fino), barral cromado de los dos lados, zócalo metálico y franja esmerilada de seguridad. Se usan dos enfrentadas para una entrada de 2,4 m. Bisagras en x=-0.60.",
+  "reemplaza": "huecos de entrada sin puerta de todos los locales"
+ },
+ "ascensor_puerta": {
+  "nombre": "Puerta de ascensor",
+  "conjunto": "hogar",
+  "medidas": [
+   1.5,
+   0.3,
+   2.4
+  ],
+  "tex": 256,
+  "tris": [
+   1300,
+   480,
+   160
+  ],
+  "nota": "Frente de ascensor en el palier: marco de acero ancho, indicador de piso con luz propia, botonera al costado derecho, y partes \"hoja_i\" y \"hoja_d\": dos hojas corredizas de acero de .5×2,05 m que se abren hacia los lados.",
+  "reemplaza": "no existía: hace falta para los interiores reales",
+  "partes": [
+   "hoja_i",
+   "hoja_d"
+  ]
+ },
+ "ascensor_cabina": {
+  "nombre": "Cabina de ascensor",
+  "conjunto": "hogar",
+  "medidas": [
+   1.7,
+   1.6,
+   2.5
+  ],
+  "tex": 512,
+  "tris": [
+   1700,
+   600,
+   190
+  ],
+  "nota": "Interior de cabina (abierta en -Y, sin pared delantera): paredes de acero y madera, espejo atrás (material metálico muy pulido), pasamanos, botonera con números, piso de goma, techo con luces. Las caras que se ven son las de ADENTRO.",
+  "reemplaza": "no existía: hace falta para los interiores reales"
+ },
+ "baranda": {
+  "nombre": "Baranda (módulo de 1 m)",
+  "conjunto": "hogar",
+  "medidas": [
+   1.0,
+   0.06,
+   1.0
+  ],
+  "tex": 128,
+  "tris": [
+   600,
+   260,
+   100
+  ],
+  "nota": "Módulo de baranda de escalera y balcón: pasamanos de madera, parantes y barrotes verticales de hierro negro. Encaja con otros a los lados (pasamanos cortado plano en x=±0.5). El juego lo inclina en las escaleras: los verticales deben ser verticales.",
+  "reemplaza": "no existía: hace falta para los interiores reales"
+ },
+ "buzones": {
+  "nombre": "Buzones",
+  "conjunto": "hogar",
+  "medidas": [
+   0.9,
+   0.16,
+   0.6
+  ],
+  "tex": 256,
+  "tris": [
+   800,
+   320,
+   110
+  ],
+  "nota": "Panel de 12 buzones metálicos con ranura, cerradura y etiqueta de departamento (1A–4C). Cuelga de la pared (+Y).",
+  "reemplaza": "no existía: hace falta para los interiores reales",
+  "apoyo": "pared"
+ },
+ "portero": {
+  "nombre": "Portero eléctrico",
+  "conjunto": "hogar",
+  "medidas": [
+   0.16,
+   0.05,
+   0.3
+  ],
+  "tex": 256,
+  "tris": [
+   600,
+   260,
+   100
+  ],
+  "nota": "Portero eléctrico de chapa de acero con parlante perforado, camarita, botones con etiqueta iluminada por departamento. Cuelga de la pared (+Y).",
+  "reemplaza": "no existía: hace falta para los interiores reales",
+  "apoyo": "pared"
+ },
+ "inodoro": {
+  "nombre": "Inodoro",
+  "conjunto": "hogar",
+  "medidas": [
+   0.4,
+   0.68,
+   0.8
+  ],
+  "tex": 256,
+  "tris": [
+   1700,
+   600,
+   190
+  ],
+  "nota": "Inodoro con mochila (mochila en +Y): loza blanca de curvas continuas, asiento y tapa cerrada, botón cromado.",
+  "reemplaza": "no existía: hace falta para los interiores reales"
+ },
+ "lavatorio": {
+  "nombre": "Lavatorio con pie",
+  "conjunto": "hogar",
+  "medidas": [
+   0.6,
+   0.48,
+   1.05
+  ],
+  "tex": 256,
+  "tris": [
+   1500,
+   550,
+   180
+  ],
+  "nota": "Lavatorio de loza con columna, cuenco cóncavo real, grifería cromada (llega a z=1,05), sopapa, jabón. Pared en +Y.",
+  "reemplaza": "no existía: hace falta para los interiores reales"
+ },
+ "ducha": {
+  "nombre": "Ducha",
+  "conjunto": "hogar",
+  "medidas": [
+   0.9,
+   0.9,
+   2.1
+  ],
+  "tex": 512,
+  "tris": [
+   1700,
+   600,
+   190
+  ],
+  "nota": "Receptáculo de ducha de loza, mampara de vidrio (K.vidrio) con perfiles cromados en -Y, columna con duchador y canillas sobre la pared +Y (con azulejos en los dos lados que dan a pared: +Y y -X).",
+  "reemplaza": "no existía: hace falta para los interiores reales"
+ },
+ "placard": {
+  "nombre": "Placard",
+  "conjunto": "hogar",
+  "medidas": [
+   1.6,
+   0.6,
+   2.1
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   350,
+   120
+  ],
+  "nota": "Ropero de dos puertas corredizas y cajones: melamina madera clara y blanca, tiradores embutidos, zócalo.",
+  "reemplaza": "no existía: hace falta para los interiores reales"
+ },
+ "mesa_luz": {
+  "nombre": "Mesa de luz con velador",
+  "conjunto": "hogar",
+  "medidas": [
+   0.45,
+   0.4,
+   1.0
+  ],
+  "tex": 256,
+  "tris": [
+   1300,
+   480,
+   160
+  ],
+  "nota": "Mesita de madera con un cajón a z=.55 y velador encendido (pantalla de tela con luz propia cálida), libro y vaso.",
+  "reemplaza": "no existía: hace falta para los interiores reales"
+ },
+ "lampara_techo": {
+  "nombre": "Lámpara de techo",
+  "conjunto": "hogar",
+  "medidas": [
+   0.5,
+   0.5,
+   0.7
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   350,
+   120
+  ],
+  "nota": "Lámpara colgante: florón contra el techo (z=.7), cable y pantalla redonda con luz propia abajo.",
+  "reemplaza": "no existía: hace falta para los interiores reales",
+  "apoyo": "aire"
+ },
+ "cortina": {
+  "nombre": "Cortinas",
+  "conjunto": "hogar",
+  "medidas": [
+   1.8,
+   0.16,
+   2.3
+  ],
+  "tex": 512,
+  "tris": [
+   1300,
+   480,
+   160
+  ],
+  "nota": "Barral de madera con dos paños de cortina recogidos a los costados (pliegues ondulados reales, tela con tinte), dejando libre el centro de 1,0 m. Cuelga de la pared (+Y).",
+  "reemplaza": "no existía: hace falta para los interiores reales",
+  "apoyo": "pared",
+  "muestra": "#c9b79a",
+  "tinte": true
+ },
+ "mueble_tv": {
+  "nombre": "Mueble con televisor",
+  "conjunto": "hogar",
+  "medidas": [
+   1.6,
+   0.42,
+   1.3
+  ],
+  "tex": 512,
+  "tris": [
+   1600,
+   580,
+   190
+  ],
+  "nota": "Rack bajo de madera con patas y televisor de 43 pulgadas encendido (paisaje dibujado con PIL, luz propia), consola, libros y plantita.",
+  "reemplaza": "no existía: hace falta para los interiores reales"
+ },
+ "ventana": {
+  "nombre": "Ventana corrediza",
+  "conjunto": "fachadas",
+  "medidas": [
+   1.69,
+   0.2,
+   1.8
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   340,
+   90
+  ],
+  "nota": "Ventana de departamento de dos hojas corredizas con marco blanco #f4f4f2 de aluminio, travesaño fino al 40 % de arriba, cortina de enrollar (persiana) levantada a distinto nivel arriba, reveal y alféizar moldurado #e4e2dc que sobresale abajo (1,69 m de ancho; el marco mide 1,56×1,65). Se apoya en la pared: la cara de atrás (y máximo) queda contra la fachada. El vidrio es K.vidrio_opaco oscuro con reflejo (nunca transparente) y solo mira hacia afuera.",
+  "reemplaza": "ventana pintada del estilo de fachada 0",
+  "apoyo": "pared"
+ },
+ "ventana_angosta": {
+  "nombre": "Ventana angosta",
+  "conjunto": "fachadas",
+  "medidas": [
+   1.32,
+   0.2,
+   1.62
+  ],
+  "tex": 256,
+  "tris": [
+   800,
+   320,
+   90
+  ],
+  "nota": "Ventana de abrir de dos hojas con marco blanco #f4f4f2, travesaño, banderola y alféizar #e4e2dc. Va de a pares detrás de una baranda. Se apoya en la pared: la cara de atrás (y máximo) queda contra la fachada. El vidrio es K.vidrio_opaco oscuro con reflejo (nunca transparente) y solo mira hacia afuera.",
+  "reemplaza": "ventanas pintadas del estilo de fachada 1",
+  "apoyo": "pared"
+ },
+ "balcon": {
+  "nombre": "Balcón francés",
+  "conjunto": "fachadas",
+  "medidas": [
+   3.56,
+   0.55,
+   0.75
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   380,
+   110
+  ],
+  "nota": "Balcón angosto: losa fina de hormigón moldurada (.55 m de vuelo, .12 m de alto) y baranda de hierro oscuro #2f3338 de barrotes verticales finos con pasamanos plano; 2 macetas alargadas con plantas en la losa. Se apoya en la pared: la cara de atrás (y máximo) queda contra la fachada. El vidrio es K.vidrio_opaco oscuro con reflejo (nunca transparente) y solo mira hacia afuera.",
+  "reemplaza": "baranda pintada del estilo de fachada 1",
+  "apoyo": "pared"
+ },
+ "ventana_corrida": {
+  "nombre": "Ventana corrida (módulo de 1 m)",
+  "conjunto": "fachadas",
+  "medidas": [
+   1.0,
+   0.16,
+   1.76
+  ],
+  "tex": 256,
+  "tris": [
+   500,
+   220,
+   60
+  ],
+  "nota": "Módulo de ventana corrida de oficina: antepecho y dintel de aluminio claro #e9e9e6, montante vertical en un costado, vidrio con reflejo y cortina veneciana parcial detrás (pintada). Empalma con otro igual a los lados (x=±0.5 planos). Se apoya en la pared: la cara de atrás (y máximo) queda contra la fachada. El vidrio es K.vidrio_opaco oscuro con reflejo (nunca transparente) y solo mira hacia afuera.",
+  "reemplaza": "ventana pintada del estilo de fachada 2",
+  "apoyo": "pared"
+ },
+ "ventana_postigos": {
+  "nombre": "Ventana con postigos",
+  "conjunto": "fachadas",
+  "medidas": [
+   2.15,
+   0.2,
+   1.4
+  ],
+  "tex": 256,
+  "tris": [
+   1000,
+   380,
+   100
+  ],
+  "nota": "Ventana de casa: marco de madera marrón #7a5a44, dos hojas con cuarterones, alféizar de ladrillo o piedra y dos postigos de madera verdes #6b8e5a con tablillas abiertos contra la pared, con sus trabas. Se apoya en la pared: la cara de atrás (y máximo) queda contra la fachada. El vidrio es K.vidrio_opaco oscuro con reflejo (nunca transparente) y solo mira hacia afuera.",
+  "reemplaza": "ventana pintada del estilo de fachada 3",
+  "apoyo": "pared"
+ },
+ "vidriera": {
+  "nombre": "Vidriera de local (módulo de 4 m)",
+  "conjunto": "fachadas",
+  "medidas": [
+   4.0,
+   1.0,
+   4.2
+  ],
+  "tex": 1024,
+  "tris": [
+   2300,
+   800,
+   200
+  ],
+  "nota": "Frente de local comercial: toldo de lona a rayas (color con tinte y blanco) de .95 m de vuelo con estructura de caño y volado festoneado, con su borde alto a z=4,1 y el bajo a z≈3,3; vidriera grande de 2,1×2,45 m (x de -1,78 a .32) con marco claro y, detrás del vidrio, exhibición pintada (maniquí no: cajas, productos, estantes iluminados); puerta de vidrio cerrada de 1,19×2,3 m (x de .59 a 1.78) con manija; zócalo gris oscuro #4b4f55; faja para el nombre vacía; aplique de luz. Fondo de pared claro #efece6. Empalma con otro igual a los lados (x=±2 planos). Se apoya en la pared: la cara de atrás (y máximo) queda contra la fachada. El vidrio es K.vidrio_opaco oscuro con reflejo (nunca transparente) y solo mira hacia afuera.",
+  "reemplaza": "vidrieras pintadas de los locales de planta baja (4 colores de toldo)",
+  "muestra": "#c0392b",
+  "apoyo": "pared",
+  "tinte": true
+ },
+ "aire_acondicionado": {
+  "nombre": "Aire acondicionado",
+  "conjunto": "fachadas",
+  "medidas": [
+   0.88,
+   0.38,
+   0.66
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   340,
+   90
+  ],
+  "nota": "Unidad exterior de split: gabinete blanco de cantos redondeados, rejilla circular con ventilador, aletas laterales, ménsulas de hierro y caños aislados que entran a la pared. Se apoya en la pared: la cara de atrás (y máximo) queda contra la fachada. El vidrio es K.vidrio_opaco oscuro con reflejo (nunca transparente) y solo mira hacia afuera.",
+  "reemplaza": "no existía: vida en las fachadas",
+  "apoyo": "pared"
+ },
+ "tanque_agua": {
+  "nombre": "Tanque de agua",
+  "conjunto": "fachadas",
+  "medidas": [
+   1.5,
+   1.5,
+   2.0
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   340,
+   90
+  ],
+  "nota": "Tanque de agua de techo: base de hormigón y perfiles, tanque de polietileno con nervaduras circulares y tapa, cañerías. Se ve de abajo y de lejos.",
+  "reemplaza": "cajas grises de los techos"
+ },
+ "equipo_techo": {
+  "nombre": "Equipo de techo",
+  "conjunto": "fachadas",
+  "medidas": [
+   2.4,
+   1.8,
+   1.6
+  ],
+  "tex": 256,
+  "tris": [
+   900,
+   340,
+   90
+  ],
+  "nota": "Equipo de climatización de techo: gabinete gris claro con rejillas laterales, dos ventiladores arriba, base de perfiles y conductos.",
+  "reemplaza": "cajas grises de los techos"
+ },
+ "gorra": {
+  "nombre": "Gorra",
+  "conjunto": "personajes",
+  "medidas": [
+   0.88,
+   1.08,
+   0.47
+  ],
+  "tex": 256,
+  "tris": [
+   1300,
+   480,
+   160
+  ],
+  "nota": "Gorra de empleado de 6 gajos con costuras, botón, visera curva hacia -Y y parche frontal claro vacío. Tela con tinte. Origen = CENTRO de la bola (radio 0,70 m). Los ojos están adelante (-Y); el accesorio tiene que apoyar sobre la esfera sin hundirse ni flotar.",
+  "reemplaza": "gorra",
+  "base": 0.54,
+  "muestra": "#d4202b",
+  "bola": true,
+  "apoyo": "aire",
+  "centrado": false,
+  "tinte": true
+ },
+ "gorro_chef": {
+  "nombre": "Gorro de cocinero",
+  "conjunto": "personajes",
+  "medidas": [
+   0.7,
+   0.7,
+   0.95
+  ],
+  "tex": 256,
+  "tris": [
+   1300,
+   480,
+   160
+  ],
+  "nota": "Gorro de cocinero blanco: banda lisa y copa alta plegada e inflada. Origen = CENTRO de la bola (radio 0,70 m). Los ojos están adelante (-Y); el accesorio tiene que apoyar sobre la esfera sin hundirse ni flotar.",
+  "reemplaza": "gorro de cocinero",
+  "base": 0.59,
+  "bola": true,
+  "apoyo": "aire",
+  "centrado": false
+ },
+ "gorra_policial": {
+  "nombre": "Gorra policial",
+  "conjunto": "personajes",
+  "medidas": [
+   0.9,
+   1.06,
+   0.36
+  ],
+  "tex": 256,
+  "tris": [
+   1300,
+   480,
+   160
+  ],
+  "nota": "Gorra policial de plato: copa ancha con tinte, banda, visera negra charolada hacia -Y, insignia dorada genérica y cordón. Origen = CENTRO de la bola (radio 0,70 m). Los ojos están adelante (-Y); el accesorio tiene que apoyar sobre la esfera sin hundirse ni flotar.",
+  "reemplaza": "gorra policial",
+  "base": 0.52,
+  "muestra": "#14213d",
+  "bola": true,
+  "apoyo": "aire",
+  "centrado": false,
+  "tinte": true
+ },
+ "birrete": {
+  "nombre": "Birrete",
+  "conjunto": "personajes",
+  "medidas": [
+   0.92,
+   0.92,
+   0.32
+  ],
+  "tex": 256,
+  "tris": [
+   700,
+   300,
+   110
+  ],
+  "nota": "Birrete de graduación negro: casquete, tablero con canto y botón, borla dorada colgando. Origen = CENTRO de la bola (radio 0,70 m). Los ojos están adelante (-Y); el accesorio tiene que apoyar sobre la esfera sin hundirse ni flotar.",
+  "reemplaza": "birrete",
+  "base": 0.52,
+  "bola": true,
+  "apoyo": "aire",
+  "centrado": false
+ },
+ "cofia": {
+  "nombre": "Cofia de enfermería",
+  "conjunto": "personajes",
+  "medidas": [
+   0.62,
+   0.6,
+   0.34
+  ],
+  "tex": 256,
+  "tris": [
+   800,
+   320,
+   110
+  ],
+  "nota": "Cofia blanca almidonada con pliegue frontal y cruz roja. Origen = CENTRO de la bola (radio 0,70 m). Los ojos están adelante (-Y); el accesorio tiene que apoyar sobre la esfera sin hundirse ni flotar.",
+  "reemplaza": "cofia",
+  "base": 0.55,
+  "bola": true,
+  "apoyo": "aire",
+  "centrado": false
+ },
+ "monio": {
+  "nombre": "Moño",
+  "conjunto": "personajes",
+  "medidas": [
+   0.46,
+   0.2,
+   0.28
+  ],
+  "tex": 128,
+  "tris": [
+   700,
+   300,
+   110
+  ],
+  "nota": "Moño de tela con pliegues y nudo, con tinte, pegado al frente de la bola a z=-0.266 (centro del moño en y≈-0.68). Origen = CENTRO de la bola (radio 0,70 m). Los ojos están adelante (-Y); el accesorio tiene que apoyar sobre la esfera sin hundirse ni flotar.",
+  "reemplaza": "moño",
+  "base": -0.406,
+  "muestra": "#d5321f",
+  "bola": true,
+  "apoyo": "aire",
+  "centrado": false,
+  "tinte": true
+ },
+ "anteojos": {
+  "nombre": "Anteojos",
+  "conjunto": "personajes",
+  "medidas": [
+   0.9,
+   0.62,
+   0.42
+  ],
+  "tex": 128,
+  "tris": [
+   900,
+   360,
+   130
+  ],
+  "nota": "Anteojos de armazón negro de marco redondo que rodean los ojos de la countryball SIN taparlos (sin cristales), con puente y patillas que acompañan la esfera. Los ojos son elipsoides blancos de ~.2 m de radio. Origen = CENTRO de la bola (radio 0,70 m). Los ojos están adelante (-Y); el accesorio tiene que apoyar sobre la esfera sin hundirse ni flotar.",
+  "reemplaza": "anteojos",
+  "base": 0.0,
+  "tolerancia": 0.12,
+  "bola": true,
+  "apoyo": "aire",
+  "centrado": false
+ }
+}
