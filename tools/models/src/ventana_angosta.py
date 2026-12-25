@@ -79,6 +79,14 @@ def inglete(N, p, x, z, sz=1, ancho=.056):
     return y_(N, cerca_de(N, N.mat('SUBTRACT', dx, dz), 0, .0022), N.rango(dx, ancho, ancho + .002, 1, 0), N.rango(dz, ancho, ancho + .002, 1, 0))
 
 
+def franja(N, v, a, b): return y_(N, N.rango(v, a - .0015, a + .0015, 0, 1), N.rango(v, b - .0015, b + .0015, 1, 0))
+def mancha(N, p, x, z, w, h):
+    """rectángulo de borde suave en el frente (sombra de contacto de un herraje)"""
+    return y_(N, N.rango(N.mat('ABSOLUTE', N.mat('SUBTRACT', p[0], x)), w / 2 - .003, w / 2 + .004, 1, 0), N.rango(N.mat('ABSOLUTE', N.mat('SUBTRACT', p[2], z)), h / 2 - .003, h / 2 + .004, 1, 0))
+def borde_hoja(N, p, z0, z1, f=.9):
+    """sombra del encuentro con el marco sobre el canto de afuera de una hoja"""
+    return y_(N, o_(N, N.rango(p[0], XO + .002, XO + .008, 1, 0), N.rango(p[2], z0 + .002, z0 + .008, 1, 0), N.rango(p[2], z1 - .008, z1 - .002, 0, 1)), f)
+
 def revoque(K):
     def f(N):
         a = lin(0xe4e2dc); p = N.xyz(N.pos()); m = N.ruido(4, 5, .65); g = N.ruido(70, 3, .7); x = N.mat('ABSOLUTE', p[0])
@@ -88,6 +96,9 @@ def revoque(K):
         chorro = y_(N, N.rango(N.ruido(1, 3, .6, 0, N.coord((26, 26, 2.2))), .5, .72), N.rango(x, .46, .62), N.rango(p[2], .062, .047, 0, 1))
         col = N.mezcla(N.mat('MULTIPLY', chorro, .4), col, lin(0x9a968b)); col = N.mezcla(N.mat('MULTIPLY', o_(N, junta, got), .75), col, lin(0x8f8c83))
         col = N.mezcla(N.mat('MULTIPLY', N.borde(.005), .3), col, mezcla(a, (1, 1, 1), .45))
+        # canto matado en las testas: un filo claro donde dobla la moldura
+        testa = o_(N, y_(N, N.rango(x, AW - .007, AW - .002, 0, 1), N.rango(p[2], .2, .21, 1, 0)), y_(N, N.rango(x, .633, .638, 0, 1), N.rango(p[2], 1.58, 1.59, 0, 1)))
+        col = N.mezcla(N.mat('MULTIPLY', testa, .45), col, mezcla(a, (1, 1, 1), .6))
         # sombra bajo la nariz del alféizar y bajo el vuelo del guardapolvo
         bajo = y_(N, N.rango(p[2], .057, .063, 1, 0), N.rango(p[2], .000, .062, .5, 1))
         arr = y_(N, N.rango(p[2], 1.50, 1.53, 0, 1), N.rango(p[2], 1.585, 1.590, 1, 0))
@@ -159,12 +170,18 @@ def moldura(K, P, mat, nombre, uv, det=CM, suave=48):
 
 def modelo(K):
     blanco = 0xf4f4f2
-    al_marco = pintado(K, 'alu_marco', blanco, lineas=lambda N, p: o_(N, inglete(N, p, -MW, Z0), y_(N, cerca_de(N, N.mat('ABSOLUTE', p[0]), .30, .020), cerca_de(N, p[2], Z0 + .018, .003))))
-    al_hoja = pintado(K, 'alu_hoja', blanco, .3, lineas=lambda N, p: o_(N, inglete(N, p, XO, ZH0, 1, PB + .001), inglete(N, p, XO, ZH1, -1, PB + .001)))
-    al_band = pintado(K, 'alu_band', blanco, .3, lineas=lambda N, p: o_(N, inglete(N, p, XO, ZC0, 1, PB - .008), inglete(N, p, XO, ZC1, -1, PB - .008)))
+    al_marco = pintado(K, 'alu_marco', blanco, lineas=lambda N, p: o_(N, inglete(N, p, -MW, Z0), y_(N, o_(N, y_(N, franja(N, p[0], -HI - .007, -HI + .002), N.rango(p[2], ZB - .008, ZB, 0, 1)), y_(N, o_(N, franja(N, p[2], ZB - .007, ZB + .002), franja(N, p[2], ZU - .002, ZU + .007)), N.rango(p[0], -HI - .008, -HI, 0, 1))), .55)))
+    al_hoja = pintado(K, 'alu_hoja', blanco, .3, lineas=lambda N, p: o_(N, inglete(N, p, XO, ZH0, 1, PB + .001), inglete(N, p, XO, ZH1, -1, PB + .001), borde_hoja(N, p, ZH0, ZH1),
+        y_(N, o_(N, mancha(N, p, XO + .006, ZH0 + .125, .034, .092), mancha(N, p, XO + .006, ZH1 - .135, .034, .092)), .5)))
+    al_band = pintado(K, 'alu_band', blanco, .3, lineas=lambda N, p: o_(N, inglete(N, p, XO, ZC0, 1, PB - .008), inglete(N, p, XO, ZC1, -1, PB - .008), borde_hoja(N, p, ZC0, ZC1),
+        y_(N, o_(N, mancha(N, p, 0, ZC1 - .025, .118, .036), mancha(N, p, -.36, ZC0 + .001, .084, .030)), .55)))
     al_liso = pintado(K, 'alu_liso', blanco, .32)
-    al_tapa = pintado(K, 'alu_tapa', 0xe9e9e5, .34)
+    al_tapa = pintado(K, 'alu_tapa', 0xe9e9e5, .34, lineas=lambda N, p: N.mat('MULTIPLY', o_(N, N.rango(N.mat('ABSOLUTE', p[0]), .0095, .0135, 0, 1), y_(N, cerca_de(N, p[0], .008, .003), .5)), .6))
     al_gota = pintado(K, 'alu_gota', 0xd4d4ce, .38)
+    # tapitas de desagüe: la ranura oscura abajo
+    al_des = pintado(K, 'alu_desague', 0xdcdcd6, .38, lineas=lambda N, p: y_(N, N.rango(p[2], Z0 + .0215, Z0 + .0235, 1, 0), N.rango(N.mat('ABSOLUTE', p[0]), .278, .282, 0, 1), N.rango(N.mat('ABSOLUTE', p[0]), .318, .322, 1, 0)))
+    # bisagras: la ranura entre los dos nudillos
+    bis = K.material('bisagra', lambda N: (lambda p: dict(color=N.mezcla(o_(N, cerca_de(N, p[2], ZH0 + .13, .003), cerca_de(N, p[2], ZH1 - .13, .003), cerca_de(N, N.mat('ABSOLUTE', p[0]), .36, .003)), lin(0xa4a9ad), lin(0x35383b)), rug=.3, metal=.55))(N.xyz(N.pos())))
     goma = K.goma(0x24262a); piedra = revoque(K); fondo = K.liso(0x2c2f33, rug=.8)
     herraje = K.liso(0x3a3d41, rug=.45); gris = K.liso(0xb9bdc0, rug=.34, metal=.55)
     vid = vidrio_img()
@@ -177,14 +194,13 @@ def modelo(K):
 
     # ================= MARCO =================
     jamba = [lambda p: (0, p[1], Z1 - p[0]), lambda p: (-MW + p[0], p[1], Z1 - p[0]), lambda p: (-MW + p[0], p[1], Z0 + p[0]), lambda p: (0, p[1], Z0 + p[0])]
-    o = barrido(K, [(0, AF), (0, FM + .004)], jamba[1:3], piedra, 'mocheta', uv=.7); K.espejo(o)
+    o = barrido(K, [(0, AF), (0, FM + .004)], jamba[1:3], piedra, 'mocheta', uv=.55); K.espejo(o)
     o = barrido(K, [(0, FM + .004), (.004, FM), (.043, FM), (.047, FM + .003), (.050, FM + .008), (.050, .020)], jamba, al_marco, 'marco', uv=1.05); K.espejo(o)
     # fondo oscuro detrás de las juntas
     o = plano(K, [(-HI, .019, ZB), (0, .019, ZB), (0, .019, ZU), (-HI, .019, ZU)], fondo, 'fondo', .1); K.espejo(o)
     # travesaño de la banderola (con su canal de goterón)
     PT = [(.020, TT), (FM + .001, TT), (FM - .004, TT - .005), (FM - .004, -TT + .008), (FM - .008, -TT + .004), (FM - .006, -TT), (.020, -TT)]
     o = barrido(K, PT, [lambda p: (-HI, p[0], ZT + p[1]), lambda p: (0, p[0], ZT + p[1])], al_liso, 'travesano', inv=True, uv=.9); K.espejo(o)
-    t = K.pieza([(-HI + .0005, y, ZT + z) for y, z in PT], [tuple(range(len(PT)))], al_liso, uvs=[[(y, z) for y, z in PT]], nombre='travesano_testa', detalle=CM, uv=.8); orientar(t, (0, .0, ZT)); K.espejo(t)
 
     # ================= HOJAS DE ABRIR (la derecha es la izquierda reflejada) =================
     def par(o): K.espejo(o); return o
@@ -208,14 +224,14 @@ def modelo(K):
         t = K.pieza([(x, y, z) for y, z in PB_], [tuple(range(len(PB_)))], al_gota, uvs=[[(y, z) for y, z in PB_]], nombre=nom, detalle=CERCA, uv=.8); orientar(t, ((xa + xb) / 2, HY - .008, zb + .012)); par(t)
     # tapajunta central y manija (va sobre la hoja derecha)
     boton(K, (0, HY, (ZH0 + ZH1) / 2), .030, ZH1 - ZH0 - .004, .008, al_tapa, 'tapajunta', CM)
-    boton(K, (.034, HY, .690), .028, .085, .009, al_tapa, 'roseta')
-    boton(K, (.034, HY - .009, .700), .014, .032, .016, gris, 'cuello')
-    boton(K, (.034, HY - .022, .650), .019, .125, .012, herraje, 'manija')
+    boton(K, (.036, HY, .694), .032, .092, .008, gris, 'roseta')
+    boton(K, (.036, HY - .008, .706), .016, .030, .016, herraje, 'cuello')
+    o = K.cil(.0105, .128, (.036, HY - .030, .590), herraje, seg=6, b=0, nombre='manija', detalle=CM, uv=2.2, suave=62)
     # bisagras
-    o = boton(K, (XO + .001, HY, ZH0 + .13), .017, .080, .012, gris, 'bisagra'); K.copias(o, [(0, 0, ZH1 - ZH0 - .26)]); K.espejo(o)
+    o = K.cil(.0095, .082, (XO + .002, HY - .007, ZH0 + .089), bis, seg=6, b=0, nombre='bisagra', detalle=CERCA, uv=2.2, suave=62); K.copias(o, [(0, 0, ZH1 - ZH0 - .26)]); K.espejo(o)
 
     # tapitas de desagüe del marco
-    o = boton(K, (-.30, FM, Z0 + .024), .058, .015, .005, al_gota, 'desague'); K.copias(o, [(.60, 0, 0)])
+    o = boton(K, (-.30, FM, Z0 + .024), .058, .016, .005, al_des, 'desague'); K.copias(o, [(.60, 0, 0)])
 
     # ================= BANDEROLA (abatible) =================
     pb = PB - .009
@@ -226,18 +242,20 @@ def modelo(K):
     vidrio(K, vid, XO + pb - .002, -XO - pb + .002, ZC0 + pb - .002, ZC1 - pb + .002, 'vidrio_b')
     boton(K, (0, HY, ZC1 - .021), .105, .024, .010, herraje, 'pestillo')
     boton(K, (0, HY - .010, ZC1 - .030), .022, .026, .010, gris, 'tirador')
-    o = boton(K, (-.36, HY, ZC0 + .004), .070, .018, .010, gris, 'bisagra_b'); K.copias(o, [(.72, 0, 0)])
+    o = K.cil(.0085, .072, (-.396, HY - .006, ZC0 + .003), bis, eje='X', seg=6, b=0, nombre='bisagra_b', detalle=CERCA, uv=2.2, suave=62); K.copias(o, [(.72, 0, 0)])
 
     # ================= NIVEL LEJANO (armado aparte) =================
     # de lejos las juntas entre marco, hojas y travesaño van dibujadas en el plano blanco
     ax = lambda N, p: N.mat('ABSOLUTE', N.mat('SUBTRACT', p[0], LEJOS.x))
-    al_lejos = pintado(K, 'alu_lejos', blanco, .34, lineas=lambda N, p: N.mat('MULTIPLY', o_(N, cerca_de(N, p[2], ZT - TT - .004, .006), cerca_de(N, p[2], ZT + TT, .005),
-        y_(N, cerca_de(N, ax(N, p), 0, .006), N.rango(p[2], ZT - .03, ZT - .02, 1, 0)), cerca_de(N, ax(N, p), HI - .005, .006)), .55))
+    al_lejos = pintado(K, 'alu_lejos', blanco, .34, lineas=lambda N, p: o_(N,
+        y_(N, o_(N, cerca_de(N, p[2], ZT - TT - .006, .011), cerca_de(N, p[2], ZT + TT + .004, .010), cerca_de(N, p[2], ZB + .006, .010), cerca_de(N, p[2], ZU - .006, .010),
+            y_(N, cerca_de(N, ax(N, p), .016, .008), N.rango(p[2], ZT - .03, ZT - .02, 1, 0)), cerca_de(N, ax(N, p), HI - .007, .010)), 1),
+        mancha(N, p, LEJOS.x + .036, .655, .034, .140), mancha(N, p, LEJOS.x, ZC1 - .022, .12, .036)))
     lejano(K, piedra, al_liso, al_lejos)
 
     K.ao = .09; K.fuerza_ao = .85
     K.vista('frente', (0, -3.3, .82), (0, 0, .81), 30)
-    K.vista('herrajes', (.40, -.95, 1.25), (-.02, 0, 1.02), 34)
+    K.vista('herrajes', (.50, -.90, 1.00), (-.01, 0, .77), 34)
     K.vista('alfeizar', (-1.15, -1.00, -.12), (-.42, 0, .15), 30)
     K.vista('banderola', (-.85, -1.20, 1.15), (-.22, 0, 1.38), 32)
 
@@ -248,7 +266,7 @@ def lejano(K, piedra, al, al_f):
         K.P[o.name]['cop'] = Lugares([T(-LEJOS.x)] + ([S @ T(-LEJOS.x)] if espejo else []))
     def liston(x0, x1, z0, z1, y, nom, m, uv):
         aparte(plano(K, [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], m, nom, uv, LEJANO))
-    liston(-HI, HI, ZB, ZU, GY + .002, 'l_fondo', al_f, .6)
+    liston(-HI, HI, ZB, ZU, GY + .002, 'l_fondo', al_f, .5)
     liston(XO + PB - .004, -XO - PB + .004, ZV - .014, ZV + .014, HY, 'l_fino', al, .35)
     jamba = [lambda p: (0, p[1], Z1 - p[0]), lambda p: (-MW + p[0], p[1], Z1 - p[0]), lambda p: (-MW + p[0], p[1], Z0 + p[0]), lambda p: (0, p[1], Z0 + p[0])]
     aparte(barrido(K, [(0, AF), (0, FM), (.050, FM), (.050, GY + .002)], jamba, al, 'l_marco', uv=.4, det=LEJANO), True)
@@ -264,7 +282,7 @@ def boton(K, en, w, h, f, mat, nombre, det=CERCA):
     x, y, z = en; a, b, c = w / 2, h / 2, min(w * .22, .004)
     V = [(x - a, y, z - b), (x + a, y, z - b), (x + a, y, z + b), (x - a, y, z + b), (x - a + c, y - f, z - b + c), (x + a - c, y - f, z - b + c), (x + a - c, y - f, z + b - c), (x - a + c, y - f, z + b - c)]
     F = [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-    return K.pieza(V, F, mat, uvs=[[(V[k][0], V[k][2] + V[k][1]) for k in fa] for fa in F], nombre=nombre, detalle=det, uv=.9, suave=30)
+    return K.pieza(V, F, mat, uvs=[[(V[k][0], V[k][2] + V[k][1]) for k in fa] for fa in F], nombre=nombre, detalle=det, uv=1.8, suave=30)
 
 def orientar(o, centro):
     c = Vector(centro); me = o.data
