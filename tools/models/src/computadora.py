@@ -17,88 +17,117 @@ def Pm(x, y, z):
 def fix(o):
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return o
 
-def escritorio_img(W=640, H=360):
-    """escritorio simple (sin marcas): fondo azul, íconos, una ventana con planilla y barra de tareas"""
-    s = 2; im = Image.new('RGB', (W * s, H * s)); d = ImageDraw.Draw(im)
-    f = lambda n, b=False: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf' % ('-Bold' if b else ''), int(n * s))
-    A, B = np.array((18, 56, 104), 'f4'), np.array((46, 128, 168), 'f4')
-    gy, gx = np.mgrid[0:H * s, 0:W * s]; t = np.clip((gx / (W * s) * .55 + (1 - gy / (H * s)) * .45), 0, 1)[..., None]
-    base = (A * (1 - t) + B * t)
-    cx, cy = W * s * .78, H * s * .30; r = np.sqrt(((gx - cx) / (W * s * .6)) ** 2 + ((gy - cy) / (H * s * .8)) ** 2)
-    base = base + np.clip(1 - r, 0, 1)[..., None] ** 2 * np.array((50, 70, 60), 'f4')
-    im = Image.fromarray(np.clip(base, 0, 255).astype('u1')); d = ImageDraw.Draw(im)
-    # íconos de la izquierda
-    def icono(x, y, tipo, nombre):
-        x, y = x * s, y * s
-        if tipo == 'carpeta':
-            d.rounded_rectangle((x + 2 * s, y + 6 * s, x + 28 * s, y + 28 * s), 3 * s, fill=(238, 190, 70)); d.rounded_rectangle((x + 2 * s, y + 3 * s, x + 14 * s, y + 10 * s), 2 * s, fill=(214, 164, 52)); d.rectangle((x + 2 * s, y + 10 * s, x + 28 * s, y + 13 * s), fill=(252, 214, 110))
-        elif tipo == 'hoja':
-            d.polygon([(x + 6 * s, y + 2 * s), (x + 20 * s, y + 2 * s), (x + 26 * s, y + 8 * s), (x + 26 * s, y + 30 * s), (x + 6 * s, y + 30 * s)], fill=(244, 246, 248)); d.polygon([(x + 20 * s, y + 2 * s), (x + 20 * s, y + 8 * s), (x + 26 * s, y + 8 * s)], fill=(200, 206, 212))
-            for k in range(4): d.line((x + 10 * s, y + (13 + 4 * k) * s, x + 22 * s, y + (13 + 4 * k) * s), fill=(120, 130, 150), width=s)
-        else:
-            d.polygon([(x + 6 * s, y + 9 * s), (x + 26 * s, y + 9 * s), (x + 24 * s, y + 30 * s), (x + 8 * s, y + 30 * s)], fill=(190, 200, 210)); d.rectangle((x + 4 * s, y + 6 * s, x + 28 * s, y + 9 * s), fill=(220, 228, 236)); d.rectangle((x + 12 * s, y + 3 * s, x + 20 * s, y + 6 * s), fill=(220, 228, 236))
-            for k in (12, 16, 20): d.line((x + k * s, y + 13 * s, x + (k - 1 + (k > 16) * 2) * s, y + 27 * s), fill=(130, 142, 156), width=s)
-        w = d.textlength(nombre, font=f(10)); d.text((x + 15 * s - w / 2, y + 34 * s), nombre, font=f(10), fill=(255, 255, 255))
-    icono(14, 14, 'carpeta', 'Facturas'); icono(14, 70, 'hoja', 'Pedidos'); icono(14, 126, 'carpeta', 'Clientes'); icono(14, 182, 'papelera', 'Papelera')
+F_ = '/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf'
+def fuente(n, b=True): return ImageFont.truetype(F_ % ('-Bold' if b else ''), max(1, int(round(n))))
+
+def escritorio_img():
+    """escritorio simple (sin marcas), diagramado para ~200x112 texels: íconos, una ventana con pedido y barra de tareas.
+    Las coordenadas son texels finales: todo grande y contrastado para que se lea."""
+    W, H, s = 200, 112, 6; im = Image.new('RGB', (W * s, H * s))
+    gy, gx = np.mgrid[0:H * s, 0:W * s]; t = np.clip(gx / (W * s) * .55 + (1 - gy / (H * s)) * .45, 0, 1)[..., None]
+    A, B = np.array((16, 50, 98), 'f4'), np.array((46, 130, 172), 'f4'); im = Image.fromarray(np.clip(A * (1 - t) + B * t, 0, 255).astype('u1')); d = ImageDraw.Draw(im)
+    R = lambda x0, y0, x1, y1, c, r=0: d.rounded_rectangle((x0 * s, y0 * s, x1 * s, y1 * s), r * s, fill=c)
+    def T(x, y, t_, n, c, b=True, ancla='lm'): d.text((x * s, y * s), t_, font=fuente(n * s, b), fill=c, anchor=ancla)
+    # íconos: carpeta, hoja, carpeta, papelera
+    for y in (6, 52):
+        R(6, y + 2, 15, y + 7, (214, 160, 44), 1.5); R(6, y + 5, 24, y + 18, (246, 196, 66), 2)
+    R(8, 28, 22, 46, (244, 246, 248), 1.5)
+    for k in range(3): R(11, 33 + 4 * k, 19, 34.6 + 4 * k, (90, 108, 140))
+    R(9, 76, 21, 90, (206, 216, 228), 2); R(7, 74, 23, 77, (232, 238, 244), 1)
     # ventana
-    x0, y0, x1, y1 = 112 * s, 30 * s, 596 * s, 296 * s
-    d.rounded_rectangle((x0 + 4 * s, y0 + 5 * s, x1 + 4 * s, y1 + 5 * s), 7 * s, fill=(10, 30, 60))
-    d.rounded_rectangle((x0, y0, x1, y1), 6 * s, fill=(246, 247, 249)); d.rounded_rectangle((x0, y0, x1, y0 + 24 * s), 6 * s, fill=(36, 76, 128)); d.rectangle((x0, y0 + 14 * s, x1, y0 + 24 * s), fill=(36, 76, 128))
-    d.text((x0 + 12 * s, y0 + 5 * s), 'Pedidos de diciembre', font=f(12, True), fill=(255, 255, 255))
-    for k, col in enumerate(((120, 200, 120), (240, 200, 80), (232, 100, 90))): d.ellipse((x1 - (18 + 16 * k) * s, y0 + 6 * s, x1 - (8 + 16 * k) * s, y0 + 16 * s), fill=col)
-    d.rectangle((x0, y0 + 24 * s, x1, y0 + 46 * s), fill=(226, 230, 236))
-    for k, t_ in enumerate(('Archivo', 'Editar', 'Ver', 'Datos', 'Ayuda')): d.text((x0 + (12 + 62 * k) * s, y0 + 29 * s), t_, font=f(11), fill=(40, 48, 60))
-    cols = [x0 + 12 * s, x0 + 150 * s, x0 + 262 * s, x0 + 350 * s]; filas = [('Producto', 'Cant.', 'Precio', 'Total'), ('Resma A4', '24', '4.200', '100.800'), ('Lapicera azul', '120', '350', '42.000'), ('Carpeta 3 anillos', '40', '1.850', '74.000'), ('Cinta de embalar', '36', '980', '35.280'), ('Tinta negra', '12', '6.500', '78.000'), ('Abrochadora', '8', '3.400', '27.200')]
-    ty = y0 + 54 * s
-    for i, fila in enumerate(filas):
-        yy = ty + i * 19 * s
-        d.rectangle((x0 + 8 * s, yy, x0 + 458 * s, yy + 19 * s), fill=(206, 220, 238) if i == 0 else (255, 255, 255) if i % 2 else (238, 242, 248))
-        for j, t_ in enumerate(fila):
-            fo = f(11, i == 0)
-            if j == 0: d.text((cols[j], yy + 4 * s), t_, font=fo, fill=(30, 36, 48))
-            else: w = d.textlength(t_, font=fo); d.text((cols[j] + 62 * s - w, yy + 4 * s), t_, font=fo, fill=(30, 36, 48))
-    for j in (150, 262, 350): d.line((x0 + (j - 6) * s, ty, x0 + (j - 6) * s, ty + 7 * 19 * s), fill=(200, 208, 220), width=s)
-    d.rectangle((x0 + 8 * s, ty + 7 * 19 * s + 6 * s, x0 + 458 * s, ty + 7 * 19 * s + 26 * s), fill=(36, 76, 128)); d.text((x0 + 12 * s, ty + 7 * 19 * s + 11 * s), 'Total del pedido', font=f(11, True), fill=(255, 255, 255)); w = d.textlength('$ 357.280', font=f(11, True)); d.text((x0 + 450 * s - w, ty + 7 * 19 * s + 11 * s), '$ 357.280', font=f(11, True), fill=(255, 255, 255))
+    R(36, 8, 196, 98, (8, 26, 54), 3); R(33, 5, 193, 95, (250, 251, 252), 3)
+    R(33, 5, 193, 20, (28, 66, 118), 3); R(33, 14, 193, 20, (28, 66, 118))
+    T(38, 12.8, 'Pedidos', 11, (255, 255, 255))
+    for x, c in ((186, (232, 96, 84)), (177, (240, 196, 70))): d.ellipse(((x - 3) * s, 9.5 * s, (x + 3) * s, 15.5 * s), fill=c)
+    filas = (('Resmas', '100.800'), ('Lapiceras', '42.000'), ('Carpetas', '74.000'), ('Cinta', '35.280'))
+    for i, (a_, b_) in enumerate(filas):
+        y = 21 + i * 14
+        if i % 2: R(34, y, 192, y + 14, (214, 226, 242))
+        T(38, y + 7, a_, 10.5, (14, 22, 38)); T(189, y + 7, b_, 10.5, (14, 22, 38), ancla='rm')
+    R(33, 79, 193, 95, (24, 112, 82), 3); R(33, 79, 193, 87, (24, 112, 82))
+    T(38, 87, 'Total', 11, (255, 255, 255)); T(189, 87, '$ 252.080', 11, (255, 255, 255), ancla='rm')
     # barra de tareas
-    d.rectangle((0, (H - 26) * s, W * s, H * s), fill=(14, 24, 40)); d.line((0, (H - 26) * s, W * s, (H - 26) * s), fill=(70, 100, 140), width=s)
-    d.rounded_rectangle((6 * s, (H - 22) * s, 70 * s, (H - 4) * s), 4 * s, fill=(46, 150, 110)); d.text((15 * s, (H - 20) * s), 'Inicio', font=f(12, True), fill=(255, 255, 255))
-    d.rounded_rectangle((80 * s, (H - 22) * s, 220 * s, (H - 4) * s), 4 * s, fill=(54, 84, 128)); d.text((90 * s, (H - 20) * s), 'Pedidos de dic.', font=f(11), fill=(255, 255, 255))
-    d.rounded_rectangle((226 * s, (H - 22) * s, 330 * s, (H - 4) * s), 4 * s, fill=(30, 44, 68)); d.text((236 * s, (H - 20) * s), 'Facturas', font=f(11), fill=(200, 210, 224))
-    d.text((W * s - 78 * s, (H - 21) * s), '14:32', font=f(13, True), fill=(255, 255, 255)); d.ellipse((W * s - 104 * s, (H - 17) * s, W * s - 94 * s, (H - 7) * s), fill=(110, 200, 130))
-    return im.resize((W, H), Image.LANCZOS)
+    R(0, 99, W, H, (12, 20, 34)); R(2, 100.5, 36, 111, (38, 152, 104), 2); T(19, 105.8, 'Inicio', 9, (255, 255, 255), ancla='mm')
+    R(40, 100.5, 74, 111, (62, 96, 146), 2); R(77, 100.5, 108, 111, (34, 50, 76), 2)
+    T(197, 105.8, '14:32', 10, (255, 255, 255), ancla='rm')
+    return im.resize((W * 3, H * 3), Image.LANCZOS)
+
+KW = .440                      # ancho del teclado
+
+def trasera_img(W_=.420, H_=.212):
+    """tapa trasera: rejilla, placa VESA con tornillos, etiqueta y bahía de conectores (dibujados, sin geometría)"""
+    s = 2; k = 620 * s; W, H = int(W_ * k), int(H_ * k); im = Image.new('RGB', (W, H), (52, 54, 59)); d = ImageDraw.Draw(im)
+    def R(x, z, w, h, c, r=.002, o=None): d.rounded_rectangle(((x - w / 2 + W_ / 2) * k, (H_ / 2 - z - h / 2) * k, (x + w / 2 + W_ / 2) * k, (H_ / 2 - z + h / 2) * k), r * k, fill=c, outline=o, width=3 * s)
+    for i in range(3):                                    # rejilla de ventilación
+        z = .088 - i * .012; R(0, z - .0022, .250, .0055, (128, 133, 142)); R(0, z, .250, .0055, (10, 11, 13))
+    R(0, -.012, .112, .112, (64, 67, 73), .008, (100, 104, 112))
+    for x in (-.040, .040):
+        for z in (-.052, .028): R(x, z, .011, .011, (170, 174, 180), .0055); R(x, z, .007, .0022, (50, 52, 56), .0008)
+    R(.130, -.030, .090, .055, (226, 227, 222), .003)     # etiqueta (se lee desde atrás)
+    T = lambda x, z, t_, n: d.text(((x + W_ / 2) * k, (H_ / 2 - z) * k), t_, font=fuente(n * k), fill=(24, 26, 32), anchor='mm')
+    T(.130, -.014, 'FV-27', .017)
+    x = .095
+    for i in range(17): a = (.0012, .0026, .0018)[(i * 7) % 3]; R(x + a / 2, -.040, a, .022, (20, 20, 24), 0); x += a + .0022
+    R(-.125, -.067, .130, .036, (26, 28, 31), .004)        # conectores
+    for x in (-.168, -.138, -.108): R(x, -.067, .020, .010, (150, 154, 162), .002); R(x, -.067, .014, .0045, (20, 22, 26), .001)
+    R(-.078, -.067, .016, .016, (8, 8, 10), .008)
+    return im.resize((W // s, H // s), Image.LANCZOS)
+
+def teclado_img(prof):
+    """tapa del teclado dibujada: 104 teclas (22,5 U) con relieve pintado, leyendas y luces"""
+    W = 220.; H = W * prof / KW; s = 8; pm = W / KW; im = Image.new('RGB', (int(W * s), int(H * s)), (34, 36, 40)); d = ImageDraw.Draw(im)
+    u = U * pm; uy = (prof - .0165) / 6.5 * pm; x0 = (W - 22.5 * u) / 2; y0 = .0045 * pm
+    def R(a, b, c, e, col, r=.0): d.rounded_rectangle((a * s, b * s, c * s, e * s), r * s, fill=col)
+    def tecla(x, y, w, h, t='', osc=False):
+        a, b, c, e = x0 + x * u + .55, y0 + y * uy + .55, x0 + (x + w) * u - .55, y0 + (y + h) * uy - .55
+        R(a, b, c, e, (128, 129, 130) if not osc else (96, 99, 104), 1.4)
+        R(a + .35, b + .1, c - .35, e - 1.3, (228, 227, 222) if not osc else (170, 173, 178), 1.2)
+        if t: d.text(((a + c) / 2 * s, (b + e - 1.3) / 2 * s), t, font=fuente((7.6 if len(t) == 1 else 5.6) * s), fill=(24, 26, 32), anchor='mm')
+    def fila(y, x, lista):
+        for it in lista:
+            t, w, o = (it + (1, False))[:3] if isinstance(it, tuple) else (it, 1, False)
+            if t is not None: tecla(x, y, w, 1, t, o)
+            x += w
+    fila(0, 0, [('', 1, True)]); [fila(0, x, [('', 1, True)]) for x in (2, 3, 4, 5, 6.5, 7.5, 8.5, 9.5, 11, 12, 13, 14, 15.25, 16.25, 17.25)]
+    fila(1.5, 0, [('', 1, True)] + list('1234567890') + ["'", '¿', ('←', 2, True)]); fila(1.5, 15.25, [('', 1, True)] * 3); fila(1.5, 18.5, ['', '/', '*', '-'])
+    fila(2.5, 0, [('', 1.5, True)] + list('QWERTYUIOP') + ['´', '+', ('', 1.5, True)]); fila(2.5, 15.25, [('', 1, True)] * 3); fila(2.5, 18.5, list('789'))
+    fila(3.5, 0, [('', 1.75, True)] + list('ASDFGHJKLÑ') + ['{', ('↵', 2.25, True)]); fila(3.5, 18.5, list('456'))
+    fila(4.5, 0, [('⇧', 2.25, True)] + list('ZXCVBNM') + [',', '.', '-', ('⇧', 2.75, True)]); fila(4.5, 16.25, [('↑', 1, True)]); fila(4.5, 18.5, list('123'))
+    fila(5.5, 0, [('', 1.25, True)] * 3 + [('', 6.25)] + [('', 1.25, True)] * 4); fila(5.5, 15.25, [('←', 1, True), ('↓', 1, True), ('→', 1, True)]); fila(5.5, 18.5, [('0', 2), '.'])
+    tecla(21.5, 2.5, 1, 2, '+', True); tecla(21.5, 4.5, 1, 2, '↵', True)
+    for i in range(3): R(x0 + (19 + 1.2 * i) * u, y0 + .3 * uy, x0 + (19 + 1.2 * i) * u + 4, y0 + .3 * uy + 2.2, (110, 240, 150), 1)
+    return im.resize((int(W * 3), int(H * 3)), Image.LANCZOS)
 
 def modelo(K):
-    K.jaula = .0046   # los relieves horneados miden como máximo 4,2 mm; así el mouse no mancha la alfombrilla
+    # sin relieves horneados de alta a baja: los detalles van dibujados y así nada se estampa sobre la pieza vecina
     negro = K.plastico(0x202226, brillo=.38, textura=.7)
     negro_mate = K.plastico(0x34363b, brillo=.5, textura=1)
-    gris_pie = K.pintura(0x4a4d52, brillo=.4, desgaste=.5)
-    tecla = K.plastico(0xd7d6d1, brillo=.5, textura=.8)
-    tecla2 = K.plastico(0xa7a9ac, brillo=.5, textura=.8)
+    gris_pie = K.pintura(0x4a4d52, brillo=.4, desgaste=.12)
     cuerpo_t = K.plastico(0x34363a, brillo=.45, textura=.9)
     goma = K.goma(0x1b1b1d)
-    raton = K.plastico(0x2c2e33, brillo=.4, textura=.7)
+    def f_raton(N):   # plástico con la junta de los botones pintada (coordenadas del modelo)
+        o = N.xyz(N.pos()); yj = MY - .055 + .52 * .110
+        ax = N.mat('ABSOLUTE', N.mat('SUBTRACT', o[0], MX)); dy = N.mat('ABSOLUTE', N.mat('SUBTRACT', o[1], yj))
+        largo = N.mat('MULTIPLY', N.mat('LESS_THAN', ax, .0016), N.mat('GREATER_THAN', o[1], yj)); transv = N.mat('LESS_THAN', dy, .0018)
+        junta = N.mat('MAXIMUM', largo, transv); adel = N.mat('GREATER_THAN', o[1], yj)
+        base = N.mezcla(adel, lin(0x2c2e33), lin(0x3f434a)); return dict(color=N.mezcla(junta, base, lin(0x656b73)), rug=.36)
+    raton = K.material('raton', f_raton)
     tapete = K.tela(0x2d4b7c, trama=420, arrugas=.15)
 
     # ================= MONITOR =================
     W, H, ES = .600, .360, .0100
-    marco = rrect(W, H, .007, 4); ap = rrect(.584, .328, .0025, 3, 0, .008)
+    marco = rrect(W, H, .007, 3); ap = rrect(.584, .328, .0025, 3, 0, .008)
     K.extruir(marco, ES, Pm(0, 0, 0), negro, eje='Y', huecos=[ap], r=0, rot=(TH, 0, 0), nombre='marco', uv=.5)
     # carcasa trasera: sale del marco y se afina hacia una joroba central
-    def anillo(w, h, r, y, dz=0): return [(x, y, z + dz) for x, z in rrect(w, h, r, 4)]
+    def anillo(w, h, r, y, dz=0): return [(x, y, z + dz) for x, z in rrect(w, h, r, 3)]
     cas = K.loft([anillo(W - .002, H - .002, .007, ES - .001), anillo(.480, .262, .045, .0345, .008), anillo(.420, .212, .050, .0455, .010)],
-                 negro_mate, en=Pm(0, 0, 0), rot=(TH, 0, 0), nombre='carcasa', suave=60, uv=.3); fix(cas)
+                 negro_mate, en=Pm(0, 0, 0), rot=(TH, 0, 0), nombre='carcasa', suave=60, uv=.3, tapas=False); fix(cas)
+    tp = anillo(.420, .212, .050, .0455, .010); qt = [(.5 - x / .420, (z - .010) / .212 + .5) for x, y, z in tp]
+    K.pieza([Pm(*v) for v in tp], [tuple(range(len(tp)))[::-1]], K.lamina(trasera_img(), rug=.55), nombre='tapa_trasera', uvs=[[(u_ * .420, v_ * .212) for u_, v_ in qt[::-1]]], cartel=[qt[::-1]], uv=.8)
     # pantalla: lámina encendida apenas hundida en el marco
-    K.cartel(escritorio_img(), .584, .328, Pm(0, ES - .0016, .008), (TH, 0, 0), rug=.2, luz=.8, uv=1.35, nombre='pantalla')
-    # botonera y led en el mentón (solo relieve)
-    for i, x in enumerate((.215, .235, .255, .275)):
-        K.solo_relieve(K.caja((.011, .0022, .0046), Pm(x, -.0003, -.1695), gris_pie, r=.0012, n=1, rot=(TH, 0, 0), nombre='boton'))
-    K.solo_relieve(K.cil(.0016, .0014, Pm(.292, -.0003, -.1695), K.luz(0x7dffb0, .9), eje='Y', rot=(TH - 90, 0, 0), nombre='led', seg=10))
-    # trasera: ranuras de ventilación, zona VESA y conectores
-    for i in range(7):
-        K.solo_relieve(K.caja((.150, .0025, .0022), Pm(0, .0475, .088 - i * .0072), negro, r=.0009, n=1, rot=(TH, 0, 0), nombre='rejilla'))
-    K.solo_relieve(K.caja((.100, .0016, .100), Pm(0, .0463, -.012), gris_pie, r=.002, n=1, rot=(TH, 0, 0), nombre='vesa'))
-    for i, x in enumerate((-.08, -.035, .01)):
-        K.solo_relieve(K.caja((.017, .0022, .008), Pm(x - .135, .0340, -.1025), negro, r=.0008, n=1, rot=(TH, 0, 0), nombre='conector'))
+    K.cartel(escritorio_img(), .584, .328, Pm(0, ES - .0016, .008), (TH, 0, 0), rug=.2, luz=.8, uv=1.75, nombre='pantalla')
+    # led de encendido en el mentón
+    K.pieza([Pm(.268 + dx, -.0006, -.170 + dz) for dx, dz in ((-.004, -.0018), (.004, -.0018), (.004, .0018), (-.004, .0018))], [(0, 1, 2, 3)], K.luz(0x7dffb0, .9), nombre='led', detalle=1, uv=.6)
     # bisagra y cuello
     K.cil(.0125, .066, (CX - .033, Pm(0, .0505, -.045)[1], Pm(0, .0505, -.045)[2]), gris_pie, eje='X', seg=8, b=0, nombre='bisagra', uv=.5)
     yn = Pm(0, .0505, -.045)[1]
@@ -106,63 +135,45 @@ def modelo(K):
     K.extruir(cuello, .066, (CX - .033, 0, 0), gris_pie, eje='X', r=.002, n=1, nombre='cuello', uv=.5)
     # base: placa plana de bordes biselados + zócalo del cuello + tiras de apoyo
     by = .1465
-    def aro_b(w, d, r, z): return [(x, y, z) for x, y in rrect(w, d, r, 4, CX, by)]
-    K.loft([aro_b(.226, .151, .030, 0), aro_b(.230, .155, .032, .0035), aro_b(.223, .148, .029, .0120)], gris_pie, nombre='base', suave=60, uv=.6)
+    def aro_b(w, d, r, z): return [(x, y, z) for x, y in rrect(w, d, r, 3, CX, by)]
+    K.loft([aro_b(.226, .151, .030, 0), aro_b(.230, .155, .032, .0035), aro_b(.223, .148, .029, .0120)], gris_pie, tapas=False, nombre='base', suave=60, uv=.45); tb = aro_b(.223, .148, .029, .0120); K.pieza(tb, [tuple(range(len(tb)))], gris_pie, nombre='base_tapa', uv=.45)
     # cables: del teclado y del mouse hacia atrás del monitor
-    cab1 = curvar([(KX, KY1 + .0005, .0125), (KX, KY1 + .020, .0022), (CX - .130, -.020, .0021), (CX - .130, .190, .0021), (CX - .090, .2125, .0021)], .07, 3)
+    cab1 = curvar([(KX, KY1 - .001, .0125), (KX, KY1 + .020, .0022), (CX - .130, -.020, .0021), (CX - .130, .190, .0021), (CX - .090, .2125, .0021)], .07, 3)
     K.cano(cab1, .0018, goma, seg=4, nombre='cable_teclado', uv=.3, detalle=1)
     cab2 = curvar([(MX, MY + .055, .0125), (MX, MY + .075, .0050), (MX - .020, .010, .0021), (MX - .130, .130, .0021), (MX - .190, .2125, .0021)], .07, 3)
     K.cano(cab2, .0018, goma, seg=4, nombre='cable_mouse', uv=.3, detalle=1)
 
+    px, py, pz_ = Pm(-.078, .0455, -.057)
+    cab3 = curvar([(px, py - .001, pz_), (px, py + .012, pz_ - .004), (px - .004, py + .020, .0025), (px - .006, .2125, .0025)], .03, 3)
+    K.cano(cab3, .0024, goma, seg=4, nombre='cable_corriente', uv=.3, detalle=1)
+
     # ================= TECLADO =================
-    lg = KY1 - KY0; ang = atan2(KZ1 - KZ0, lg)
-    K.extruir([(KY0, 0), (KY1, 0), (KY1, KZ1), (KY0 + .003, KZ0 + .0002), (KY0, KZ0 - .002)], .440, (KX - .220, 0, 0), cuerpo_t, eje='X', r=.003, n=1, nombre='cuerpo_teclado', uv=1.8)
-    # teclas (solo relieve, una malla por color): disposición completa 104 teclas, 22,5 U de ancho
-    A = [(0, 0, 1, 1)] + [(x, 0, 1, 1) for x in (2, 3, 4, 5, 6.5, 7.5, 8.5, 9.5, 11, 12, 13, 14, 15.25, 16.25, 17.25)]
-    A += [(x, 1.5, 1, 1) for x in range(13)] + [(13, 1.5, 2, 1)] + [(15.25 + i, 1.5, 1, 1) for i in range(3)] + [(18.5 + i, 1.5, 1, 1) for i in range(4)]
-    A += [(0, 2.5, 1.5, 1)] + [(1.5 + i, 2.5, 1, 1) for i in range(12)] + [(13.5, 2.5, 1.5, 1)] + [(15.25 + i, 2.5, 1, 1) for i in range(3)] + [(18.5 + i, 2.5, 1, 1) for i in range(3)] + [(21.5, 2.5, 1, 2)]
-    A += [(0, 3.5, 1.75, 1)] + [(1.75 + i, 3.5, 1, 1) for i in range(11)] + [(12.75, 3.5, 2.25, 1)] + [(18.5 + i, 3.5, 1, 1) for i in range(3)]
-    A += [(0, 4.5, 2.25, 1)] + [(2.25 + i, 4.5, 1, 1) for i in range(10)] + [(12.25, 4.5, 2.75, 1), (16.25, 4.5, 1, 1)] + [(18.5 + i, 4.5, 1, 1) for i in range(3)] + [(21.5, 4.5, 1, 2)]
-    A += [(0, 5.5, 1.25, 1), (1.25, 5.5, 1.25, 1), (2.5, 5.5, 1.25, 1), (3.75, 5.5, 6.25, 1), (10, 5.5, 1.25, 1), (11.25, 5.5, 1.25, 1), (12.5, 5.5, 1.25, 1), (13.75, 5.5, 1.25, 1)] + [(15.25 + i, 5.5, 1, 1) for i in range(3)] + [(18.5, 5.5, 2, 1), (20.5, 5.5, 1, 1)]
-    oscuras = {(0, 0), (0, 1.5), (13, 1.5), (0, 2.5), (13.5, 2.5), (0, 3.5), (12.75, 3.5), (0, 4.5), (12.25, 4.5), (0, 5.5), (1.25, 5.5), (2.5, 5.5), (10, 5.5), (11.25, 5.5), (12.5, 5.5), (13.75, 5.5), (21.5, 2.5), (21.5, 4.5)}
-    oscuras |= {(x, 0) for x in (2, 3, 4, 5, 6.5, 7.5, 8.5, 9.5, 11, 12, 13, 14, 15.25, 16.25, 17.25)} | {(x, 1.5) for x in (15.25, 16.25, 17.25)} | {(x, 2.5) for x in (15.25, 16.25, 17.25)}
-    ancho_total = 22.5 * U; margen_f = .0075; sup = lg / cos(ang)
-    def malla_teclas(lista):
-        V, F = [], []
-        for x, y, w, h in lista:
-            xa = -ancho_total / 2 + x * U + .0008; xb = xa + w * U - .0016; ya = sup - margen_f - (y + h) * U + .0008 - .0016 * 0; yb = ya + h * U - .0016
-            # cara de apoyo, hombro y cima (tapa algo más chica y levemente adelantada)
-            def aro(i, z, ins, dy=0): return [(xa + ins, ya + ins + dy, z), (xb - ins, ya + ins + dy, z), (xb - ins, yb - ins + dy, z), (xa + ins, yb - ins + dy, z)]
-            r0, r1, r2 = aro(0, -.0012, 0), aro(1, .0027, .0009), aro(2, .0042, .0034, -.0003); b = len(V); V += r0 + r1 + r2
-            for k in range(2):
-                for q in range(4): F.append((b + 4 * k + q, b + 4 * k + (q + 1) % 4, b + 4 * (k + 1) + (q + 1) % 4, b + 4 * (k + 1) + q))
-            F.append((b + 8, b + 11, b + 10, b + 9))
-        return V, F
-    ls = [t for t in A if (t[0], t[1]) not in oscuras]; lo = [t for t in A if (t[0], t[1]) in oscuras]
-    for lst, m_ in ((ls, tecla), (lo, tecla2)):
-        V, F = malla_teclas(lst); o = K.pieza(V, F, m_, (KX, KY0, KZ0), (math.degrees(ang), 0, 0), nombre='teclas', suave=30, uv=1.3)
-        K.solo_relieve(o); fix(o)
-    for i, c in enumerate((0x7dffb0, 0x7dffb0, 0x7dffb0)):
-        K.solo_relieve(K.caja((.0052, .0012, .0016), (KX + (18.5 + 1.5 * i) * U - ancho_total / 2 + .0095, KY1 - .0128 + 0 * i, KZ1 - .0019 + .0), K.luz(0x72f0a0, .9), r=0, rot=(math.degrees(ang), 0, 0), nombre='indicador'))
-    # patitas del teclado (solo relieve, apenas se ven)
+    # cuerpo en cuña sin fondo: faldón + chaflán, y la tapa (dibujada) cierra arriba
+    cy_ = (KY0 + KY1) / 2; lg = KY1 - KY0
+    def zt(y, baja=0): return KZ0 + (KZ1 - KZ0) * (y - KY0) / lg - baja
+    def aro_t(ins, z_de): return [(x, y, z_de(y)) for x, y in rrect(KW - 2 * ins, lg - 2 * ins, .008 - ins, 2, KX, cy_)]
+    cuerpo = K.loft([aro_t(.0012, lambda y: 0), aro_t(0, lambda y: zt(y, .0030)), aro_t(.0028, zt)], cuerpo_t, tapas=False, nombre='cuerpo_teclado', suave=45, uv=.55); fix(cuerpo)
+    tapa = aro_t(.0028, zt); prof = hypot(lg - .0056, (KZ1 - KZ0) * (lg - .0056) / lg)
+    q = [((x - KX) / (KW - .0056) + .5, (y - cy_) / (lg - .0056) + .5) for x, y, z in tapa]
+    mt = K.lamina(teclado_img(prof), rug=.55)
+    K.pieza(tapa, [tuple(range(len(tapa)))], mt, nombre='teclas', uvs=[[(u_ * KW, v_ * prof * 1.3) for u_, v_ in q]], cartel=[q], uv=2.0)
+
     # ================= ALFOMBRILLA Y MOUSE =================
-    K.extruir(rrect(.220, .190, .016, 4), .0030, (MX, MY, 0), tapete, r=0, nombre='alfombrilla', uv=.35)
+    pad = lambda ins, z: [(x, y, z) for x, y in rrect(.220 - 2 * ins, .190 - 2 * ins, .016 - ins, 3, MX, MY)]
+    al = K.loft([pad(0, 0), pad(0, .0022), pad(.0012, .0030)], tapete, tapas=False, nombre='alfombrilla', suave=50, uv=.4); fix(al)
+    top = pad(.0012, .0030); K.pieza(top, [tuple(range(len(top)))], tapete, nombre='alfombrilla_tapa', uv=.4)
     ZC = .0030 + .0006   # el mouse apoya en cuatro patines de 0,6 mm
     # mouse: piel por secciones (de atrás hacia adelante), techo abovedado y fondo plano
-    L_, W_ = .110, .062; ts = [0, .04, .13, .27, .42, .58, .74, .88, .965, 1.0]
+    L_, W_ = .110, .062; ts = [0, .04, .14, .30, .48, .68, .84, .95, 1.0]
     def sec(t, a):
         u = 2 * t - 1; plan = max(.12, (1 - abs(u) ** 2.3) ** (1 / 2.3)); ala = 1 - .13 * t
         w = W_ / 2 * plan * ala; hh = (.0305 * (1 - .50 * max(0, (t - .30) / .70) ** 1.25)) * max(.34, plan ** .55)
         c, s = cos(a), sin(a); x = w * math.copysign(abs(c) ** .84, c); sp = math.copysign(abs(s) ** .78, s)
         z = .0036 + (hh * sp if s > 0 else .0036 * sp); return (x, -L_ / 2 + t * L_, z)
-    ang_mouse = [2 * pi * i / 12 for i in range(12)]
-    ms = K.loft([[sec(t, a) for a in ang_mouse] for t in ts], raton, en=(MX, MY, ZC), nombre='mouse', suave=70, uv=1.0); fix(ms)
-    # línea entre botones y de la tapa, rueda
-    zt = lambda t: sec(t, pi / 2)[2]
-    K.solo_relieve(K.cano([(0, -L_ / 2 + t * L_, zt(t) + .0001) for t in (.50, .6, .7, .8, .9, .97)], .00055, gris_pie, seg=4, tapas=False, en=(MX, MY, ZC), nombre='division'))
-    arc = [sec(.50, radians(d_)) for d_ in range(14, 167, 19)]
-    K.solo_relieve(K.cano([(p[0], p[1], p[2] + .0002) for p in arc], .00055, negro, seg=4, tapas=False, en=(MX, MY, ZC), nombre='tapa'))
-    K.cil(.0040, .0064, (MX - .0032, MY - L_ / 2 + .60 * L_, ZC + zt(.60) - .0006), goma, eje='X', seg=8, b=0, nombre='rueda', detalle=0, uv=.4)
+    ang_mouse = [2 * pi * i / 16 for i in range(16)]
+    ms = K.loft([[sec(t, a) for a in ang_mouse] for t in ts], raton, en=(MX, MY, ZC), nombre='mouse', suave=80, uv=1.8); fix(ms)
+    zt_ = sec(.62, pi / 2)[2]
+    K.cil(.0052, .0050, (MX - .0025, MY - L_ / 2 + .62 * L_, ZC + zt_ - .0015), K.plastico(0x9a9ea5, brillo=.5), eje='X', seg=8, b=0, nombre='rueda', detalle=0, uv=1.2)
 
     K.vista('pantalla', (-.10, -.62, .30), (-.10, 0, .24), 34)
     K.vista('teclado', (-.05, -.42, .24), (-.08, -.15, .015), 36)
