@@ -88,14 +88,14 @@ def modelo(K):
     ICO = [sph(pi / 2, 0)] + [sph(lat, 2 * pi * i / 5) for i in range(5)] + [sph(-lat, 2 * pi * (i + .5) / 5) for i in range(5)] + [sph(-pi / 2, 0)]
     def nucleo(semilla, t, nombre, det):
         q = random.Random(semilla)
-        V = [v * R0 * q.uniform(.78, .98) * (1.0 if det == 3 else .90) for v in ICO]; V = [Vector((v.x, v.y, v.z * (.90 if v.z > 0 else .80))) for v in V]   # casi redondo: las flores rompen el contorno
+        V = [v * R0 * q.uniform(.86, 1.0) * (1.0 if det == 3 else .90) for v in ICO]; V = [Vector((v.x, v.y, v.z * (.90 if v.z > 0 else .80))) for v in V]   # casi redondo: las flores rompen el contorno
         U = lambda i: 1 + i % 5; L = lambda i: 6 + i % 5; F, uv, cuv = [], [], []
         for i in range(5):   # red desplegada del icosaedro: la textura sigue de una cara a la otra
             caras = [(0, U(i), U(i + 1)), (U(i), L(i), U(i + 1)), (U(i + 1), L(i), L(i + 1)), (L(i), 11, L(i + 1))]
             net = [[(i + .5, 2 * h_), (i, h_), (i + 1, h_)], [(i, h_), (i + .5, 0), (i + 1, h_)], [(i + 1, h_), (i + .5, 0), (i + 1.5, 0)], [(i + .5, 0), (i + 1, -h_), (i + 1.5, 0)]]
             for f, n_ in zip(caras, net):
                 F.append(f); uv.append([(a * .42, b * .42) for a, b in n_]); cuv.append([uvpx(40 + a * 355, t * 1024 + 974 - (b + h_) * 355) for a, b in n_])
-        o = K.pieza(V, F, mat, nombre=nombre, suave=80, detalle=det, uvs=uv, cartel=cuv, uv=1.15)
+        o = K.pieza(V, F, mat, nombre=nombre, suave=80, detalle=1, uvs=uv, cartel=cuv, uv=1.15)
         return o, BVHTree.FromPolygons(V, F)
 
     def flor_unica(t):
@@ -134,13 +134,12 @@ def modelo(K):
     puf(352, 1.12, 3.40, .64, 1); puf(108, 1.08, 3.40, .68, 1); puf(226, 1.10, 3.34, .68, 1); puf(150, .20, 3.52, .66, 1); puf(312, 1.02, 3.24, .62, 1)
     # relleno (variante 2), más chicos, rompen el contorno
     for az, r, z, rad in ((112, .72, 4.10, .43), (232, .70, 4.14, .41), (346, .82, 4.06, .40), (22, 1.40, 3.74, .36), (80, 1.38, 3.66, .38), (140, 1.28, 3.66, .37),
-                          (200, 1.48, 3.60, .36), (262, 1.36, 3.70, .39), (328, 1.46, 3.66, .35), (50, 1.10, 3.14, .40), (172, 1.14, 3.16, .39),
-                          (285, 1.42, 3.24, .34), (30, .62, 3.06, .42), (262, .66, 2.96, .40), (8, 1.46, 3.42, .31), (207, 1.45, 3.34, .31)):
+                          (200, 1.48, 3.60, .36), (262, 1.36, 3.70, .39), (328, 1.46, 3.66, .35), (285, 1.42, 3.24, .34), (8, 1.46, 3.42, .31), (207, 1.45, 3.34, .31)):
         puf(az, r, z, rad, 2)
     rot = [Matrix.Rotation(R.uniform(-.28, .28), 4, 'X') @ Matrix.Rotation(R.uniform(-.28, .28), 4, 'Y') @ Matrix.Rotation(R.uniform(0, 6.28), 4, 'Z') for _ in PUFS]
     for p in PUFS: p[1] *= .93
     VL = [[Vector(v.co) for v in o.data.vertices] for o, _ in VARS]
-    def M_de(i): p, rad, v = PUFS[i]; a, h = (1.12, 1.08) if v < 2 else (1.0, .96); return Matrix.Translation(p) @ rot[i] @ Matrix.Diagonal((a * rad / R0, a * rad / R0, h * rad / R0, 1))
+    def M_de(i): p, rad, v = PUFS[i]; a, h = (.99, .95) if v < 2 else (.90, .86); return Matrix.Translation(p) @ rot[i] @ Matrix.Diagonal((a * rad / R0, a * rad / R0, h * rad / R0, 1))
     def limites():
         P = np.array([tuple(M_de(i) @ v) for i in range(len(PUFS)) for v in VL[PUFS[i][2]]]); return P.min(0), P.max(0)
     W, D, H = K.ficha['medidas']; borde = .17   # lo que sobresalen las flores alrededor de los núcleos
@@ -201,6 +200,35 @@ def modelo(K):
         repetir(o, [MATS[i] for i in L])
     for t in range(3): repetir(FL[t], sorted(flores[t], key=lambda M: -M.translation.z))
     repetir(HO, sorted(hojas_p, key=lambda M: -M.translation.z))
+
+
+    # ====================== domo: cuerpo liso de la copa (único que se ve de lejos; de cerca queda tapado por los ramilletes) ======================
+    DK = .80
+    def domo():
+        PT = np.array([tuple(MATS[i] @ v) for i in range(len(PUFS)) for v in VL[PUFS[i][2]]]); zmax, zmin = PT[:, 2].max(), PT[:, 2].min(); NC = 12
+        ang = np.arctan2(PT[:, 1], PT[:, 0]); anillos = []
+        for f in (.14, .40, .64, .86):
+            zj = zmax - f * (zmax - zmin); fila = []
+            for i in range(NC):
+                th = 2 * pi * i / NC; dth = np.abs((ang - th + pi) % (2 * pi) - pi); sel = (np.abs(PT[:, 2] - zj) < .24) & (dth < radians(17))
+                fila.append(float(np.max(PT[sel, 0] * cos(th) + PT[sel, 1] * sin(th))) if sel.any() else .5)
+            fila = [.5 * fila[i] + .25 * (fila[i - 1] + fila[(i + 1) % NC]) for i in range(NC)]; anillos.append((zj, [r * DK for r in fila]))
+        zt, zb = zmax - .10, zmin + .60; V = [(0, 0, zt)]; F, UV, C = [], [], []
+        for zj, fila in anillos:
+            for i in range(NC): th = 2 * pi * i / NC; V.append((fila[i] * cos(th), fila[i] * sin(th), zj))
+        V.append((0, 0, zb)); FAJA = [(0, 60), (0, 530), (1, 60), (2, 60), (2, 530)]   # (franja de tono, y): arriba luz, abajo sombra
+        def cara(ids, i, r, pts):   # pts: (fracción en la columna, borde 0 arriba / 1 abajo)
+            t, y0 = FAJA[r]; x0 = 100 + (i % 3) * 650; F.append(ids)
+            UV.append([((i + f) * .8, (r + e) * .45) for f, e in pts]); C.append([uvpx(x0 + f * 620, t * 1024 + y0 + e * 420) for f, e in pts])
+        R_ = lambda j, i: 1 + (j - 1) * NC + i % NC
+        for i in range(NC):
+            cara((0, R_(1, i), R_(1, i + 1)), i, 0, [(.5, 0), (0, 1), (1, 1)])
+            for r, j in ((1, 1), (2, 2), (3, 3)):
+                cara((R_(j, i), R_(j + 1, i), R_(j, i + 1)), i, r, [(0, 0), (0, 1), (1, 0)])
+                cara((R_(j, i + 1), R_(j + 1, i), R_(j + 1, i + 1)), i, r, [(1, 0), (0, 1), (1, 1)])
+            cara((R_(4, i), len(V) - 1, R_(4, i + 1)), i, 4, [(0, 0), (.5, 1), (1, 0)])
+        o = K.pieza(V, F, mat, nombre='domo', suave=80, detalle=3, uvs=UV, cartel=C, uv=.45); K.follaje(o, (0, 0, 2.9), .84); return o
+    domo()
 
     # ====================== madera ======================
     def tubo(ejes, seg, lobulos=None, **kw):

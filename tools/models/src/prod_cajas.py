@@ -158,12 +158,39 @@ def barras(img, x, y, w, h, sem=1):
     pastilla(img, x, y, x + w, y + h, (255, 255, 255), 2); d = ImageDraw.Draw(img); r = random.Random(sem); u = mm(x + 3)
     while u < mm(x + w - 3):
         g = r.choice((mm(.7), mm(1.1), mm(1.8))); d.rectangle((u, mm(y + 3), u + g - 1, mm(y + h - 3)), fill=(20, 20, 22)); u += g + r.choice((mm(.7), mm(1.2)))
-def tabla(img, x, y, w, h, tinta, papel, titulo='INFORMACIÓN'):
-    pastilla(img, x, y, x + w, y + h, papel, 2.5); rotulo(img, x + w / 2, y + 7, titulo, EXTRA, 4.6, tinta, ancho=w - 6)
-    raya(img, [(x + 4, y + 13), (x + w - 4, y + 13)], tinta, 1.6); r = random.Random(int(h * 7))
-    n = int((h - 18) / 7)
-    for i in range(n):
-        v = y + 19 + i * 7; raya(img, [(x + 5, v), (x + w * r.uniform(.42, .6), v)], tinta, 1.7); raya(img, [(x + w * .72, v), (x + w - 5, v)], tinta, 1.7); raya(img, [(x + 4, v + 3.4), (x + w - 4, v + 3.4)], tinta, .4)
+MED, SEMIB = '/usr/share/fonts/opentype/inter/Inter-Medium.otf', '/usr/share/fonts/opentype/inter/Inter-SemiBold.otf'
+def texto(img, x, cy, s, fuente, alto, color, ancho=None, ali='i'):
+    """texto de una línea; ali: 'i' izquierda (x = borde), 'd' derecha, 'c' centro. alto = mayúsculas en mm"""
+    f = ImageFont.truetype(fuente, 100); b = f.getbbox('H'); tam = max(5, int(mm(alto) * 100 / (b[3] - b[1]))); f = ImageFont.truetype(fuente, tam)
+    if ancho and f.getlength(s) > mm(ancho): tam = max(5, int(tam * mm(ancho) / f.getlength(s))); f = ImageFont.truetype(fuente, tam)
+    L = f.getlength(s); cap = f.getbbox('H'); x0 = mm(x) - (L if ali == 'd' else L / 2 if ali == 'c' else 0)
+    ImageDraw.Draw(img).text((x0, mm(cy) + (cap[3] - cap[1]) / 2), s, font=f, fill=color, anchor='ls')
+def parrafo(img, x, y, ancho, s, fuente, alto, color, paso=1.75, ali='i'):
+    """párrafo corrido de palabras con corte de línea; y = tope. Devuelve el y siguiente (mm)"""
+    f = ImageFont.truetype(fuente, 100); b = f.getbbox('H'); tam = max(5, int(mm(alto) * 100 / (b[3] - b[1]))); f = ImageFont.truetype(fuente, tam); linea = ''; lineas = []
+    for w_ in s.split():
+        t = (linea + ' ' + w_).strip()
+        if f.getlength(t) > mm(ancho) and linea: lineas.append(linea); linea = w_
+        else: linea = t
+    lineas.append(linea)
+    for i, l_ in enumerate(lineas): texto(img, x if ali == 'i' else x + ancho / 2, y + alto / 2 + i * alto * paso, l_, fuente, alto, color, ali=ali)
+    return y + len(lineas) * alto * paso
+def paso_n(img, x, y, n, s, ancho, cc, cn, ct, alto=3.2):
+    """paso numerado: círculo con número y texto (puede ocupar dos líneas). Devuelve el y siguiente"""
+    r = alto * .95; elipse(img, x + r, y + r, r, r, cc); texto(img, x + r, y + r, str(n), NEGRA, alto * .95, cn, ali='c')
+    return max(y + 2 * r, parrafo(img, x + 2 * r + 2.2, y + r - alto * .75, ancho - 2 * r - 2.2, s, MED, alto, ct, 1.7)) + 2.2
+NUTRI = [('Valor energético', '120 kcal'), ('Carbohidratos', '26 g'), ('Azúcares', '9 g'), ('Proteínas', '2,1 g'), ('Grasas totales', '0,8 g'), ('Grasas saturadas', '0,2 g'), ('Fibra alimentaria', '3 g'), ('Sodio', '95 mg'), ('Calcio', '120 mg'), ('Hierro', '4,2 mg')]
+def tabla(img, x, y, w, h, tinta, papel, titulo='INFORMACIÓN NUTRICIONAL', filas=NUTRI, porcion='Porción 30 g (3/4 taza)', alto=3.0):
+    """tabla con texto real (rótulos a la izquierda, valores a la derecha) y filetes"""
+    pastilla(img, x, y, x + w, y + h, papel, 2.5, tinta, .7); texto(img, x + w / 2, y + 6.2, titulo, EXTRA, 3.5, tinta, ancho=w - 7, ali='c'); cur = y + 11.2
+    raya(img, [(x + 3, cur), (x + w - 3, cur)], tinta, 1.5); cur += 1.5
+    if porcion: texto(img, x + 3.5, cur + 3.6, porcion, SEMIB, 2.7, tinta, ancho=w - 7); cur += 7.2; raya(img, [(x + 3, cur), (x + w - 3, cur)], tinta, .6)
+    paso = alto * 2.85; n = int((y + h - 3 - cur) / paso)
+    for i, (a, b) in enumerate(filas[:n]):
+        c = cur + paso * (i + .5) + .6; texto(img, x + 3.5, c, a, MED, alto, tinta, ancho=w * .62); texto(img, x + w - 3.5, c, b, SEMIB, alto, tinta, ancho=w * .34, ali='d')
+        if i < n - 1: raya(img, [(x + 3, cur + paso * (i + 1) + .6), (x + w - 3, cur + paso * (i + 1) + .6)], tinta, .3)
+def lineas_texto(img, x, y, ancho, lista, fuente, alto, color, paso=1.8):
+    for i, t in enumerate(lista): texto(img, x, y + i * alto * paso, t, fuente, alto, color, ancho=ancho)
 def espiga(img, x, y, alto, color, lado=1):
     raya(img, [(x, y), (x + lado * alto * .06, y - alto * .5), (x + lado * alto * .2, y - alto)], color, alto * .035)
     for i in range(5):
@@ -188,7 +215,9 @@ def cajas_cereal(ft, w, h, d):
     rotulo(f, 72, h - 27, '7 VITAMINAS', NEGRA, 11, amar, ancho=108); rotulo(f, 72, h - 11, '+ HIERRO Y CALCIO', BOLD, 7, (255, 255, 255), ancho=112)
     sello(f, w - 34, h - 34, 29, (255, 255, 255)); rotulo(f, w - 34, h - 39, '400', NEGRA, 15, rojo); rotulo(f, w - 34, h - 21, 'gramos', BOLD, 7.5, azul)
     s = lienzo(d, h, azul); pastilla(s, 0, 0, d, 52, rojo, 0); rotulo(s, d / 2, 27, 'Mañanitas', NEGRAIT, 11, (255, 255, 255), ancho=d - 8)
-    tabla(s, 6, 66, d - 12, 150, azul, crema); rotulo(s, d / 2, 232, 'CON LECHE', EXTRA, 7, amar, ancho=d - 12); rotulo(s, d / 2, 245, 'O YOGUR', EXTRA, 7, amar, ancho=d - 12); barras(s, 9, h - 56, d - 18, 40, 3)
+    tabla(s, 6, 62, d - 12, 112, azul, crema)
+    pastilla(s, 6, 184, d - 6, 224, amar, 3); rotulo(s, d / 2, 196, 'CON LECHE', NEGRA, 5.6, (110, 44, 6), ancho=d - 16); rotulo(s, d / 2, 212, 'O YOGUR', NEGRA, 5.6, (110, 44, 6), ancho=d - 16)
+    parrafo(s, 8, 236, d - 16, 'Conservar en lugar fresco y seco. Una vez abierto, cerrar bien la bolsa interior.', MED, 2.7, crema); barras(s, 9, h - 56, d - 18, 40, 3)
     t = lienzo(w, d, rojo); pastilla(t, 0, d * .72, w, d, azul, 0); rotulo(t, w / 2, d * .38, 'Mañanitas', NEGRAIT, 21, (255, 255, 255), ancho=w - 40, borde=1.2, cborde=azul); rotulo(t, w / 2, d * .86, 'ARITOS CON MIEL · 400 g', EXTRA, 7, amar, ancho=w - 20)
     return f, s, t, rojo
 
@@ -239,28 +268,73 @@ def cajas_fideos(ft, w, h, d):
     rotulo(f, w / 2, 210, 'de trigo candeal', SERIFIT, 9, crema, ancho=w - 18)
     pastilla(f, 9, 219, 62, 238, crema); rotulo(f, 35.5, 228.8, '500 g', NEGRA, 10, azul2, ancho=42)
     elipse(f, 100, 228, 13, 13, rojo, crema, 1.4); rotulo(f, 100, 224.5, '9', NEGRA, 9, (255, 255, 255)); rotulo(f, 100, 235, 'min', BOLD, 5, (255, 255, 255))
-    s = lienzo(d, h, azul2); pastilla(s, 0, 0, d, 40, crema, 0); rotulo(s, d / 2, 21, 'AMELIA', NEGRA, 10, rojo, ancho=d - 8); rotulo(s, d / 2, 100, 'Moñitos', SERIFIT, 17, oro, ancho=100, rot=90); tabla(s, 5, 160, d - 10, 45, azul2, crema, 'COCCIÓN'); barras(s, 8, h - 34, d - 16, 26, 9)
+    s = lienzo(d, h, azul2); pastilla(s, 0, 0, d, 40, crema, 0); rotulo(s, d / 2, 21, 'AMELIA', NEGRA, 10, rojo, ancho=d - 8); rotulo(s, d / 2, 100, 'Moñitos', SERIFIT, 17, oro, ancho=100, rot=90); tabla(s, 5, 160, d - 10, 45, azul2, crema, 'COCCIÓN', [('Agua', '1 litro'), ('Sal gruesa', '1 cdita'), ('Tiempo', '9 min')], None); barras(s, 8, h - 34, d - 16, 26, 9)
     t = lienzo(w, d, azul); rotulo(t, w / 2, d * .35, 'Moñitos', SERIFIT, 17, oro, ancho=w - 30); rotulo(t, w / 2, d * .75, 'DOÑA AMELIA · 500 g', EXTRA, 6.8, crema, ancho=w - 16)
     return f, s, t, azul
 
+# ---- dorsos (lo que se ve desde atrás de la góndola): receta, ingredientes y código de barras ----
+def dorso_cereal(ft, w, h, d):
+    rojo, amar, azul, crema = (206, 38, 30), (255, 208, 40), (22, 44, 112), (255, 244, 214)
+    f = degrade(w, h, (24, 48, 122), (12, 26, 84)); pastilla(f, 0, 0, w, 50, rojo, 0); raya(f, [(0, 52), (w, 52)], amar, 3)
+    rotulo(f, w / 2, 25, 'Mañanitas', NEGRAIT, 20, (255, 255, 255), ancho=150, borde=1.2, cborde=azul)
+    pastilla(f, 14, 66, w - 14, 128, crema, 6, amar, 1.6); texto(f, w / 2, 76, '¡UN DESAYUNO EN TRES PASOS!', NEGRA, 4.6, rojo, ancho=w - 46, ali='c'); y = 85
+    for n, t in enumerate(('Serví los aritos en un tazón.', 'Agregá leche bien fría o yogur.', 'Sumá fruta y ¡a disfrutar!')): y = paso_n(f, 26, y, n + 1, t, w - 52, rojo, (255, 255, 255), azul, 3.3)
+    elipse(f, w / 2, 190, 88, 54, amar); foto(f, ft['cereal'], w / 2, 190, 140, sombra=4); texto(f, w / 2, 250, 'Sugerencia de presentación', SEMIB, 2.6, (210, 222, 250), ali='c')
+    texto(f, 14, 264, 'INGREDIENTES', EXTRA, 3.2, amar); parrafo(f, 14, 268, w - 28, 'Harina de maíz, azúcar, miel (8 %), aceite de girasol, sal, vitaminas (B1, B6, B12 y C) y minerales (hierro y calcio). Puede contener trazas de leche y soja.', MED, 2.6, crema)
+    barras(f, w - 76, h - 46, 60, 32, 11); lineas_texto(f, 14, h - 40, 100, ['Industria Argentina', 'Contenido neto: 400 g', 'Lote L2417 · Vence: ver costado', 'Elaborado por Campo Claro S. A.'], MED, 2.6, crema)
+    return f
+def dorso_gall(ft, w, h, d):
+    crema, azul, celeste, rojo = (250, 238, 205), (18, 52, 120), (84, 154, 208), (200, 40, 34)
+    f = degrade(w, h, (255, 247, 222), crema); ola = [(w * i / 20, 34 + 8 * sin(pi * i / 10)) for i in range(21)]
+    poligono(f, [(0, 0), (w, 0)] + ola[::-1], azul); raya(f, [(x, y + 4.2) for x, y in ola], celeste, 2.2); rotulo(f, w / 2, 17, 'Brisa', NEGRAIT, 17, crema, ancho=w - 40)
+    texto(f, w / 2, 62, 'Crocantes y livianas,', SERIFIT, 6.2, azul, ancho=w - 20, ali='c'); texto(f, w / 2, 72, 'ideales para el mate', SERIFIT, 6.2, azul, ancho=w - 20, ali='c')
+    foto(f, ft['gal'], w / 2, 100, 70, sombra=3); texto(f, w / 2, 126, 'PROBALAS CON', EXTRA, 3.6, rojo, ali='c')
+    lineas_texto(f, w / 2 - 36, 134, 74, ['·  queso crema y mermelada', '·  dulce de leche', '·  tomate, albahaca y aceite de oliva'], SEMIB, 3.0, azul, 2.0)
+    texto(f, 12, 160, 'INGREDIENTES', EXTRA, 3, azul); parrafo(f, 12, 164, w - 24, 'Harina de trigo enriquecida, aceite vegetal, sal, levadura y malta. Puede contener trazas de soja y leche.', MED, 2.5, azul)
+    barras(f, w - 60, h - 38, 48, 26, 12); lineas_texto(f, 12, h - 31, 70, ['Industria Argentina', 'Contenido neto: 300 g', 'Lote L1108 · Vence: ver costado'], MED, 2.5, azul); pastilla(f, 0, h - 6, w, h, azul, 0)
+    return f
+def dorso_te(ft, w, h, d):
+    verde, verde2, oro, crema = (18, 72, 48), (8, 46, 32), (224, 180, 84), (250, 240, 214)
+    f = degrade(w, h, verde, verde2); foto(f, ft['te'], w - 30, 24, 40, sombra=2); pastilla(f, 3.2, 3.2, w - 3.2, h - 3.2, None, 4, oro, 1.1)
+    texto(f, 11, 13, 'CÓMO PREPARARLO', EXTRA, 3.6, oro, ancho=62); raya(f, [(11, 17.5), (73, 17.5)], oro, .6); y = 22
+    for n, t in enumerate(('Un saquito por taza.', 'Agua a 95 °C.', 'Dejar de 3 a 5 minutos.')): y = paso_n(f, 11, y, n + 1, t, 62, oro, verde2, crema, 2.9)
+    parrafo(f, 11, 50, 62, 'Té negro 100 %. 25 saquitos de 2 g. Contenido neto: 50 g.', MED, 2.5, crema); texto(f, 11, 70, 'Industria Argentina · Lote T0932', MED, 2.3, (200, 214, 196), ancho=62)
+    barras(f, w - 58, h - 36, 46, 26, 13)
+    return f
+def dorso_fideos(ft, w, h, d):
+    azul, azul2, crema, oro, rojo = (26, 62, 148), (13, 36, 100), (252, 240, 206), (245, 190, 60), (190, 34, 30)
+    f = degrade(w, h, azul, azul2); poligono(f, [(0, 0), (w, 0), (w, 24)] + [(w * i / 20, 24 + 8 * sin(pi * i / 20)) for i in range(20, -1, -1)], crema)
+    raya(f, [(w * i / 20, 28 + 8 * sin(pi * i / 20)) for i in range(21)], oro, 2.2); rotulo(f, w / 2, 14, 'DOÑA AMELIA', NEGRA, 6.4, rojo, ancho=90, espacio=1)
+    pastilla(f, 10, 50, w - 10, 100, crema, 5, oro, 1.2); texto(f, w / 2, 60, 'RECETA: MOÑITOS A LA CREMA', NEGRA, 3.4, rojo, ancho=w - 32, ali='c')
+    parrafo(f, 16, 66, w - 32, 'Cocinar 9 minutos, escurrir y mezclar con crema, jamón picado y queso rallado. Gratinar 5 minutos.', MED, 3.0, azul2)
+    p = Image.open(ft['mon']).convert('RGB'); n_ = min(p.size); p = p.crop(((p.width - n_) // 2, (p.height - n_) // 2, (p.width - n_) // 2 + n_, (p.height - n_) // 2 + n_)).resize((mm(52), mm(52)), Image.LANCZOS)
+    mk = Image.new('L', p.size, 0); ImageDraw.Draw(mk).ellipse((0, 0, p.width - 1, p.height - 1), fill=255); elipse(f, w / 2, 126, 29, 29, oro); f.paste(p, (mm(w / 2) - p.width // 2, mm(126) - p.height // 2), mk)
+    y = 160
+    for n, t in enumerate(('Hervir 1 litro de agua con sal.', 'Agregar 100 g de moñitos por persona.', 'Cocinar 9 minutos y escurrir.')): y = paso_n(f, 10, y, n + 1, t, w - 20, oro, azul2, crema, 2.9)
+    texto(f, 10, 188, 'INGREDIENTES', EXTRA, 3, oro); parrafo(f, 10, 192, w - 20, 'Sémola de trigo candeal. Puede contener trazas de huevo y soja.', MED, 2.5, crema)
+    barras(f, 10, 207, 52, 28, 14); lineas_texto(f, 69, 215, 52, ['Industria Argentina', 'Contenido neto: 500 g', 'Lote M2250'], MED, 2.5, crema)
+    return f
+DORSOS = {cajas_cereal: dorso_cereal, cajas_gall: dorso_gall, cajas_te: dorso_te, cajas_fideos: dorso_fideos}
+
 # ====================================================== geometría ======================================================
 C = .0016                      # canto doblado del cartón
-KS, KT_ = .55, .75             # densidad de textura de costados y tapa respecto del frente
+KS, KT_ = .65, .75
+KD = .6                        # densidad de textura del dorso respecto del frente (solo las cajas de atrás)             # densidad de textura de costados y tapa respecto del frente
 
 class Envase:
     """una caja: desplegado (costado izq · frente · costado der, tapa arriba del frente) + material + mallas"""
     def __init__(s, K, nom, ft, diseno, w, h, d, ventana=None):
         s.K = K; s.nom = nom; s.w, s.h, s.d = w, h, d; s.D = d - C; s.ventana = ventana
-        f, lado, tapa, liso = diseno(ft, w * 1000, h * 1000, d * 1000)
-        s.W, s.H = w + 2 * s.D, h + s.D
+        f, lado, tapa, liso = diseno(ft, w * 1000, h * 1000, d * 1000); dors = DORSOS[diseno](ft, w * 1000, h * 1000, d * 1000)
+        s.W, s.H = w + 2 * s.D, 2 * h + s.D       # desplegado: tapa y frente arriba, el dorso abajo del frente
         net = Image.new('RGB', (int(round(s.W * E)), int(round(s.H * E))), liso); ex = Image.new('RGB', net.size, (0, 128, 0))
         Dp, wp, hp = int(round(s.D * E)), int(round(w * E)), int(round(h * E))
         def pon(img, x, y, W_, H_): net.paste(img.resize((W_, H_), Image.LANCZOS), (x, y))
-        pon(f, Dp, Dp, wp, hp); pon(lado, 0, Dp, Dp, hp); pon(lado, Dp + wp, Dp, net.width - Dp - wp, hp); pon(tapa, Dp, 0, wp, Dp)
+        pon(f, Dp, Dp, wp, hp); pon(lado, 0, Dp, Dp, hp); pon(lado, Dp + wp, Dp, net.width - Dp - wp, hp); pon(tapa, Dp, 0, wp, Dp); pon(dors, Dp, Dp + hp, wp, hp)
         # relieve: lengüeta de la tapa, cierre pegado del costado y borde de la ventana
         alto = Image.new('L', net.size, 128); da = ImageDraw.Draw(alto); g = mm(1.4)
         y = int(Dp * .2); da.line([(Dp + mm(5), Dp - g), (Dp + mm(5), y + mm(8)), (Dp + mm(14), y), (Dp + wp - mm(14), y), (Dp + wp - mm(5), y + mm(8)), (Dp + wp - mm(5), Dp - g)], fill=20, width=mm(1.9), joint='curve')
-        for x in (mm(6), net.width - mm(6)): da.line([(x, Dp + mm(3)), (x, net.height - mm(3))], fill=70, width=g)
+        for x in (mm(6), net.width - mm(6)): da.line([(x, Dp + mm(3)), (x, Dp + hp - mm(3))], fill=70, width=g)
         gloss = Image.new('L', net.size, 0)
         if ventana:
             x0, y0, x1, y1, r = ventana; ImageDraw.Draw(gloss).rounded_rectangle((Dp + mm(x0), Dp + mm(y0), Dp + mm(x1), Dp + mm(y1)), mm(r), fill=255)
@@ -278,7 +352,7 @@ class Envase:
             return dict(color=col, rug=rug, relieve=N.mat('ADD', m[1], N.mat('MULTIPLY', gr, .04)), prof=.0022)
         s.mat = K.material('caja_' + nom, mat)
 
-    def cartel_de(s, u, v): return ((u + s.D) / s.W, v / s.H)
+    def cartel_de(s, u, v): return ((u + s.D) / s.W, (v + s.h) / s.H)     # v = 0 en la base del frente; el dorso queda en v < 0
 
     def _cara(s, B, q, uvm, net, ref):
         """agrega una cara (la orienta hacia ref). uvm = textura horneada (m), net = punto del desplegado impreso (m)"""
@@ -294,7 +368,7 @@ class Envase:
 
     def frente(s, x, yf, z):
         """caja entera (canto doblado alrededor del frente), con el frente en y = yf"""
-        w, h, d = s.w, s.h, s.d; B = ({}, [], [], [], []); y0, y1, y2 = -d / 2, -d / 2 + C, d / 2; a, c = w / 2, w / 2 - C
+        w, h, d = s.w, s.h, s.d; B = ({}, [], [], [], []); y0, y1, y2 = -d / 2, -d / 2 + C, d / 2; a, c = w / 2, w / 2 - C; hc = h - C
         def panel(q, pan, ref):
             uvm, net = [], []
             for X, Y, Z in q:
@@ -302,15 +376,21 @@ class Envase:
                 if pan == 'f': n_ = (u, v); m = n_
                 elif pan == 't': n_ = (u, h + b); m = (u, h + b * KT_)
                 elif pan == 'd': n_ = (w + b, Z); m = (w + b * KS, Z)
-                elif pan == 'i': n_ = (-b, Z); m = (-b * KS, Z)
-                else: n_ = (.001, h + s.D * .9); m = (.7 + u * .06, Z * .06)
+                else: n_ = (-b, Z); m = (-b * KS, Z)
                 uvm.append(m); net.append(n_)
             s._cara(B, q, uvm, net, ref)
-        F4 = [(-c, y0, C), (c, y0, C), (c, y0, h - C), (-c, y0, h - C)]           # borde plano del frente
-        R4 = [(-a, y1, 0), (a, y1, 0), (a, y1, h), (-a, y1, h)]                   # contorno donde dobla el cartón
-        K4 = [(-a, y2, 0), (a, y2, 0), (a, y2, h), (-a, y2, h)]
-        for i, ref in enumerate(((0, -1, -1), (1, -1, 0), (0, -1, 1), (-1, -1, 0))): j = (i + 1) % 4; panel([F4[i], F4[j], R4[j], R4[i]], 'f', ref)
-        panel([R4[3], R4[2], K4[2], K4[3]], 't', (0, 0, 1)); panel([R4[1], K4[1], K4[2], R4[2]], 'd', (1, 0, 0)); panel([R4[0], R4[3], K4[3], K4[0]], 'i', (-1, 0, 0)); panel(K4, 'a', (0, 1, 0))
+        F4 = [(-c, y0, C), (c, y0, C), (c, y0, hc), (-c, y0, hc)]                 # borde plano del frente
+        R6 = [(-a, y1, 0), (a, y1, 0), (a, y1, hc), (c, y1, h), (-c, y1, h), (-a, y1, hc)]   # contorno donde dobla el cartón (con el canto de arriba biselado)
+        K4 = [(-a, y2, 0), (a, y2, 0), (a, y2, hc), (-a, y2, hc)]
+        R4 = [R6[0], R6[1], R6[2], R6[5]]
+        for i, ref in enumerate(((0, -1, -1), (1, -1, 0), None, (-1, -1, 0))):
+            j = (i + 1) % 4
+            if i == 2: panel([F4[2], F4[3], R6[4], R6[3]], 'f', (0, -1, 1))                  # faja de arriba
+            else: panel([F4[i], F4[j], R4[j], R4[i]], 'f', ref)
+        panel([F4[2], R6[3], R6[2]], 'f', (1, -1, 1)); panel([F4[3], R6[5], R6[4]], 'f', (-1, -1, 1))   # esquinas de arriba
+        panel([R6[4], R6[3], (c, y2, h), (-c, y2, h)], 't', (0, 0, 1))                    # tapa
+        panel([R6[3], R6[2], K4[2], (c, y2, h)], 't', (1, 0, 1)); panel([R6[5], R6[4], (-c, y2, h), K4[3]], 't', (-1, 0, 1))    # cantos biselados tapa–costado
+        panel([R6[1], K4[1], K4[2], R6[2]], 'd', (1, 0, 0)); panel([R6[0], R6[5], K4[3], K4[0]], 'i', (-1, 0, 0))
         if s.ventana:
             x0, v0, x1, v1, r = (q_ / 1000 for q_ in s.ventana)
             aro = lambda g, y: [(px_ - a, y, pz_) for px_, pz_ in rrect(x1 - x0 - 2 * g, v1 - v0 - 2 * g, r - g, 3, (x0 + x1) / 2, h - (v0 + v1) / 2)]
@@ -323,18 +403,19 @@ class Envase:
 
     def atras(s, x, yf, z, det=1):
         """una caja de atrás (sin detalle: tapa, costados, frente y fondo); se repite con K.copias y comparte textura"""
-        w, h, d = s.w, s.h - .0006, s.d; B = ({}, [], [], [], []); a = w / 2; y0, y2 = -d / 2, d / 2; D = s.D
+        w, h, d = s.w, s.h - .0006, s.d; B = ({}, [], [], [], []); a = w / 2; y0, y2 = -d / 2, d / 2; D = s.D; c = a - C; hc = h - C
         def cara(q, uvm, net, ref): s._cara(B, q, uvm, net, ref)
         b = lambda Y: (Y - y0) / d * D
-        T = [(-a, y0, h), (a, y0, h), (a, y2, h), (-a, y2, h)]
-        cara(T, [((p[0] + a) * .55, b(p[1]) * .55) for p in T], [(p[0] + a, s.h + b(p[1])) for p in T], (0, 0, 1))
+        tapa = lambda T: cara(T, [((p[0] + a) * .5, b(p[1]) * .5) for p in T], [(p[0] + a, s.h + b(p[1])) for p in T], (0, 0, 1))
+        tapa([(-c, y0, h), (c, y0, h), (c, y2, h), (-c, y2, h)]); tapa([(c, y0, h), (a, y0, hc), (a, y2, hc), (c, y2, h)]); tapa([(-a, y0, hc), (-c, y0, h), (-c, y2, h), (-a, y2, hc)])
         for sx in (-1, 1):
-            q = [(sx * a, y0, 0), (sx * a, y2, 0), (sx * a, y2, h), (sx * a, y0, h)]
+            q = [(sx * a, y0, 0), (sx * a, y2, 0), (sx * a, y2, hc), (sx * a, y0, hc)]
             cara(q, [(1 + sx * .2 + b(p[1]) * .3, p[2] * .3) for p in q], [(w + b(p[1]) if sx > 0 else -b(p[1]), p[2]) for p in q], (sx, 0, 0))
-        for yy, sg in ((y0, -1), (y2, 1)):
-            q = [(-a, yy, 0), (a, yy, 0), (a, yy, h), (-a, yy, h)]
-            cara(q, [(2 + sg * .2 + p[0] * .1, p[2] * .1) for p in q], [(p[0] + a, p[2]) if sg < 0 else (.001, s.h + s.D * .9) for p in q], (0, sg, 0))
-        return s.K.pieza(B[1], B[2], s.mat, (x, yf + d / 2, z), nombre=s.nom + '_atras', suave=30, uvs=B[3], cartel=B[4], detalle=det, uv=.42)
+        q = [(-a, y0, 0), (a, y0, 0), (a, y0, hc), (c, y0, h), (-c, y0, h), (-a, y0, hc)]       # frente (casi siempre tapado)
+        cara(q, [(1.8 + p[0] * .1, p[2] * .1) for p in q], [(p[0] + a, p[2]) for p in q], (0, -1, 0))
+        q = [(-a, y2, 0), (a, y2, 0), (a, y2, hc), (c, y2, h), (-c, y2, h), (-a, y2, hc)]       # dorso: lo que se ve desde atrás de la góndola
+        cara(q, [(3 - p[0] * KD, p[2] * KD) for p in q], [(a - p[0], p[2] - s.h) for p in q], (0, 1, 0))
+        return s.K.pieza(B[1], B[2], s.mat, (x, yf + d / 2, z), nombre=s.nom + '_atras', suave=50, uvs=B[3], cartel=B[4], detalle=det, uv=.42)
 
 def donde(orig, nuevo, rz=0):
     """(desplazamiento, giro) para K.copias: lleva la caja centrada en orig a nuevo, girada rz sobre sí misma"""

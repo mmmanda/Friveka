@@ -318,9 +318,9 @@ def modelo(K):
     pared = K.material('revoque_fachada', revoque); pilar_m = K.material('revoque_pilar', lambda N: revoque(N, True))
     def granito(c, junta=1.0):
         def f(N):
-            a = lin(c); q = N.celdas(75, sal='Color'); m = N.ruido(3, 4, .6); p = N.xyz(N.pos())
-            col = N.rampa(q, [(.0, mezcla(a, (0, 0, 0), .4)), (.3, a), (.66, mezcla(a, (1, 1, 1), .08)), (.88, mezcla(a, (1, .9, .85), .2))], 'CONSTANT')
-            col = N.mezcla(.55, col, a)
+            a = lin(c); q = N.celdas(130, sal='Color'); m = N.ruido(3, 4, .6); p = N.xyz(N.pos())
+            col = N.rampa(q, [(.0, mezcla(a, (0, 0, 0), .34)), (.3, a), (.66, mezcla(a, (1, 1, 1), .10)), (.9, mezcla(a, (1, .92, .86), .30))], 'CONSTANT')
+            col = N.mezcla(N.rango(N.ruido(9, 3, .6), .35, .65, .30, .62), a, col)  # manchas grandes de grano + pintas finas
             if junta:  # juntas entre placas cada metro
                 fr = N.mat('FRACT', N.mat('ADD', N.mat('DIVIDE', p[0], junta), .41))
                 col = N.mezcla(N.rango(N.mat('ABSOLUTE', N.mat('SUBTRACT', fr, .5)), .493, .497), col, mezcla(a, (0, 0, 0), .65))
@@ -393,7 +393,7 @@ def modelo(K):
         poli([q if sg > 0 else q[::-1]], pared, 'canto_pared', uv=.15, detalle=1)
     barra([(.45, 4.095), (.428, 4.108), (.428, 4.128), (.412, 4.150), (.405, 4.168), (.405, 4.194), (.412, 4.2), (.5, 4.2)], -2, 2, pared, 'cornisa', uv=.45, compr=3, suave=50)
     for x0, x1, t in ((-2, PX0 + .006, (True, True)), (PX1 - .006, 2, (True, True))):  # la punta muere dentro del marco
-        barra([(.414, 0), (.414, .398), (.420, .410), (.450, .414)], x0, x1, zoc, 'zocalo', t, uv=.6, suave=50)
+        barra([(.414, 0), (.414, .398), (.420, .410), (.450, .414)], x0, x1, zoc, 'zocalo', t, uv=1.0, suave=50)
     # alféizar de piedra con goterón
     barra([(.45, .404), (.384, .414), (.374, .420), (.374, .444), (.382, .452), (.45, .462)], VX0 - .035, VX1 + .035, piedra, 'alfeizar', uv=.6, compr=2, suave=50, detalle=1)
 
@@ -453,13 +453,13 @@ def modelo(K):
         K.cil(.011, .060, (bx, .395, z), acero, seg=8, b=0, rot=(90, 0, 0), nombre='soporte', detalle=0)
         K.torno([(.021, 0), (.020, .005), (.015, .007)], (bx, .395, z), acero, 10, rot=(90, 0, 0), nombre='roseta', detalle=0, uv=1.5)
     # cerradura
-    K.extruir(rrect(.036, .085, .0175, 4, bx, .665), .007, (0, .389, 0), acero, eje='Y', r=.002, n=1, nombre='bocallave', detalle=0, uv=2)
+    K.extruir(rrect(.036, .085, .0175, 3, bx, .665), .007, (0, .389, 0), acero, eje='Y', r=.0015, n=1, nombre='bocallave', detalle=0, uv=2)
     K.solo_relieve(K.cil(.0095, .004, (bx, .3895, .680), negro, seg=10, b=.001, rot=(90, 0, 0), nombre='cilindro'))
     K.solo_relieve(K.caja((.004, .002, .018), (bx, .3872, .650), goma, r=0, nombre='ojo_llave'))
     # bisagras
     h = K.cil(.012, .11, (lx1 + .006, .390, .28), acero, seg=6, b=0, nombre='bisagra', detalle=0, uv=1.5); K.copias(h, [(0, 0, .85), (0, 0, 1.70)])
     # cierrapuertas sobre la hoja
-    K.caja((.24, .048, .058), (lx1 - .22, .371, lz1 - .046), alu, r=.012, n=2, nombre='cierrapuerta', detalle=0, uv=1.2)
+    K.caja((.24, .048, .058), (lx1 - .22, .371, lz1 - .046), alu, r=.012, n=1, nombre='cierrapuerta', detalle=0, uv=1.2)
     K.cano([(lx1 - .26, .348, lz1 - .018), (lx1 - .44, .335, lz1 - .006), (lx1 - .50, .378, ZB0 + .02)], .007, alu, seg=6, nombre='brazo_cierre', detalle=0)
 
     # ---------- faja para el nombre ----------
@@ -478,8 +478,8 @@ def modelo(K):
     nm = Image.new('RGB', (256, 176), (236, 236, 232)); d = ImageDraw.Draw(nm)
     d.rounded_rectangle((9, 9, 246, 166), 22, fill=(24, 62, 112)); d.text((128, 92), '1428', font=fuente(82), fill=(246, 246, 240), anchor='mm')
     for x in (26, 230): d.ellipse((x - 6, 82, x + 6, 94), fill=(150, 154, 160))
-    K.cartel(nm, .165, .113, (ax, .4425, 1.72), rug=.18, nombre='numero', uv=1.5, detalle=1)
-    K.extruir(rrect(.172, .120, .016, 3, ax, 1.72), .007, (0, .443, 0), claro, eje='Y', r=0, nombre='chapa_numero', detalle=0, uv=.4)
+    K.cartel(nm, .165, .113, (ax, .4455, 1.72), rug=.18, nombre='numero', uv=1.5, detalle=1)
+    K.solo_relieve(K.extruir(rrect(.172, .120, .016, 3, ax, 1.72), .004, (0, .446, 0), claro, eje='Y', r=0, nombre='chapa_numero', uv=.4))
 
     # ---------- toldo ----------
     A, M, L, HV = pintar_toldo()
@@ -543,7 +543,7 @@ def modelo(K):
     XB = 1.955  # casi al filo: en la unión de dos módulos las dos placas se leen como un solo anclaje
     A_, B_ = Vector((XB, .432, 3.315)), Vector((XB, -.462, 3.540)); E = A_.lerp(B_, .50) + Vector((0, 0, -.050))
     for p, q, r, nom in ((A_, E, .021, 'brazo_a'), (E, B_, .018, 'brazo_b')):
-        o = K.cano([tuple(p), tuple(q)], r, cano_t, seg=7, nombre=nom, tapas=False, detalle=1, uv=.55); K.espejo(o)
+        o = K.cano([tuple(p), tuple(q)], r, cano_t, seg=6, nombre=nom, tapas=False, detalle=2, uv=.55); K.espejo(o)
     o = K.cil(.031, .060, (XB - .030, E.y, E.z), negro, eje='X', seg=8, b=0, nombre='codo', detalle=1); K.espejo(o)
     K.solo_relieve(K.cil(.010, .004, (XB + .031, E.y, E.z), acero, eje='X', seg=8, b=.001, nombre='perno'))
     o = K.cil(.030, .052, (XB - .026, B_.y - .004, 3.553), negro, eje='X', seg=8, b=0, nombre='abrazadera', detalle=1); K.espejo(o)

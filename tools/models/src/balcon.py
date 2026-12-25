@@ -303,6 +303,18 @@ def modelo(K):
         cara(V, F, U, pts, [(p.x, p.z + p.y + .4) for p in pts], (0, .3, 1))
     aparte(K, malla(K, V, F, U, lejana, 'l_mata', detalle=LEJOS, uv=.5, suave=50), PL_J)
 
+    if os.environ.get('CNT'):
+        tot = {}
+        for nm, q in K.P.items():
+            if q['horno']: continue
+            o = q['o']; me = o.data; tr = sum(len(pl.vertices) - 2 for pl in me.polygons) * (1 + len(q['cop']))
+            if 0 in q['det']: tot[nm] = tr
+        sh = {}
+        for nm, q in K.P.items():
+            if q['horno']: continue
+            me = q['o'].data; a3 = sum(pl.area for pl in me.polygons); sh[nm] = (a3 * q['uv'] ** 2, a3, q['uv'])
+        T_ = sum(v[0] for v in sh.values()); print('SHARE', [(k, round(100 * v[0] / T_, 1), round(v[1], 3), v[2]) for k, v in sorted(sh.items(), key=lambda t: -t[1][0])])
+        print('RAW0', sum(tot.values()), sorted(tot.items(), key=lambda t: -t[1]))
     K.ao = .16; K.fuerza_ao = .8
     K.vista('frente', (-1.95, -1.55, .72), (-1.15, -.05, .33), 36)
     K.vista('desde_abajo', (-2.75, -1.55, -.95), (-1.25, -.08, .12), 40)
