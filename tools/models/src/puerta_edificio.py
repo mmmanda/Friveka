@@ -63,7 +63,9 @@ def vidrio(K, x0, x1, z0, z1, y, mat):
 
 def chapita(t):
     S = 8; im = Image.new('RGB', (92 * S, 30 * S), (206, 164, 82)); d = ImageDraw.Draw(im); f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17 * S)
-    d.rounded_rectangle((2 * S, 2 * S, 90 * S, 28 * S), 3 * S, outline=(120, 86, 34), width=S); d.text((46 * S, 15 * S), t, (38, 28, 14), f, 'mm'); return im
+    d.rounded_rectangle((2 * S, 2 * S, 90 * S, 28 * S), 3 * S, outline=(120, 86, 34), width=S); d.text((46 * S, 15 * S), t, (38, 28, 14), f, 'mm')
+    for x in (8, 84): d.ellipse(((x - 2) * S, 13 * S, (x + 2) * S, 17 * S), (120, 86, 34)); d.line(((x - 1.4) * S, 16 * S, (x + 1.4) * S, 14 * S), (50, 36, 16), S // 2)
+    return im
 
 def frente(bocas):
     """chapa de cerradura de 24×200 mm con dos tornillos; bocas: (centro, alto, color) en mm"""
@@ -75,7 +77,7 @@ def frente(bocas):
 def modelo(K):
     K.jaula = .0028; K.fuerza_ao = .55; K.ao = .3
     negro = K.pintura(0x33363b, brillo=.3, desgaste=.6)
-    oro = K.metal('dorado', 0xeab65a, eje='Z', brillo=.22)
+    oro = K.metal('dorado', 0xf4c870, eje='Z', brillo=.17)
     acero = K.metal('acero', 0xa3a5a6, eje='X', brillo=.45)
     hueco = K.liso(0x0b0b0c, .8)
     vid = K.vidrio(0xbfe0ee, .2)
@@ -108,7 +110,7 @@ def modelo(K):
     K.cartel(frente([(80, 30, (14, 13, 12)), (135, 46, (14, 13, 12))]), .024, .20, (MX0 - .0008, YH, ZC), rot=(0, 0, -90), rug=.32, metal=.8, uv=2.6, detalle=1, nombre='cerradero')
     # bisagras pomela: mitad de abajo soldada al marco
     ZB = (.26, 1.06, 1.88); XE = -.72
-    b = sin_tapa(K, K.torno([(0, 0), (.0055, .0012), (.009, .006), (.009, .058)], (XE, 0, ZB[0] - .06), negro, 10, nombre='pomela_fija', uv=.7, detalle=1), 0); K.copias(b, [((0, 0, z - ZB[0]), 0) for z in ZB[1:]])
+    b = sin_tapa(K, K.torno([(0, 0), (.0055, .0012), (.009, .006), (.009, .058)], (XE, 0, ZB[0] - .06), negro, 10, nombre='pomela_fija', uv=.7, detalle=0), 0); K.copias(b, [((0, 0, z - ZB[0]), 0) for z in ZB[1:]])
 
     # ============ HOJA ============
     K.parte('hoja')
@@ -124,9 +126,9 @@ def modelo(K):
     K.copias(junquillo(K, *I, HF + .003, YH - .003, negro, nombre='junq_hoja'), rot180(vx, YH)); vidrio(K, VX0 + .012, VX1 - .012, VZ0 + .012, VZ1 - .012, YH, vid)
     # barral: caño con remates torneados y dos soportes con roseta, igual de los dos lados
     yb, zb, lb, rb = HF - .0485, .50, 1.16, .0135
-    K.copias(sin_tapa(K, K.torno([(rb, .02), (rb, lb - .02)], (XB, yb, zb), oro, 14, nombre='barral', uv=1.4), 0, 1), rot180(XB, YH))
+    K.copias(sin_tapa(K, K.torno([(rb, .02), (rb, lb - .02)], (XB, yb, zb), oro, 12, nombre='barral', uv=1.4), 0, 1), rot180(XB, YH))
     t = sin_tapa(K, K.torno([(0, 0), (.0095, .0012), (.0150, .007), (.0150, .020), (rb - .0004, .0225)], (XB, yb, zb), oro, 14, nombre='remate', uv=1.7, suave=60, detalle=1), 1); K.copias(t, [((0, 2 * yb, 2 * zb + lb), (180, 0, 0)), ((2 * XB, 2 * YH, 0), 180), ((2 * XB, 2 * YH - 2 * yb, 2 * zb + lb), (180, 0, 180))])
-    sop = sin_tapa(K, K.torno([(.0215, -.0015), (.0208, .003), (.0120, .0062), (.0085, .010), (.0085, .042)], (XB, HF, zb + .16), oro, 12, rot=(90, 0, 0), nombre='soporte', uv=1.7, suave=60, detalle=1), 0, 1); K.copias(sop, [((0, 0, lb - .32), 0)] + [((2 * XB, 2 * YH, z), 180) for z in (0, lb - .32)])
+    sop = sin_tapa(K, K.torno([(.0215, -.0015), (.0208, .003), (.0120, .0062), (.0085, .010), (.0085, .042)], (XB, HF, zb + .16), oro, 10, rot=(90, 0, 0), nombre='soporte', uv=1.7, suave=60, detalle=1), 0, 1); K.copias(sop, [((0, 0, lb - .32), 0)] + [((2 * XB, 2 * YH, z), 180) for z in (0, lb - .32)])
     # cerradura: bocallave ovalada con cilindro
     aro = lambda w, h, y: [(XC + a, y, ZC + b) for a, b in rrect(w, h, w / 2 - .0002, 4)]
     q = K.loft([aro(.031, .078, HF + .0015), aro(.031, .078, HF - .0035), aro(.028, .075, HF - .005)], oro, nombre='bocallave', uv=3, detalle=1); m = bmesh.new(); m.from_mesh(q.data); bmesh.ops.delete(m, geom=[max(m.faces, key=lambda f: f.calc_center_median().y)], context='FACES'); bmesh.ops.recalc_face_normals(m, faces=m.faces); c0 = max(m.faces, key=lambda f: len(f.verts)); c0.normal_update()
@@ -141,13 +143,13 @@ def modelo(K):
     # frente de cerradura en el canto, con pestillo y cerrojo
     K.cartel(frente([(80, 26, (176, 178, 180)), (135, 40, (176, 178, 180))]), .024, .20, (HX1 + .0008, YH, ZC), rot=(0, 0, 90), rug=.32, metal=.8, uv=2.6, detalle=1, nombre='frente_cerradura')
     # chapitas grabadas
-    K.cartel(chapita('EMPUJE'), .086, .028, (.167, HF - .0012, 1.735), rug=.3, metal=.85, uv=5, detalle=1, nombre='empuje')
-    K.cartel(chapita('TIRE'), .086, .028, (.167, HI + .0012, 1.735), rot=(0, 0, 180), rug=.3, metal=.85, uv=5, detalle=1, nombre='tire')
+    K.cartel(chapita('EMPUJE'), .086, .028, (.167, HF - .0034, 1.735), rug=.3, metal=.85, uv=5, detalle=1, nombre='empuje')
+    K.cartel(chapita('TIRE'), .086, .028, (.167, HI + .0034, 1.735), rot=(0, 0, 180), rug=.3, metal=.85, uv=5, detalle=1, nombre='tire')
     # bisagras: mitad de arriba soldada a la hoja
-    b = sin_tapa(K, K.torno([(.009, .002), (.009, .054), (.0055, .0588), (0, .06)], (XE, 0, ZB[0]), negro, 10, nombre='pomela_hoja', uv=.7, detalle=1), 0); K.copias(b, [((0, 0, z - ZB[0]), 0) for z in ZB[1:]])
-    a = K.torno([(.0085, -.0022), (.0102, -.0012), (.0102, .0012), (.0085, .0022)], (XE, 0, ZB[0]), oro, 10, nombre='arandela', uv=1.5, detalle=0, suave=60); sin_tapa(K, a, 0, 1); K.copias(a, [((0, 0, z - ZB[0]), 0) for z in ZB[1:]])
+    b = sin_tapa(K, K.torno([(.009, .002), (.009, .054), (.0055, .0588), (0, .06)], (XE, 0, ZB[0]), negro, 10, nombre='pomela_hoja', uv=.7, detalle=0), 0); K.copias(b, [((0, 0, z - ZB[0]), 0) for z in ZB[1:]])
+    a = K.torno([(.0085, -.0022), (.0102, -.0012), (.0102, .0012), (.0085, .0022)], (XE, 0, ZB[0]), oro, 8, nombre='arandela', uv=1.5, detalle=0, suave=60); sin_tapa(K, a, 0, 1); K.copias(a, [((0, 0, z - ZB[0]), 0) for z in ZB[1:]])
 
-    K.vista('herrajes', (.62, -.75, 1.45), (.13, -.03, 1.15), 34)
-    K.vista('adentro: bisagra', (-.35, .75, 1.35), (-.70, .02, 1.02), 30)
-    K.vista('encuentro marco', (.75, -1.1, 2.0), (.24, -.05, 2.12), 34)
+    K.vista('chapita', (.42, -.40, 1.80), (.167, -.048, 1.73), 30)
     K.vista('zocalo', (.55, -1.6, .75), (0, -.05, .2), 40)
+    K.vista('herrajes', (.66, -1.05, 1.62), (.14, -.06, 1.40), 38)
+    K.vista('desde adentro', (-.25, .80, 1.75), (.14, .0, 1.62), 36)
