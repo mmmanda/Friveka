@@ -73,3 +73,5 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - El aviso "caras hacia adentro" es falso positivo en piezas de pared.
 - `hacer.py` recalcula normales en niveles 1 y 2: `K.follaje` solo vale en el cercano.
 - `follaje()` junto con `copias()` no traslada el centro a cada copia: las normales quedan torcidas.
+- `kxyz` es relativo a cada pieza, no al modelo.
+- `antes/banquito.png` es en realidad la imagen vieja de la mesita de jardín.

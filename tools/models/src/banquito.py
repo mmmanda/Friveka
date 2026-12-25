@@ -55,24 +55,14 @@ def modelo(K):
         w1 = N.onda(22, 'X', .6, 1, v); w2 = N.onda(22, 'Z', .6, 1, v); w3 = N.onda(22, 'Y', .6, 1, v); w = N.mat('MULTIPLY', N.mat('ADD', N.mat('ADD', w1, w2), w3), .333)
         m = N.ruido(5, 4, .6); ar = N.ruido(9, 3, .5, 1.2)
         col = N.mezcla(N.rango(w, .25, .75, .30, 0), a, mezcla(a, (0, 0, 0), .55)); col = N.mezcla(N.rango(m, .35, .7, 0, .16), col, mezcla(a, (1, 1, 1), .25))
-        sd = N.mat('ABSOLUTE', N.mat('SUBTRACT', z, ZV))
-        cord = N.rango(sd, 0, .0034, 1, 0)
-        ang = N.mat('ARCTAN2', y, x); dash = N.mat('GREATER_THAN', N.mat('SINE', N.mat('MULTIPLY', ang, 78)), -.15)
-        linea = N.mat('MULTIPLY', N.rango(N.mat('ABSOLUTE', N.mat('SUBTRACT', sd, .0048)), .00025, .0009, 1, 0), dash)
-        linea = N.mat('MULTIPLY', linea, N.rango(r, .1, .13, 0, 1))  # solo en el hombro, no arriba
-        col = N.mezcla(N.mat('MULTIPLY', linea, .5), col, mezcla(a, (0, 0, 0), .55))
-        col = N.mezcla(N.mat('MULTIPLY', cord, .18), col, mezcla(a, (0, 0, 0), .55))
-        btn = N.mat('MULTIPLY', N.rango(r, .0035, .009, 1, 0), N.mat('GREATER_THAN', z, .296))
+        btn = N.rango(r, .0035, .009, 1, 0)
         col = N.mezcla(N.mat('MULTIPLY', btn, .6), col, mezcla(a, (0, 0, 0), .5))
-        tapa = N.rango(z, ZB + .0006, ZB + .0016, 1, 0)
-        col = N.mezcla(tapa, col, lin(0x232528))
-        h = N.mat('ADD', N.mat('MULTIPLY', w, .25), N.mat('MULTIPLY', ar, .55))
-        h = N.mat('ADD', h, N.mat('MULTIPLY', cord, 1.1)); h = N.mat('SUBTRACT', h, N.mat('MULTIPLY', linea, .9)); h = N.mat('SUBTRACT', h, N.mat('MULTIPLY', btn, 1.6))
-        return dict(color=col, rug=N.rango(tapa, 0, 1, .9, .55), tinte=1, relieve=h, prof=.0022)
+        h = N.mat('ADD', N.mat('MULTIPLY', w, .25), N.mat('MULTIPLY', ar, .55)); h = N.mat('SUBTRACT', h, N.mat('MULTIPLY', btn, 1.2))
+        return dict(color=col, rug=.9, tinte=1, relieve=h, prof=.0022)
     tela = K.material('tapiz_banquito', tapiz)
     revolver(K, RIM, tela, False, nombre='canto', suave=80, uv=1.0)
     revolver(K, TOPE, tela, True, nombre='cupula', suave=80, uv=1.0)
-    revolver(K, [(0, ZB), (.1385, ZB)], tela, True, nombre='tapa', suave=80, uv=.5)
+    revolver(K, [(0, ZB), (.1385, ZB)], K.liso(0x2a2c30, rug=.9, tinte=1), True, nombre='tapa', suave=80, uv=.5)
 
     # ---------- plancha triangular de madera bajo el asiento (hull de tres círculos) ----------
     RC = .031; pts = []
