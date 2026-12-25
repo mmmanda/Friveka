@@ -149,7 +149,7 @@ def modelo(K):
     for nom, aros, mt, du in (('zocalo', [(.042, 0), (.232, 0)], grafito, .5), ('lateral', [(.232, 0), (2.193, 0), (2.199, .006)], blanco, .24)):
         V = [(x - d, y + (d if y < 0 else -d), z) for z, d in aros for x, y in pl]; F = [(j * q + i, j * q + i + 1, (j + 1) * q + i + 1, (j + 1) * q + i) for j in range(len(aros) - 1) for i in range(q - 1)]; K.espejo(K.pieza(V, F, mt, nombre=nom, uv=du, suave=50))
     K.solo_relieve(*[K.caja((.006, .46, .009), (.45, .14, .085 + .022 * i), negro, r=0) for i in range(6)])
-     K.espejo(K.pieza([(0, -.40, 2.199), (.444, -.394, 2.199), (.436, .494, 2.199), (0, .494, 2.199)], [(0, 1, 2, 3)], blanco, nombre='techo', uv=.18))
+    K.espejo(K.pieza([(0, -.40, 2.199), (.444, -.394, 2.199), (.436, .494, 2.199), (0, .494, 2.199)], [(0, 1, 2, 3)], blanco, nombre='techo', uv=.18))
     K.pieza([(.442, .5, .042), (-.442, .5, .042), (-.442, .5, 2.193), (.442, .5, 2.193), (-.436, .494, 2.199), (.436, .494, 2.199)], [(0, 1, 2, 3), (3, 2, 4, 5)], gris, nombre='espalda', uv=.24)
     K.solo_relieve(*[K.caja((.62, .008, .012), (0, .5, .13 + .034 * i), negro, r=0) for i in range(9)])
     for z0, z1 in ((.20, .29), (1.85, 1.95)): K.pieza([(-.39, -.4005, z0), (.39, -.4005, z0), (.39, -.4005, z1), (-.39, -.4005, z1)], [(0, 1, 2, 3)], goma, nombre='travesano', uv=.2)
