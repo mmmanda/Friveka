@@ -75,3 +75,4 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - `follaje()` junto con `copias()` no traslada el centro a cada copia: las normales quedan torcidas.
 - `kxyz` es relativo a cada pieza, no al modelo.
 - `antes/banquito.png` es en realidad la imagen vieja de la mesita de jardín.
+- `curvar` falla con una lista de radios: usar un radio único.
