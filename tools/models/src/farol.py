@@ -1,6 +1,6 @@
 # Farol de calle: columna metálica con zócalo cilíndrico, tapa de registro, brazo curvo y luminaria LED vial.
 from kit import *
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 def interp(T, x):
     """tabla [(x, valor), …] -> valor por tramos rectos"""
@@ -42,8 +42,15 @@ def aro(r, z, n, a0=-pi / 2): return [(r * cos(a0 + 2 * pi * i / n), r * sin(a0 
 def modelo(K):
     # El nivel lejano va dibujado a mano (148 triángulos): simplificar un caño tan fino lo deja torcido y de sección cuadrada.
     # Esas piezas quedan apenas por dentro de las reales y con la jaula ancha toman de ellas el color y la sombra.
-    CERCA, LEJOS = Solo(0, 1), Solo(2); K.jaula = .018
-    gris = K.pintura(0x4c5158, brillo=.42, desgaste=.35, grano=.35)
+    CERCA, LEJOS = Solo(0, 1), Solo(2); K.jaula = .012
+    def poste(N):
+        # pintura horneada para un caño largo (la textura va comprimida 12 veces): manchado amplio y suave, sin grano
+        a = lin(0x4c5158); o = N.xyz(N.pos()); m = N.ruido(2.2, 3, .55, 0, N.pos())
+        col = N.mezcla(N.rango(m, .35, .7, 0, .10), a, mezcla(a, (0, 0, 0), .5))
+        polvo = N.mat('MULTIPLY', N.rango(o[2], .22, .02, 0, 1), N.rango(N.ruido(22, 4, .65, 0, N.pos()), .40, .66, .04, .22))  # apenas un salpicado de vereda al pie
+        col = N.mezcla(polvo, col, lin(0x85827b))
+        return dict(color=col, rug=N.mat('ADD', N.rango(m, .35, .7, .37, .47), N.mat('MULTIPLY', polvo, .4)))
+    gris = K.material('poste', poste)
     fundido = K.pintura(0x7c8187, brillo=.46, desgaste=.5, grano=.8)
     junta = K.liso(0x1b1d20, .7); zinc = K.metal('galvanizado'); negro = K.plastico(0x2a2d31, .5)
 
@@ -80,7 +87,26 @@ def modelo(K):
         z, m = filas[k // (nc + 1)]; x = (2 * (k % (nc + 1)) / nc - 1) * (am - m); cx, cz = (1 + .0022 / am), z0 + z + (-.0018 if k < nc + 1 else .0018 if k >= 5 * (nc + 1) else 0); V.append(cilz(x * cx, cz, RZ - .0012))
     for i in range(len(bor)): j = (i + 1) % len(bor); F.append((bor[j], bor[i], n0 + i, n0 + j))
     K.pieza(V, F, gris, nombre='tapa', detalle=1, uv=2.2, suave=45)
-    # junta oscura alrededor de la tapa (luz entre tapa y caño)
+    # junta oscura alrededor de la tapa (luz entre tapa y caño), horneada sobre el zócalo
+    def marco_tapa(m, dz): return [(-am - m, z0 - dz), (am + m, z0 - dz), (am + m, z1 + dz), (-am - m, z1 + dz)]
+    a_, b_ = marco_tapa(.0052, .0052), marco_tapa(.0006, .0006); V, F = [], []
+    for i in range(4):
+        j = (i + 1) % 4; n_ = 6; k0 = len(V)
+        for t in range(n_ + 1):
+            for P_ in (a_, b_): V.append(cilz(P_[i][0] + (P_[j][0] - P_[i][0]) * t / n_, P_[i][1] + (P_[j][1] - P_[i][1]) * t / n_, RZ + .0006))
+        F += [(k0 + 2 * t, k0 + 2 * t + 2, k0 + 2 * t + 3, k0 + 2 * t + 1) for t in range(n_)]
+    K.solo_relieve(K.pieza(V, F, junta, nombre='junta_tapa'))
+    # número de columna (chapita adhesiva de mantenimiento)
+    num = Image.new('RGB', (256, 160), (236, 234, 226)); dn = ImageDraw.Draw(num); dn.rectangle((5, 5, 250, 154), outline=(22, 24, 28), width=9)
+    fnt = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 108); dn.text((128, 82), '047', font=fnt, fill=(22, 24, 28), anchor='mm')
+    def etiqueta(img, nombre, zc, H, ancho_en, nf, nx, rug=.45):
+        lam = K.lamina(img, rug=rug); V, F, C = [], [], []
+        for j in range(nf + 1):
+            for i in range(nx + 1): v = j / nf; u = (i / nx - .5) * ancho_en(v); V.append(cilz(u, zc + v * H, R1 + .0016)); C.append((i / nx, v) if ancho_en(0) == ancho_en(1) else (u / ancho_en(0) + .5, v))
+        for j in range(nf):
+            for i in range(nx): k = j * (nx + 1) + i; F.append((k, k + 1, k + nx + 2, k + nx + 1))
+        K.solo_relieve(K.pieza(V, F, lam, nombre=nombre, cartel=[[C[k] for k in f] for f in F]))
+    etiqueta(num, 'numero', z0 + .196, .046, lambda v: .072, 2, 6)
     # cerraduras de la tapa: cabeza embutida con hueco triangular
     for z in (z0 + .030, z1 - .030):
         en = (0, -R1 - .0002, z); K.solo_relieve(K.cil(.0125, .0022, (0, -R1 + .001, z), zinc, eje='Y', seg=24, b=.0008, nombre='cerradura', rot=(90, 0, 0)))
@@ -89,12 +115,7 @@ def modelo(K):
     n = 512; im = Image.new('RGB', (n, n), (244, 190, 30)); d = ImageDraw.Draw(im); H = .058; W = .066
     P = lambda x, y: (x * n, y * n); d.polygon([P(.5, .0), P(1, 1), P(0, 1)], fill=(24, 24, 26)); d.polygon([P(.5, .17), P(.885, .93), P(.115, .93)], fill=(246, 192, 28))
     d.polygon([P(.545, .33), P(.40, .63), P(.505, .62), P(.445, .80), P(.40, .775), P(.455, .91), P(.565, .815), P(.515, .81), P(.61, .555), P(.50, .565), P(.60, .36)], fill=(24, 24, 26))
-    lam = K.lamina(im, rug=.45); V, F, C = [], [], []; nf, nx = 10, 8; zc = z0 + .135
-    for j in range(nf + 1):
-        for i in range(nx + 1): v = j / nf; u = (i / nx - .5) * (1 - v * .97); V.append(cilz(u * W, zc + v * H, R1 + .0016)); C.append((u + .5, v))
-    for j in range(nf):
-        for i in range(nx): k = j * (nx + 1) + i; F.append((k, k + 1, k + nx + 2, k + nx + 1))
-    K.solo_relieve(K.pieza(V, F, lam, nombre='calco', cartel=[[C[k] for k in f] for f in F]))
+    etiqueta(im, 'calco', z0 + .112, .062, lambda v: .070 * (1 - v * .97), 10, 8)
 
     # ---------------- brazo curvo ----------------
     INC = 5; X0, Z0 = .771, 6.047; ci, si = cos(radians(INC)), sin(radians(INC))
@@ -106,6 +127,9 @@ def modelo(K):
     piel(K, A, gris, comp=3, nombre='brazo', detalle=CERCA, uv=.42, suave=60)
     # manguito que une columna y brazo, con prisioneros
     piel(K, [aro(r, z, 12) for r, z in ((.0395, 5.044), (.0465, 5.051), (.0465, 5.166), (.0425, 5.174), (.0305, 5.182))], gris, nombre='manguito', uv=.7, detalle=1)
+    for z in (5.075, 5.140):
+        for a in (-pi / 2, pi / 2):
+            K.solo_relieve(K.cil(.008, .0035, (0, (.0465 - .0012) * sin(a), z), zinc, eje='Y', seg=12, b=.0008, nombre='prisionero', rot=(90 if a < 0 else -90, 0, 0)))
 
     # ---------------- luminaria LED ----------------
     WT = [(0, .040), (.045, .042), (.095, .070), (.15, .124), (.205, .157), (.26, .167), (.51, .167), (.540, .1625), (.563, .150), (.581, .131), (.594, .105), (.600, .072)]
@@ -120,11 +144,17 @@ def modelo(K):
     def arriba(s, y):
         """altura de la piel superior en (s, y)"""
         a = max(i for i in range(len(WT) - 1) if WT[i][0] <= s); s0, s1 = WT[a][0], WT[a + 1][0]; t = (s - s0) / (s1 - s0); m = [(p[0] * (1 - t) + q[0] * t, p[1] * (1 - t) + q[1] * t) for p, q in zip(seccion(s0), seccion(s1))]; return interp([(m[i][0], m[i][1]) for i in (6, 5, 4, 3)], abs(y))
-    # aletas de disipación sobre el módulo LED
-    for y in [sg * v for v in (.0, .032, .064, .096, .128) for sg in ((1, -1) if v else (1,))]:
-        L = [.275 + (.505 - .275) * i / 12 for i in range(13)]; K.solo_relieve(K.loft([[mundo(s, y + dy, arriba(s, y + dy) + dh * (min(1, i, 12 - i)) - .0004) for dy, dh in ((.0070, 0), (.0035, .0045), (-.0035, .0045), (-.0070, 0))] for i, s in enumerate(L)], fundido, nombre='aleta'))
+    # aletas de disipación sobre el módulo LED: cinco cuchillas reales (se leen de costado y desde arriba)
+    for y in (-.094, -.047, 0, .047, .094):
+        V, F = [], []; est = ((.268, 0), (.292, 1), (.488, 1), (.520, 0))
+        for x, k in est:
+            for dy, dh in ((.0085, 0), (.0035, 1), (-.0035, 1), (-.0085, 0)):
+                V.append(mundo(x, y + dy, arriba(x, y + dy) - .0012 + dh * (.0012 + .0125 * k)))
+        for i in range(len(est) - 1):
+            for q in range(3): k = i * 4 + q; F.append((k, k + 1, k + 5, k + 4))
+        K.pieza(V, F, fundido, nombre='aleta', detalle=0, uv=.9, suave=35)
     # corte de la tapa del equipo
-    def raya(s, ab, mat=junta, y1=.145): return K.solo_relieve(K.loft([[mundo(s + ab / 2, y, arriba(s + ab / 2, y) + .0006), mundo(s - ab / 2, y, arriba(s - ab / 2, y) + .0006)] for y in [y1 * (i / 20 * 2 - 1) for i in range(21)]], mat, cerrado=False, nombre='raya'))
+    def raya(s, ab, mat=junta, y1=.145): return K.solo_relieve(K.loft([[mundo(s - ab / 2, y, arriba(s - ab / 2, y) + .0006), mundo(s + ab / 2, y, arriba(s + ab / 2, y) + .0006)] for y in [y1 * (i / 20 * 2 - 1) for i in range(21)]], mat, cerrado=False, nombre='raya'))
     raya(.232, .0045)
     # cara inferior: marco, vidrio con lentes y tapa del equipo
     def placa(cx, lx, ly, r, z, h, mat, hueco=None, **kw):
@@ -141,17 +171,25 @@ def modelo(K):
     s = .150; h = interp(HT, s); o = piel(K, [aro(r, z, 12) for r, z in ((.040, -.006), (.039, .009), (.0335, .0105), (.0335, .044), (.030, .0505), (.019, .0535))], negro, tapa1=True, nombre='fotocelula', detalle=1, uv=1.1); o.matrix_world = Matrix.Translation(mundo(s, 0, h)) @ Matrix.Rotation(-radians(INC), 4, 'Y')
 
     # ---------------- nivel lejano ----------------
-    q = b - .002; K.pieza([(x * q, y * q, z) for z in (0, e - .001) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], gris, nombre='placa_l', detalle=LEJOS, uv=.55)
-    curva = [(0, 0, 5.36)] + [eje[i] for i in (7, 9, 11)] + [fin]; A = [aro(.0675, .010, 8, pi / 8 - pi / 2), aro(.0395, 5.08, 8, pi / 8 - pi / 2)]
+    q = b - .002; K.pieza([(x * q, y * q, z) for z in (0, e - .001) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], gris, nombre='placa_l', detalle=LEJOS, uv=.35)
+    # caño hexagonal: los vértices del brazo se corren un poco hacia afuera de la curva para que las cuerdas no queden hundidas
+    def fuera(i):
+        T = (Vector(eje[min(len(eje) - 1, i + 1)]) - Vector(eje[i - 1])).normalized(); return tuple(Vector(eje[i]) + Vector((-T.z, 0, T.x)) * (.005 if i < len(eje) - 1 else 0))
+    curva = [(0, 0, 5.10)] + [fuera(i) for i in (3, 6, 9, 12)] + [fin]
+    A = [aro(r, z, 6, -pi / 3) for r, z in ((.0735, .010), (.0720, 1.060), (.0575, 1.128))]
     for i, c in enumerate(curva):
-        T = Vector((0, 0, 1)) if i == 0 else Vector((ci, 0, si)) if i == len(curva) - 1 else (Vector(curva[i + 1]) - Vector(curva[i - 1])).normalized(); Xn = Vector((T.z, 0, -T.x)); A.append([tuple(Vector(c) + (Xn * sin(a) * -1 + Vector((0, 1, 0)) * -cos(a)) * -.0305) for a in [pi / 8 + 2 * pi * q / 8 for q in range(8)]])
-    print('ejes', [tuple(round(v, 3) for v in c) for c in eje])
-    piel(K, A, gris, comp=(12, 3, 3, 3, 3, 3), nombre='columna_l', detalle=LEJOS, uv=.3, suave=60)
+        T = Vector((0, 0, 1)) if i == 0 else Vector((ci, 0, si)) if i == len(curva) - 1 else (Vector(curva[i + 1]) - Vector(curva[i - 1])).normalized(); Xn = Vector((T.z, 0, -T.x)); r = .0390 if i == 0 else .0312
+        A.append([tuple(Vector(c) + Xn * (r * cos(a)) + Vector((0, 1, 0)) * (r * sin(a))) for a in [-pi / 3 + 2 * pi * q / 6 for q in range(6)]])
+    piel(K, A, gris, comp=(1.5, 3, 12, 3, 3, 3, 3, 3), nombre='columna_l', detalle=LEJOS, uv=.3, suave=65)
     AR = []
     for s in (.035, .215, .535, .599):
         m = seccion(s); m = [m[1], m[3], m[5]]; AR.append([mundo(s, -y * .99, h * .985 + .0008) for y, h in m] + [mundo(s, y * .99, h * .985 + .0008) for y, h in m[::-1]])
-    piel(K, AR, fundido, tapa1=True, nombre='cuerpo_l', detalle=LEJOS, uv=.6, suave=50)
-    K.pieza([mundo(x, y, -.0075) for x, y in ((.251, .124), (.529, .124), (.529, -.124), (.251, -.124))], [(0, 1, 2, 3)], luzm, nombre='difusor_l', detalle=LEJOS, uv=.8)
+    piel(K, AR, fundido, tapa1=True, nombre='cuerpo_l', detalle=LEJOS, uv=.75, suave=50)
+    K.pieza([mundo(x, y, -.0075) for x, y in ((.251, .124), (.529, .124), (.529, -.124), (.251, -.124))], [(0, 1, 2, 3)], luzm, nombre='difusor_l', detalle=LEJOS, uv=.35)
+    # Las piezas del nivel lejano no deben entrar al horneado como superficies "reales" (manchaban de negro el brazo y el fuste):
+    # su versión de alta es un triangulito escondido dentro del zócalo, así toman color y sombra de las piezas de verdad.
+    for n_ in [n_ for n_, p_ in K.P.items() if p_['det'] is LEJOS]:
+        K.version_alta(K.P[n_]['o'], K.pieza([(0, 0, .5), (.001, 0, .5), (0, .001, .5)], [(0, 1, 2)], junta, nombre='nada'))
 
     K.vista('base', (.62, -.85, .62), (0, 0, .36), 48)
     K.vista('pernos', (.28, -.36, .30), (0, 0, .05), 36)
