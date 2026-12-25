@@ -23,3 +23,8 @@
 - El domo lejano es algo más angosto que la copa cercana (salto al cambiar de nivel).
 - Copa sigue más tupida que liviana: sin transparencia no hay más aire dentro del presupuesto.
 - Caras planas de los núcleos desde abajo: no resueltas del todo.
+
+## Ronda final
+- Domo ajustado (radio ×0,78, tope 0,55 m bajo la copa, uv .5): el ancho lejano ahora casi coincide con el cercano. Con uv 1.0 el atlas se rompía (38 % de uso, manchas de corteza): se deshizo.
+- El domo todavía se ve algo borroso en la parte alta de cerca (puntaje textura 7).
+- Copa liviana 6 y facetas desde abajo 7: no llegaron a 8.

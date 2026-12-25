@@ -203,7 +203,7 @@ def modelo(K):
 
 
     # ====================== domo: cuerpo liso de la copa (único que se ve de lejos; de cerca queda tapado por los ramilletes) ======================
-    DK = .60
+    DK = .78
     def domo():
         PT = np.array([tuple(MATS[i] @ v) for i in range(len(PUFS)) for v in VL[PUFS[i][2]]]); zmax, zmin = PT[:, 2].max(), PT[:, 2].min(); NC = 12
         ang = np.arctan2(PT[:, 1], PT[:, 0]); anillos = []
@@ -213,7 +213,7 @@ def modelo(K):
                 th = 2 * pi * i / NC; dth = np.abs((ang - th + pi) % (2 * pi) - pi); sel = (np.abs(PT[:, 2] - zj) < .24) & (dth < radians(17))
                 fila.append(float(np.max(PT[sel, 0] * cos(th) + PT[sel, 1] * sin(th))) if sel.any() else .5)
             fila = [.5 * fila[i] + .25 * (fila[i - 1] + fila[(i + 1) % NC]) for i in range(NC)]; anillos.append((zj, [r * DK for r in fila]))
-        zt, zb = zmax - .85, zmin + .95; V = [(0, 0, zt)]; F, UV, C = [], [], []
+        zt, zb = zmax - .55, zmin + .8; V = [(0, 0, zt)]; F, UV, C = [], [], []
         for zj, fila in anillos:
             for i in range(NC): th = 2 * pi * i / NC; V.append((fila[i] * cos(th), fila[i] * sin(th), zj))
         V.append((0, 0, zb)); FAJA = [(0, 60), (0, 530), (1, 60), (2, 60), (2, 530)]   # (franja de tono, y): arriba luz, abajo sombra
@@ -227,7 +227,7 @@ def modelo(K):
                 cara((R_(j, i), R_(j + 1, i), R_(j, i + 1)), i, r, [(0, 0), (0, 1), (1, 0)])
                 cara((R_(j, i + 1), R_(j + 1, i), R_(j + 1, i + 1)), i, r, [(1, 0), (0, 1), (1, 1)])
             cara((R_(4, i), len(V) - 1, R_(4, i + 1)), i, 4, [(0, 0), (.5, 1), (1, 0)])
-        o = K.pieza(V, F, mat, nombre='domo', suave=80, detalle=3, uvs=UV, cartel=C, uv=.45); K.follaje(o, (0, 0, 2.9), .84); return o
+        o = K.pieza(V, F, mat, nombre='domo', suave=80, detalle=3, uvs=UV, cartel=C, uv=.5); K.follaje(o, (0, 0, 2.9), .84); return o
     domo()
 
     # ====================== madera ======================
