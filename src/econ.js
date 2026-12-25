@@ -116,7 +116,7 @@ const REC = {
   hamb: { n: 'hamburguesa', st: ['🍞 Pan de abajo', '🥩 Carne', '🧀 Queso', '🥬 Lechuga', '🍅 Tomate', '🍞 Pan de arriba'], opt: ['🧀 Queso', '🥬 Lechuga', '🍅 Tomate'], v: 1300 },
   papas: { n: 'papas fritas', st: ['🥔 Papas', '🧂 Sal'], opt: ['🧂 Sal'], v: 800 }, gaseosa: { n: 'gaseosa', st: ['🥤 Vaso', '🧊 Hielo', '🍾 Gaseosa'], opt: ['🧊 Hielo'], v: 450 },
   pollo: { n: 'combo de pollo', st: ['🍗 Pollo frito', '🥔 Papas', '🥫 Salsa'], opt: ['🥫 Salsa'], v: 1900 }, sandw: { n: 'sándwich', st: ['🍞 Pan de miga', '🥓 Jamón', '🧀 Queso', '🥬 Lechuga'], opt: ['🥬 Lechuga', '🧀 Queso'], v: 1100 },
-  solo: { n: 'café solo', st: ['☕ Taza', '🫘 Café'], opt: [], v: 700 }, leche: { n: 'café con leche', st: ['☕ Taza', '🫘 Café', '🥛 Leche'], opt: ['🥛 Leche'], v: 800 }, cort: { n: 'cortado con azúcar', st: ['☕ Taza', '🫘 Café', '🥛 Leche', '🍬 Azúcar'], opt: ['🍬 Azúcar'], v: 850 }, tostado: { n: 'tostado', st: ['🍞 Pan lactal', '🧀 Queso', '🥓 Jamón'], opt: ['🧀 Queso', '🥓 Jamón'], v: 1500 }, medialuna: { n: 'medialuna', st: ['🥐 Medialuna'], opt: [], v: 450 },
+  solo: { n: 'café solo', st: ['☕ Taza', '🫘 Café'], opt: [], add: ['🍬 Azúcar'], v: 700 }, leche: { n: 'café con leche', st: ['☕ Taza', '🫘 Café', '🥛 Leche'], opt: ['🥛 Leche'], v: 800 }, cort: { n: 'cortado', st: ['☕ Taza', '🫘 Café', '🥛 Leche'], opt: [], add: ['🍬 Azúcar'], v: 850 }, tostado: { n: 'tostado', st: ['🍞 Pan lactal', '🧀 Queso', '🥓 Jamón'], opt: ['🧀 Queso', '🥓 Jamón'], v: 1500 }, medialuna: { n: 'medialuna', st: ['🥐 Medialuna'], opt: [], v: 450 },
   cuc: { n: 'cucurucho', st: ['🍦 Cucurucho'], opt: [], v: 900 }, vaso: { n: 'vasito', st: ['🥣 Vasito'], opt: [], v: 900 }, cuarto: { n: 'cuarto kilo', st: ['📦 Envase de 1/4'], opt: [], v: 1600 },
 };
 const SAB = ['🍫 Chocolate', '🍓 Frutilla', '🍮 Dulce de leche', '🍋 Limón', '🥜 Granizado', '🍌 Banana split', '🥥 Coco', '🍦 Vainilla', '🍒 Cereza', '☕ Café'];
@@ -198,7 +198,7 @@ function stepShift(dt) { const sh = J.sh, s = hooks.spec && hooks.spec();
 function spawnCust() { const sh = J.sh, s = sh.spec, W = wid(s), u = s.doorU ?? W / 2, [sx, sz] = pt(s, u, -1.8), [ix, iz] = pt(s, u, 2.2);
   const p = spawnPerson(sx, sz), c = { person: p, state: 'coming', pat: 130, type: 'bring' }; sh.c = c; let tx, tz;
   if (sh.mode === 'build') { const sf = staffOf(s)[0]; if (sf) { const dx = ix - sf.x, dz = iz - sf.z, d = Math.hypot(dx, dz) || 1; tx = sf.x + dx / d * 3.6; tz = sf.z + dz / d * 3.6; } else [tx, tz] = pt(s, u, 5);
-    const recs = shuf(sh.def.recs).slice(0, 1 + rnd(2)); c.its = recs.map(id => { const r = REC[id], skip = r.opt.length && rnd(3) === 0 ? pick(r.opt) : null; return { id, skip, need: r.st.filter(x => x !== skip) }; }); c.say = 'Hola, quiero ' + c.its.map(x => REC[x.id].n + (x.skip ? ' sin ' + x.skip.replace(/^\S+ /, '').toLowerCase() : '')).join(' y ') + '.'; }
+    const recs = shuf(sh.def.recs).slice(0, 1 + rnd(2)); c.its = recs.map(id => { const r = REC[id], skip = r.opt.length && rnd(3) === 0 ? pick(r.opt) : null, add = !skip && r.add && rnd(2) === 0 ? pick(r.add) : null; return { id, skip, add, need: r.st.filter(x => x !== skip).concat(add ? [add] : []) }; }); c.say = 'Hola, quiero ' + c.its.map(x => REC[x.id].n + (x.skip ? ' sin ' + x.skip.replace(/^\S+ /, '').toLowerCase() : '') + (x.add ? ' con ' + x.add.replace(/^\S+ /, '').toLowerCase() : '')).join(' y ') + '.'; }
   else if (sh.mode === 'fetch') { [tx, tz] = pt(s, u, Math.min(dep(s) - 3, 5)); const cat = pick(sh.cats), item = pick(sh.def.D[cat]), nm = item.replace(/^\S+ /, '').toLowerCase(); c.cat = cat; c.item = item;
     if (sh.def === FETCH.super && rnd(2)) { c.type = 'guide'; c.say = `Disculpá, ¿dónde encuentro ${nm}? No lo veo.`; c.follow = (dt) => { c.ft = (c.ft || 0) - dt; if (c.ft > 0) return; c.ft = 0.5; const pl = P(), o = c.person.o, d = Math.hypot(pl.x - o.x, pl.z - o.z); if (d > 3.2) c.person.goto(pl.x - (pl.x - o.x) / d * 2.4, pl.z - (pl.z - o.z) / d * 2.4, null, 3.2); }; }
     else { const q = sh.def.Q[cat]; c.say = rnd(2) || !q ? `Buenas, ¿tenés ${nm}?` : q; c.ok = (x) => x === item || (c.say === q && sh.def.D[cat].includes(x)); } }
@@ -226,3 +226,5 @@ export function applyBrandWeb(id) { const st = brandState(id); if (st.banned || 
 export function resetAll() { try { localStorage.clear(); } catch (e) {} location.reload(); }
 
 export function applyUberNow() { const ok = (E.infr || 0) < 10; E.drv = { t: Date.now(), done: true, ok }; save(); return ok; }
+// depuración / pruebas automáticas
+if (typeof window !== 'undefined') window.__econ = { E, J: () => J, nearStation: () => J.sh && nearStation(J.sh), computeAct, doAct, act: () => act, REC: () => REC };
