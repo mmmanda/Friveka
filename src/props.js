@@ -1,4 +1,4 @@
-import { Grupo, existe } from './models.js';
+import { Grupo, existe, objeto } from './models.js';
 import * as THREE from 'three';
 import { makeBalls } from './balls.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
@@ -43,7 +43,7 @@ const CARS = ['sedan', 'hatch', 'suv'].map(carModel);
 export const CAR_LEN = CARS.map(c => c.len);
 const blkMat = new THREE.MeshBasicMaterial({ color: 0xffa31a, toneMapped: false });
 const blkGeo = new THREE.BoxGeometry(0.07, 0.16, 0.36);
-export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d);
+export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const nm = ['auto_sedan', 'auto_hatch', 'auto_suv'][k]; if (existe(nm)) { const o = objeto(nm, col); o.rotation.y = Math.PI / 2; g.add(o); g.userData.nuevo = o; } else { const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d); }
   const L = CARS[k].len, blk = { L: [], R: [] }; for (const [side, key] of [[-1, 'L'], [1, 'R']]) for (const sx of [1, -1]) { const m = new THREE.Mesh(blkGeo, blkMat); m.position.set(sx * (L + 0.1), 0.7, side * 0.8); m.visible = false; g.add(m); blk[key].push(m); } g.userData.blk = blk; return g; }
 const CAR_COLS = [0xc43b3b, 0x2f5fb0, 0xe8e8e8, 0x2c2f33, 0xb9bcc0, 0xe4c13b, 0x3b8a55, 0x7a4b9a, 0xf2f2f2, 0x8a1f1f, 0x1f3a6b];
 
@@ -178,10 +178,11 @@ export function buildProps(data, ox, oz, quality = 1) {
   const mkI = (geo, mat, list, fn, shadow = true, color = false) => { if (!list.length) return null; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((p, k) => { fn(p, k); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); if (color) im.setColorAt(k, p.c || tc); }); im.castShadow = shadow; im.frustumCulled = false; out.add(im); return im; };
   const mkIC = (geo, mat, list, fn, shadow = true, color = false) => { const cells = new Map(); for (const p of list) { const x = Array.isArray(p) ? p[0] : p.x, z = Array.isArray(p) ? p[1] : p.z, k = Math.floor(x / 250) + ',' + Math.floor(z / 250); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(p); } for (const l of cells.values()) { const im = mkI(geo, mat, l, fn, shadow, color); if (im) { im.frustumCulled = true; im.computeBoundingSphere(); im.userData.chunk = true; } } };
   // árboles y faroles: modelos nuevos (instancias con niveles de detalle); si no cargaron, geometría vieja
+  const qs = []; out.userData.quitar = () => qs.forEach(f => f());
   const nuevos = existe('farol') && existe('arbol_bajo'); let gr = null;
   if (nuevos) { gr = new Grupo({ max: 700, cap: trees.length + lamps.length + 8 }); const AR = ['arbol_frondoso', 'arbol_pino', 'arbol_bajo']; const hs = (a, b) => (Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1);
     for (const t of trees) { const k = Math.floor(Math.abs(Math.sin(t[0] * 1.7 + t[1] * 2.3)) * 3) % 3; gr.add(AR[k], t[0] + ox, 0, t[1] + oz, hs(t[0], t[1]) * 6.28, null, 0.85 + 0.3 * hs(t[1], t[0])); }
-    for (const l of lamps) gr.add('farol', l[0] + ox, 0, l[1] + oz, l[2]); out.userData.quitar = () => gr.quitar(); }
+    for (const l of lamps) gr.add('farol', l[0] + ox, 0, l[1] + oz, l[2]); qs.push(() => gr.quitar()); }
   const byT = [[], [], []]; if (!nuevos) trees.forEach(t => byT[Math.floor(Math.abs(Math.sin(t[0] * 1.7 + t[1] * 2.3)) * 3) % 3].push(t));
   byT.forEach((l, i) => mkIC(treeGeos[i], propMat, l, (p) => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, p[0] * 7.1, 0); const s = 0.75 + 0.6 * ((Math.abs(p[0] * 13.7 + p[1] * 3.1) % 10) / 10); dummy.scale.set(s, s * (0.9 + (Math.abs(p[0]) % 3) * 0.1), s); }, true, true));
   // colores de copas (tinte por instancia)
@@ -202,7 +203,12 @@ export function buildProps(data, ox, oz, quality = 1) {
   if (crossQuads.n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(crossQuads.P.map((v, i) => v + (i % 3 === 0 ? ox : i % 3 === 2 ? oz : 0)), 3)); g.setIndex(crossQuads.I); g.computeVertexNormals(); const m = new THREE.Mesh(g, crossMat); m.renderOrder = 22; m.receiveShadow = true; m.frustumCulled = false; out.add(m); }
   // autos (estacionados + en movimiento) con instancias compartidas
   const all = [...parked, ...moving]; const ims = [];
-  for (let k = 0; k < 3; k++) { const list = all.filter(c => c.k === k); if (!list.length) continue; const body = new THREE.InstancedMesh(CARS[k].body, carBodyMat, list.length), det = new THREE.InstancedMesh(CARS[k].det, carDetMat, list.length);
+  const nCars = existe('auto_sedan') && existe('auto_hatch') && existe('auto_suv'), CID = ['auto_sedan', 'auto_hatch', 'auto_suv'], rm = new THREE.Matrix4(), RY = new THREE.Matrix4().makeRotationY(Math.PI / 2); let cg = null;
+  for (let k = 0; k < 3; k++) { const list = all.filter(c => c.k === k); if (!list.length) continue; const body = nCars ? null : new THREE.InstancedMesh(CARS[k].body, carBodyMat, list.length), det = nCars ? null : new THREE.InstancedMesh(CARS[k].det, carDetMat, list.length);
+    if (nCars) { // autos con los modelos nuevos (niveles de detalle); el resto del código sigue moviéndolos por matriz
+      if (!cg) { cg = new Grupo({ din: 1, max: 700, cap: all.length + 4 }); qs.push(() => cg.quitar()); }
+      const gis = list.map(c => cg.add(CID[k], 0, 0, 0, 0, c.col)), ad = { setMatrixAt: (i, m) => { rm.multiplyMatrices(m, RY); cg.matriz(gis[i], rm); }, instanceMatrix: { needsUpdate: false } };
+      list.forEach((c, i) => { c.i = i; c.im = [ad, ad]; }); list.forEach(c => { c.len = CARS[k].len; }); continue; }
     list.forEach((c, i) => { c.i = i; c.im = [body, det]; tc.set(c.col); body.setColorAt(i, tc); }); body.castShadow = det.castShadow = true; body.frustumCulled = det.frustumCulled = false; out.add(body, det); ims.push(body, det);
     list.forEach(c => { c.len = CARS[k].len; }); }
   const endOpts = (P, endI) => { P.eo = P.eo || [null, null]; if (P.eo[endI]) return P.eo[endI]; const pts = P.pts, ex = endI ? pts[pts.length - 2] : pts[0], ez = endI ? pts[pts.length - 1] : pts[1]; const res = [];

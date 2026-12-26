@@ -96,12 +96,14 @@ export class B {
       [[p(xb, y0, za), p(xb, y1, za), p(xb, y1, zb), p(xb, y0, zb)], [1, 0, 0], side2, [0, 0, 0, dy / sc, dz / sc, dy / sc, dz / sc, 0], false],
     ];
     // las normales/orden: usamos winding consistente comprobado visualmente (flip por cara)
+    if (!o.hide) {
     qd(A, faces[0][0], faces[0][1], faces[0][2], faces[0][3]);
     qd(A, faces[1][0], faces[1][1], faces[1][2], faces[1][3]);
     qd(A, faces[2][0], faces[2][1], faces[2][2], faces[2][3]);
     qd(A, faces[3][0], faces[3][1], faces[3][2], faces[3][3]);
     qd(A, faces[4][0], faces[4][1], faces[4][2], faces[4][3]);
-    if (o.bottom) qd(A, [p(xa, y0, za), p(xb, y0, za), p(xb, y0, zb), p(xa, y0, zb)], [0, -1, 0], side2, [xa / sc, za / sc, xb / sc, za / sc, xb / sc, zb / sc, xa / sc, zb / sc]);
+    }
+    if (o.bottom && !o.hide) qd(A, [p(xa, y0, za), p(xb, y0, za), p(xb, y0, zb), p(xa, y0, zb)], [0, -1, 0], side2, [xa / sc, za / sc, xb / sc, za / sc, xb / sc, zb / sc, xa / sc, zb / sc]);
     if (o.solid) this.S.cols.push([Math.min(xa, xb), Math.max(xa, xb), Math.min(za, zb), Math.max(za, zb), [xa, za, xb, za, xb, zb, xa, zb], y1, y0 > 0.5 ? y0 : 0]);
   }
   // caja registradora / mostrador de atención (para comprar y trabajar)
@@ -150,6 +152,8 @@ export class B {
   // mesa con sillas, estante, góndola, heladera: ayudas comunes
   shelfRow(u0, u1, v, depth, h, col, items, o = {}) { // góndola con productos de colores
     { const xa = this.X(u0, v - depth / 2), xb = this.X(u1, v + depth / 2), za = this.Z(u0, v - depth / 2), zb = this.Z(u1, v + depth / 2); this.s.gond.push([Math.min(xa, xb), Math.min(za, zb), Math.max(xa, xb), Math.max(za, zb)]); }
+    if (h >= 1.6 && existe('gondola')) { // góndola con el modelo nuevo: la caja queda solo como colisión
+      this.solid(u0, v - depth / 2, u1, v + depth / 2, 0, h, col, { ...o, hide: true }); const m = Math.max(1, Math.round((u1 - u0) / 1.0)), w = (u1 - u0) / m; for (let k = 0; k < m; k++) this.mdl('gondola', u0 + (k + 0.5) * w, v, 0, 0, null, Math.min(1, w / 1.0)); return; }
     this.solid(u0, v - depth / 2, u1, v + depth / 2, 0, h, col, o);
     const n = Math.max(1, Math.floor((u1 - u0) / 0.5)); const A = this.S.acc('flat');
     for (let lvl = 0; lvl < 4; lvl++) for (let k = 0; k < n; k++) { const pc = items[Math.floor(this.R('i' + u0 + v + lvl + k) * items.length)]; const uu = u0 + 0.05 + k * ((u1 - u0 - 0.1) / n); const y = 0.25 + lvl * (h - 0.3) / 4; this.box(uu, v - depth / 2 - 0.07, uu + (u1 - u0 - 0.1) / n - 0.05, v - depth / 2 + 0.01, y, y + (h - 0.4) / 4 - 0.06, pc); this.box(uu, v + depth / 2 - 0.01, uu + (u1 - u0 - 0.1) / n - 0.05, v + depth / 2 + 0.07, y, y + (h - 0.4) / 4 - 0.06, items[Math.floor(this.R('j' + u0 + v + lvl + k) * items.length)]); }
