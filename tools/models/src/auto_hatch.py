@@ -194,7 +194,7 @@ def laterales(K, piel, M):
     plata = K.material('luna', lambda N: dict(color=N.rampa(N.rango(N.xyz(N.pos())[2], 1.05, 1.14), [(0, lin(0x3b4652)), (1, lin(0xc2d2e2))]), rug=.05, metal=.8))
     q = rrect(.104, .076, .028, 3, .928, 1.093)
     luna = K.pieza([(.8245 + dx, y, z) for y, z in q], [tuple(range(len(q)))[::-1]], plata, nombre='luna', uvs=[[tuple(c) for c in q[::-1]]], detalle=1, uv=.8); K.espejo(luna, 'Y')
-    giro = K.cano([(.929 + dx, .892, 1.092), (.9455 + dx, .933, 1.092), (.933 + dx, .974, 1.096)], .0055, K.luz(0xe08a20, .25), seg=4, nombre='giro_espejo', tapas=False, detalle=0, uv=.6); K.espejo(giro, 'Y')
+    A.giro_espejo(K, [(.929 + dx, .892, 1.092), (.9455 + dx, .933, 1.092), (.933 + dx, .974, 1.096)], .0055)
     # antena aleta de tiburón (marca la altura total)
     T = TECHO
     q = [(-.94, T(-.94) - .022), (-1.03, T(-1.03) + .006), (-1.14, 1.563), (-1.24, 1.579), (-1.295, 1.580), (-1.315, 1.565), (-1.28, T(-1.28) - .03)]
@@ -364,7 +364,8 @@ def lejano(K, piel, M, patente):
 A.lejano = lejano
 
 def modelo(K):
-    A.auto(K, patente='AE 731 RM')
+    r = A.auto(K, patente='AE 731 RM')
+    A.giros(K, r['piel'], FARO, PILOTO, ((.69, .85), (.31, .625)), ((.20, .64), (.47, .60)), .016, .021)
     K.vista('frente34', (5.3, -3.8, 1.9), (.25, 0, .68), 34)
     K.vista('cola34', (-5.3, -3.5, 2.0), (-.3, 0, .75), 34)
     K.vista('perfil', (0, -10.2, 1.0), (0, 0, .78), 27)

@@ -542,7 +542,7 @@ def laterales(K, piel, M):
     plata = K.material('luna', lambda N: dict(color=N.rampa(N.rango(N.xyz(N.pos())[2], 1.05, 1.14), [(0, lin(0x3b4652)), (1, lin(0xc2d2e2))]), rug=.05, metal=.8))
     q = rrect(.104, .076, .028, 3, .928, 1.093)
     luna = K.pieza([(.8245, y, z) for y, z in q], [tuple(range(len(q)))[::-1]], plata, nombre='luna', uvs=[[tuple(c) for c in q[::-1]]], detalle=1, uv=.8); K.espejo(luna, 'Y')
-    giro = K.cano([(.929, .892, 1.092), (.9455, .933, 1.092), (.933, .974, 1.096)], .0055, K.luz(0xe08a20, .25), seg=4, nombre='giro_espejo', tapas=False, detalle=0, uv=.6); K.espejo(giro, 'Y')
+    giro_espejo(K, [(.929, .892, 1.092), (.9455, .933, 1.092), (.933, .974, 1.096)], .0055)
     # antena aleta de tiburón (marca la altura total)
     T = TECHO
     q = [(-.66, T(-.66) - .022), (-.75, T(-.75) + .006), (-.84, 1.512), (-.93, 1.537), (-.985, 1.540), (-1.005, 1.522), (-.97, T(-.97) - .03)]
@@ -551,6 +551,40 @@ def laterales(K, piel, M):
     F = [tuple(range(n_)), tuple(range(n_, 2*n_))[::-1]] + [(i + n_, i + 1 + n_, i + 1, i) for i in range(n_ - 1)]
     U = [[(V[i][0], V[i][2]) for i in F[0]], [(V[i][0], V[i][2] + .2) for i in F[1]]] + [[(i*.08, .03), ((i+1)*.08, .03), ((i+1)*.08, 0), (i*.08, 0)] for i in range(n_ - 1)]
     K.pieza(V, F, M['pintura'], nombre='aleta', uvs=U, suave=50, detalle=1, uv=.8)
+
+def giro_espejo(K, pts, r, seg=4):
+    """luz de giro del espejo: una en cada parte (giroL = +Y, giroR = -Y)"""
+    mat = K.luz(0xff8a1a, 1.0)
+    for parte, sg in (('giroL', 1), ('giroR', -1)):
+        K.parte(parte); K.cano([(x, sg*y, z) for x, y, z in pts], r, mat, seg=seg, nombre='giro_espejo_' + parte[-1], tapas=False, detalle=0, uv=.6)
+    K.parte('base')
+
+def giro_cristal(K, piel, zona, a0, a1, zi, zs, frente, tu, ty, lado, alto, nombre, nu=4, nv=2, sobre=.004):
+    """cristal ámbar de giro: lámina que copia la lente (mismas coordenadas de punta) a 'sobre' metros por encima.
+    tu=(t0,t1) tramo del ancho de la óptica, ty=(v0,v1) tramo del alto (0 abajo). lado: +1 izquierda (+Y), -1 derecha (-Y)"""
+    zi = zi if callable(zi) else (lambda t, c=zi: c); zs = zs if callable(zs) else (lambda t, c=zs: c)
+    V, F = [], []; m = nu + 1
+    for j in range(nv + 1):
+        fv = j/nv; tv = ty[0] + (ty[1] - ty[0])*fv; bj = 0 if j in (0, nv) else 1
+        for i in range(m):
+            t = tu[0] + (tu[1] - tu[0])*i/nu; bi = 0 if i in (0, nu) else 1
+            z = zi(t) + (zs(t) - zi(t))*tv; ang = (a0 + (a1 - a0)*t)*lado
+            V.append(piel.punta(ang, z, frente, alto*(.8 + .2*bi*bj) + sobre))
+    for j in range(nv):
+        for i in range(nu):
+            q = [j*m + i, j*m + i + 1, (j+1)*m + i + 1, (j+1)*m + i]
+            if (frente) != (lado > 0): q = q[::-1]
+            F.append(tuple(q))
+    U = [[(V[k][1]*8, V[k][2]*8) for k in f] for f in F]
+    return K.pieza(V, F, K.luz(0xff8a1a, 1.0), nombre=nombre, uvs=U, detalle=1, uv=.5, suave=0)
+
+def giros(K, piel, faro, piloto, zf, zp, af, ap):
+    """faro/piloto = (a0,a1,zi,zs); zf/zp = ((t0,t1),(v0,v1)) zona ámbar pintada; af/ap = alto de la lente"""
+    for parte, lado, n in (('giroL', 1, 'L'), ('giroR', -1, 'R')):
+        K.parte(parte)
+        giro_cristal(K, piel, 'f', *faro, True, zf[0], zf[1], lado, af, 'giro_del_' + n)
+        giro_cristal(K, piel, 'p', *piloto, False, zp[0], zp[1], lado, ap, 'giro_tras_' + n)
+    K.parte('base')
 
 def _borde_lente(piel, a0, a1, zi, zs, frente, sale, n):
     """contorno cerrado de una pieza de trompa/cola"""
@@ -649,5 +683,6 @@ def vistas(K):
     K.vista('rueda', (1.75, -2.3, .65), (1.38, -.95, .35), 30)
 
 def modelo(K):
-    auto(K)
+    r = auto(K)
+    giros(K, r['piel'], FARO, PILOTO, ((.60, .82), (.36, .64)), ((.53, .80), (.30, .50)), .016, .017)
     vistas(K)

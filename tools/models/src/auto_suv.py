@@ -261,7 +261,7 @@ def laterales(K, piel, M):
     plata = K.material('luna', lambda N: dict(color=N.rampa(N.rango(N.xyz(N.pos())[2], MZ - .04, MZ + .06), [(0, lin(0x3b4652)), (1, lin(0xc2d2e2))]), rug=.05, metal=.8))
     q = rrect(.110, .096, .030, 3, .932, MZ + .012)
     luna = K.pieza([(MX - .0655, y, z) for y, z in q], [tuple(range(len(q)))[::-1]], plata, nombre='luna', uvs=[[tuple(c) for c in q[::-1]]], detalle=1, uv=.8); K.espejo(luna, 'Y')
-    giro = K.cano([(MX + .045, .896, MZ + .020), (MX + .0665, .935, MZ + .020), (MX + .052, .974, MZ + .024)], .006, K.luz(0xe08a20, .25), seg=4, nombre='giro_espejo', tapas=False, detalle=0, uv=.6); K.espejo(giro, 'Y')
+    A.giro_espejo(K, [(MX + .045, .896, MZ + .020), (MX + .0665, .935, MZ + .020), (MX + .052, .974, MZ + .024)], .006)
     # antena aleta de tiburón, entre las barras
     T = TECHO
     q = [(-1.66, T(-1.66) - .022), (-1.75, T(-1.75) + .006), (-1.85, 1.735), (-1.95, 1.755), (-2.005, 1.754), (-2.025, 1.738), (-1.99, T(-1.99) - .03)]
@@ -565,7 +565,8 @@ def quitar_tapa(o):
     bmesh.ops.delete(bm, geom=mal, context='FACES'); bm.to_mesh(o.data); bm.free()
 
 def modelo(K):
-    A.auto(K, patente='AF 915 QT')
+    r = A.auto(K, patente='AF 915 QT')
+    A.giros(K, r['piel'], FARO, PILOTO, ((.72, .90), (.24, .51)), ((.41, .72), (.16, .35)), .017, .018)
     K.vista('frente34', (5.6, -4.0, 2.1), (.25, 0, .80), 34)
     K.vista('cola34', (-5.6, -3.8, 2.2), (-.3, 0, .85), 34)
     K.vista('perfil', (0, -11.2, 1.1), (0, 0, .88), 27)

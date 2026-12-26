@@ -28,6 +28,10 @@ if (Q.bump) wallMats0();
 const BCOL = { yes: [0xf1e6d2, 0xe3d3b4, 0xd9dfe4, 0xefd2ba, 0xf5efe2], house: [0xf3e2c8, 0xe6cfae, 0xd6b99a], retail: [0xe6c9a0, 0xd3dce3, 0xf0d9b0, 0xe4e0d6], hospital: [0xfafbfc], warehouse: [0xd0d6dc], hangar: [0xc9d0d6], train_station: [0xd99a7a, 0xe3b08f], school: [0xf0cc86] };
 
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; }
+// datos de un edificio tal como lo arma buildTile (altura real, pisos y si tiene local en planta baja); lo usa el departamento del jugador
+export function bldInfo(id, h, type, flat) { const n = flat.length / 2; let area = 0; for (let i = 0; i < n; i++) { const k = (i + 1) % n; area += flat[2 * i] * flat[2 * k + 1] - flat[2 * k] * flat[2 * i + 1]; }
+  const hh = Math.max(h * (1 + Math.min(Math.sqrt(Math.abs(area) / 2) / 70, 2.2)), 3), industrial = type === 'warehouse' || type === 'hangar'; const withShop = !industrial && type !== 'house' && type !== 'hospital' && hh >= 5 && hash(id + 'p') > 0.25;
+  return { hh, withShop, pisos: Math.max(1, Math.round(hh / 3.4)) }; }
 class Acc { constructor() { this.P = []; this.N = []; this.C = []; this.U = []; this.I = []; this.n = 0; } mesh(mat, shadow = true) { if (!this.n) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.U, 2)); g.setIndex(this.I); const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; return m; } }
 function quad(A, p, nrm, cols, uvs, flip) { // p: 4 puntos [x,y,z], nrm [x,y,z]
   for (let k = 0; k < 4; k++) { A.P.push(...p[k]); A.N.push(...nrm); A.C.push(...cols[k]); A.U.push(uvs[2 * k], uvs[2 * k + 1]); }
@@ -196,7 +200,13 @@ export function buildTile(data) {
       const flip = ((-dz * 1) * nx + (dx * 1) * nz) < 0; const ur = Math.max(1, Math.round(L / 4));
       const aoLow = [wr * .7, wg * .7, wb * .7], aoHi = [wr, wg, wb];
       if (shopH) { const sc = [[0.8, 0.8, 0.8], [0.8, 0.8, 0.8], [1, 1, 1], [1, 1, 1]]; quad(SAcc, [[a.x, 0, a.y], [b.x, 0, b.y], [b.x, shopH, b.y], [a.x, shopH, a.y]], [nx, 0, nz], sc, [0, 0, ur, 0, ur, 1, 0, 1], flip); }
-      if (hh > shopH + 0.1) { const y0 = shopH, vr0 = shopH ? 0 : 0, vr = Math.max(1, Math.round((hh - shopH) / 3.4)); quad(WAcc, [[a.x, y0, a.y], [b.x, y0, b.y], [b.x, hh, b.y], [a.x, hh, a.y]], [nx, 0, nz], shopH ? [aoHi, aoHi, aoHi, aoHi] : [aoLow, aoLow, aoHi, aoHi], [0, vr0, ur, vr0, ur, vr + vr0, 0, vr + vr0], flip); }
+      if (hh > shopH + 0.1) { const y0 = shopH, vr0 = shopH ? 0 : 0, vr = Math.max(1, Math.round((hh - shopH) / 3.4));
+        let tc = -1; const HC = window.__homeCut; if (HC && HC.id === id && !shopH) { const t = ((HC.dx - a.x) * dx + (HC.dz - a.y) * dz) / (L * L); if (t > 0.02 && t < 0.98 && Math.hypot(a.x + dx * t - HC.dx, a.y + dz * t - HC.dz) < 0.4) tc = t; }
+        if (tc < 0) quad(WAcc, [[a.x, y0, a.y], [b.x, y0, b.y], [b.x, hh, b.y], [a.x, hh, a.y]], [nx, 0, nz], shopH ? [aoHi, aoHi, aoHi, aoHi] : [aoLow, aoLow, aoHi, aoHi], [0, vr0, ur, vr0, ur, vr + vr0, 0, vr + vr0], flip);
+        else { // hueco de la puerta de entrada (2,2 m x 2,6 m): se arma la pared en tres partes con la misma textura
+          const t0 = Math.max(0.01, tc - 1.1 / L), t1 = Math.min(0.99, tc + 1.1 / L), DH = 2.6, vy = y => vr0 + (y - y0) / (hh - y0) * vr, P = (t, y) => [a.x + dx * t, y, a.y + dz * t];
+          const part = (ta, tb, ya, yb) => quad(WAcc, [P(ta, ya), P(tb, ya), P(tb, yb), P(ta, yb)], [nx, 0, nz], [ya > y0 ? aoHi : aoLow, ya > y0 ? aoHi : aoLow, aoHi, aoHi], [ur * ta, vy(ya), ur * tb, vy(ya), ur * tb, vy(yb), ur * ta, vy(yb)], flip);
+          part(0, t0, y0, hh); part(t1, 1, y0, hh); part(t0, t1, DH, hh); } }
       if (withShop && hh >= 7) { const o = 0.3, k = [Math.min(1, wr * 1.05 + .05), Math.min(1, wg * 1.05 + .05), Math.min(1, wb * 1.05 + .05)]; quad(TR, [[a.x + nx * o, hh - 0.5, a.y + nz * o], [b.x + nx * o, hh - 0.5, b.y + nz * o], [b.x + nx * o, hh + 0.25, b.y + nz * o], [a.x + nx * o, hh + 0.25, a.y + nz * o]], [nx, 0, nz], [k, k, k, k], [0, 0, 1, 0, 1, 1, 0, 1], flip); }
     }
     // techo

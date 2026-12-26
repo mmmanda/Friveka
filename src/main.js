@@ -34,7 +34,7 @@ import { initGfx } from './gfx.js';
 import { iniciarModelos, actualizarModelos } from './models.js';
 import { T, buildTile, inPoly } from './city.js';
 import { loadInteriors, staffUpdate, staffNear, specAt, tillAt, allSpecs } from './ix/index.js';
-import { initEcon, tickEcon, speedMul, pay, earn, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails, applyBrand, applyBrandWeb, resetAll, brandState, applyUber, applyUberNow, uberDriverOk, addInfraction, saveEco } from './econ.js';
+import { initEcon, tickEcon, speedMul, pay, earn, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails, applyBrand, applyBrandWeb, resetAll, brandState, applyUber, applyUberNow, uberDriverOk, addInfraction, saveEco, openHeladera } from './econ.js';
 import { BRANDS, brandByDomain, pageHtml, govHtml } from './web.js';
 import { createUber, fareFor } from './uber.js';
 import * as FIGHT from './fight.js';
@@ -59,6 +59,7 @@ function wantTiles(px, pz, R) {
   for (const t of tiles.values()) { const near = Math.abs(t.i - ci) <= 1 && Math.abs(t.j - cj) <= 1; if (near && !t.props) { t.props = buildProps(t.data, t.i * T, t.j * T, Q.props); scene.add(t.props); } else if (!near && t.props) { scene.remove(t.props); t.props.userData.quitar?.(); t.props.traverse(o => o.dispose?.()); t.props = null; } }
   for (const [k, t] of tiles) { if (Math.abs(t.i - ci) > R + 1 || Math.abs(t.j - cj) > R + 1) { if (t.props) { scene.remove(t.props); t.props.userData.quitar?.(); } scene.remove(t.grp); t.grp.traverse(o => o.geometry && o.geometry.dispose()); tiles.delete(k); } }
 }
+function rebuildTile(k) { const t = tiles.get(k); if (!t) return; scene.remove(t.grp); t.grp.traverse(o => o.geometry && o.geometry.dispose()); const grp = buildTile(t.data); grp.position.set(t.i * T, 0, t.j * T); scene.add(grp); t.grp = grp; t.cols = grp.userData.cols; }
 async function pump() {
   if (!queue.length) return; const [i, j, k] = queue.shift();
   try { const data = await (await fetch(`./data/world/tiles/${k}.json`)).json(); data.i = i; data.j = j; const grp = buildTile(data); grp.position.set(i * T, 0, j * T); scene.add(grp); tiles.set(k, { i, j, grp, data, cols: grp.userData.cols }); } catch (e) { console.warn('tesela', k, e); }
@@ -82,7 +83,7 @@ function blocked(x, z, feet, noPol) { if (window.__inApt) return false;
   return false;
 }
 // movimiento a pie en sub-pasos (no atraviesa paredes finas/oblicuas aunque haya lag ni al rozarlas en diagonal)
-function walkMove(mx, mz, feet) { const n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.2)), sx = mx / n, sz = mz / n;
+function walkMove(mx, mz, feet) { if (APT.active) { APT.walk(mx, mz); return; } const n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.2)), sx = mx / n, sz = mz / n;
   for (let k = 0; k < n; k++) { const ox = player.x, oz = player.z; let nx = ox, nz = oz; if (!blocked(ox + sx, oz, feet)) nx = ox + sx; if (!blocked(nx, oz + sz, feet)) nz = oz + sz; if ((nx !== ox || nz !== oz) && blocked(nx, nz, feet)) { nx = ox; nz = oz; } player.x = nx; player.z = nz; if (nx === ox && nz === oz) break; } }
 // ---- autos conducibles ----
 const myCars = []; let drive = null;
@@ -493,7 +494,7 @@ function loop() {
     const a = t0 * 0.07; player.x = 965 + Math.sin(a) * 500; player.z = 320 + Math.cos(a) * 500; player.y = 190; player.yaw = a + Math.PI; player.pitch = -0.38;
   } else if (drive) { if (drive.passenger) { player.x = drive.car.x; player.z = drive.car.z; player.y = 1.7; const sp = $('speedo'); sp.classList.remove('hidden'); sp.textContent = Math.round(Math.abs(drive.car.v) * 3.6) + ' km/h · Uber'; } else driveStep(dt); } else {
     let fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
-    fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st)); if (ACC.down()) { fw = 0; st = 0; keys.Space = false; }
+    fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st)); if (ACC.down() || APT.busy) { fw = 0; st = 0; keys.Space = false; }
     const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const bed = player.fly ? 0 : waterBed(player.x, player.z), wat = bed !== 0 && !onBridge(player.x, player.z); if (wat && !player.swim) { AU.sfx.splash(); } player.swim = wat; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (wat ? (run ? 4.2 : 2.6) : crouch ? 2.2 : run ? 14 : 5.5) * speedMul();
     player.running = !player.fly && run && (fw || st) && !crouch && !wat; player.moving = !!(fw || st);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const L = Math.hypot(dx, dz) || 1;
@@ -504,6 +505,7 @@ function loop() {
       if (player.y > 0.9) player.vy -= 17 * dt; else player.vy += (tv - player.vy) * Math.min(1, dt * 3.5);
       player.y += player.vy * dt; const lo = bed + 0.45; if (player.y < lo) { player.y = lo; if (player.vy < 0) player.vy = 0; } if (player.y > 0.85 && player.y < 0.95 && player.vy > 0 && !(keys.Space || upBtn)) { player.y = 0.85; player.vy = 0; }
     }
+    else if (APT.active) { APT.eyeY(dt); player.vy = 0; }
     else { const eye = crouch ? 1.0 : 1.7; if ((keys.Space || upBtn) && !crouch && player.y <= eye + 0.05) player.vy = 7.6; player.vy -= 17 * dt; player.y += player.vy * dt; if (player.y < eye) { if (player.vy < 0 && player.y > eye - 0.5) { player.y += (eye - player.y) * Math.min(1, dt * 12); player.vy = 0; } else if (player.vy <= 0 && eye - player.y > 0.5 && player.y > -4) { player.y += (eye - player.y) * Math.min(1, dt * 7); player.vy = 0; } else { player.y = eye; player.vy = 0; } } }
     if (!player.fly && !wat && player.moving && player.y < 2.2) { stepT -= dt; if (stepT <= 0) { stepT = player.running ? 0.27 : crouch ? 0.6 : 0.45; AU.sfx.step(player.running); } }
   }
@@ -526,7 +528,7 @@ function loop() {
   if (frame % 2 === 0) pump();
   if (!intro && !hideUI && frame % 6 === 0) { if (!(vr && vr.isOn())) drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 12 === 0) updatePlace(); }
   if (!hideUI && !(vr && vr.isOn()) && (drive ? frame % 3 === 0 && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 1 || Math.abs(player.yaw - lastMini[2]) > 0.02) : (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05))) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
-  if (frame % 6 === 0) { updateStats(player, frame); const hp = !drive && !intro ? APT.prompt() : ''; const hit = !drive && !player.fly && !intro && !APT.inside ? (carsNear(player.x, player.z, 4.5) || (UB.canBoard() ? { uber: true } : null)) : null; $('prompt').classList.toggle('hidden', !hit && !hp); if (hit) $('prompt').textContent = touchMode ? 'Subir' : 'E · subir al auto'; else if (hp) $('prompt').textContent = touchMode ? hp.replace('E · ', '') : hp; $('bCar').classList.toggle('on', !!hit || !!hp || !!drive); $('bCar').querySelector('use').setAttribute('href', drive || hit || !hp ? '#i-car' : /salir|entrar/.test(hp) ? '#i-door' : '#i-hand'); $('bCarT').textContent = drive ? 'Bajar' : (!hit && hp) ? (/salir/.test(hp) ? 'Salir' : /entrar/.test(hp) ? 'Entrar' : 'Usar') : 'Subir'; updateCtx({ near: !!hit || !!hp, drive: !!drive }); }
+  if (frame % 6 === 0) { updateStats(player, frame); const hp = !drive && !intro ? APT.prompt() : ''; const hit = !drive && !player.fly && !intro && !APT.inside ? (carsNear(player.x, player.z, 4.5) || (UB.canBoard() ? { uber: true } : null)) : null; $('prompt').classList.toggle('hidden', !hit && !hp); if (hit) $('prompt').textContent = touchMode ? 'Subir' : 'E · subir al auto'; else if (hp) $('prompt').textContent = touchMode ? hp.replace('E · ', '') : hp; $('bCar').classList.toggle('on', !!hit || !!hp || !!drive); $('bCar').querySelector('use').setAttribute('href', drive || hit || !hp ? '#i-car' : /puerta|llave|salir|entrar|ascensor|golpear/.test(hp) ? '#i-door' : '#i-hand'); $('bCarT').textContent = drive ? 'Bajar' : (!hit && hp) ? (/salir/.test(hp) ? 'Salir' : /entrar/.test(hp) ? 'Entrar' : /puerta|llave/.test(hp) ? 'Puerta' : 'Usar') : 'Subir'; updateCtx({ near: !!hit || !!hp, drive: !!drive }); }
   actualizarModelos(camera);
   renderer.render(scene, camera);
 }
@@ -541,7 +543,7 @@ loadManifest().then(async () => {
 });
 const ACC = createAccident({ tiles, T, scene, makeCar, player, law, roadQuery, speedLimit, toast, pay, earn, ask, fmtMoney, addInfraction, ECO, AU, nearestStreet, frame: 0, getDrive: () => drive, intro: () => intro, forceExit: () => { if (drive) { if (drive.car) { drive.car.v = 0; if (drive.car.steer !== undefined) drive.car.steer = 0; } if (drive.passenger) { drive = null; document.body.classList.remove('driving'); } else exitCar(); } } });
 window.__acc = ACC;
-const APT = createHome({ tiles, T, scene, player, toast, ECO, started: () => started && !intro, save: () => saveEco() }); window.__home = APT;
+const APT = createHome({ heladera: openHeladera, rebuildTile, canvasBlur: k => { renderer.domElement.style.filter = k > 0.02 ? `blur(${(k * 8).toFixed(1)}px)` : ''; }, tiles, T, scene, player, toast, ECO, started: () => started && !intro, save: () => saveEco() }); window.__home = APT;
 // tutorial inicial (una sola vez)
 const TUT = { i: 0, x0: 0, z0: 0, ok: (() => { try { return localStorage.getItem('friveka.tut') === '1' || !!localStorage.getItem('friveka.world.v1'); } catch (e) { return false; } })() };
 const FIRST = (() => { try { return !localStorage.getItem('friveka.world.v1') && !localStorage.getItem('friveka.home.in'); } catch (e) { return false; } })(); let firstT = 0;

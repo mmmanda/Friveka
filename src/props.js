@@ -46,8 +46,8 @@ const blkGeo = new THREE.BoxGeometry(0.07, 0.16, 0.36);
 // autos nuevos: placa fina pegada a la punta de cada faro o piloto del modelo (no una caja flotante)
 const blkGeoN = new THREE.BoxGeometry(0.03, 0.06, 0.2), NLEN = [2.42, 2.22, 2.47], NYF = [0.72, 0.8, 0.95], NYR = [0.93, 1.05, 1.16];
 const blkPosN = (k, sx, side) => [sx * (NLEN[k] - (sx > 0 ? 0.07 : 0.06)), sx > 0 ? NYF[k] : NYR[k], side * 0.71];
-export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const nm = ['auto_sedan', 'auto_hatch', 'auto_suv'][k]; if (existe(nm)) { const o = objeto(nm, col); g.add(o); /* el modelo ya apunta a +X, igual que el auto viejo */ g.userData.nuevo = o; } else { const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d); }
-  const L = CARS[k].len, blk = { L: [], R: [] }; for (const [side, key] of [[-1, 'L'], [1, 'R']]) for (const sx of [1, -1]) { const m = new THREE.Mesh(g.userData.nuevo ? blkGeoN : blkGeo, blkMat); if (g.userData.nuevo) m.position.set(...blkPosN(k, sx, side)); else m.position.set(sx * (L + 0.1), 0.7, side * 0.8); m.visible = false; g.add(m); blk[key].push(m); } g.userData.blk = blk; return g; }
+export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const nm = ['auto_sedan', 'auto_hatch', 'auto_suv'][k]; if (existe(nm)) { const o = objeto(nm, col, { partes: ['base'] }); g.add(o); /* el modelo ya apunta a +X, igual que el auto viejo */ g.userData.nuevo = o; } else { const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d); }
+  const L = CARS[k].len, blk = { L: [], R: [] }; if (g.userData.nuevo) { for (const [key, part] of [['L', 'giroL'], ['R', 'giroR']]) { const m = objeto(nm, col, { partes: [part] }); m.visible = false; g.add(m); blk[key].push(m); } } else for (const [side, key] of [[-1, 'L'], [1, 'R']]) for (const sx of [1, -1]) { const m = new THREE.Mesh(g.userData.nuevo ? blkGeoN : blkGeo, blkMat); if (g.userData.nuevo) m.position.set(...blkPosN(k, sx, side)); else m.position.set(sx * (L + 0.1), 0.7, side * 0.8); m.visible = false; g.add(m); blk[key].push(m); } g.userData.blk = blk; return g; }
 const CAR_COLS = [0xc43b3b, 0x2f5fb0, 0xe8e8e8, 0x2c2f33, 0xb9bcc0, 0xe4c13b, 0x3b8a55, 0x7a4b9a, 0xf2f2f2, 0x8a1f1f, 0x1f3a6b];
 
 // ---------- carteles de calle (atlas de nombres) ----------
@@ -210,7 +210,7 @@ export function buildProps(data, ox, oz, quality = 1) {
   for (let k = 0; k < 3; k++) { const list = all.filter(c => c.k === k); if (!list.length) continue; const body = nCars ? null : new THREE.InstancedMesh(CARS[k].body, carBodyMat, list.length), det = nCars ? null : new THREE.InstancedMesh(CARS[k].det, carDetMat, list.length);
     if (nCars) { // autos con los modelos nuevos (niveles de detalle); el resto del código sigue moviéndolos por matriz
       if (!cg) { cg = new Grupo({ din: 1, max: 700, cap: all.length + 4 }); qs.push(() => cg.quitar()); }
-      const gis = list.map(c => cg.add(CID[k], 0, 0, 0, 0, c.col)), ad = { setMatrixAt: (i, m) => { rm.multiplyMatrices(m, RY); cg.matriz(gis[i], rm); }, instanceMatrix: { needsUpdate: false } };
+      const gis = list.map(c => { const i0 = cg.add(CID[k], 0, 0, 0, 0, c.col); cg.ocultar(i0 + 1); cg.ocultar(i0 + 2); c.gi = i0; return i0; }), ad = { setMatrixAt: (i, m) => { rm.multiplyMatrices(m, RY); const g0 = gis[i]; cg.matriz(g0, rm); cg.matriz(g0 + 1, rm); cg.matriz(g0 + 2, rm); }, instanceMatrix: { needsUpdate: false } };
       list.forEach((c, i) => { c.i = i; c.im = [ad, ad]; }); list.forEach(c => { c.len = CARS[k].len; }); continue; }
     list.forEach((c, i) => { c.i = i; c.im = [body, det]; tc.set(c.col); body.setColorAt(i, tc); }); body.castShadow = det.castShadow = true; body.frustumCulled = det.frustumCulled = false; out.add(body, det); ims.push(body, det);
     list.forEach(c => { c.len = CARS[k].len; }); }
@@ -219,7 +219,7 @@ export function buildProps(data, ox, oz, quality = 1) {
     return P.eo[endI] = res; };
   const blinkIM = new THREE.InstancedMesh(nCars ? blkGeoN : blkGeo, blkMat, Math.max(1, all.length * 4)); blinkIM.frustumCulled = false; const tmM = new THREE.Matrix4(), tlM = new THREE.Matrix4(); let bt = 0;
   all.forEach((c, i) => { c.bi = i * 4; }); for (let i = 0; i < all.length * 4; i++) blinkIM.setMatrixAt(i, tmM.makeScale(0.0001, 0.0001, 0.0001)); out.add(blinkIM);
-  const setBlink = (c, on) => { if (!on) { for (let i = 0; i < 4; i++) blinkIM.setMatrixAt(c.bi + i, tmM.makeScale(0.0001, 0.0001, 0.0001)); return; }
+  const setBlink = (c, on) => { if (nCars && cg) { cg.ocultar(c.gi + 1, !(on && c.blk === -1)); cg.ocultar(c.gi + 2, !(on && c.blk === 1)); return; } if (!on) { for (let i = 0; i < 4; i++) blinkIM.setMatrixAt(c.bi + i, tmM.makeScale(0.0001, 0.0001, 0.0001)); return; }
     dummy.position.set(c.x, 0, c.z); dummy.rotation.set(0, c.h, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); let k = 0;
     for (const side of [-1, 1]) for (const sx of [1, -1]) { if (side === c.blk) { if (nCars) tlM.makeTranslation(...blkPosN(c.k, sx, side)); else tlM.makeTranslation(sx * (c.len + 0.1), 0.7, side * 0.8); tmM.multiplyMatrices(dummy.matrix, tlM); } else tmM.makeScale(0.0001, 0.0001, 0.0001); blinkIM.setMatrixAt(c.bi + k++, tmM); } };
   const setM = c => { dummy.position.set(c.x, 0, c.z); dummy.rotation.set(0, c.h, 0); dummy.scale.setScalar(c.gone ? 0.0001 : 1); dummy.updateMatrix(); c.im[0].setMatrixAt(c.i, dummy.matrix); c.im[1].setMatrixAt(c.i, dummy.matrix); };
