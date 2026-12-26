@@ -5,14 +5,21 @@
 from kit import *
 
 def modelo(K):
-    inox = K.metal('acero', eje='X')
-    inoxz = K.metal('acero', eje='Z')
+    def inx(eje):
+        E = {'X': (2, 160, 160), 'Y': (160, 2, 160), 'Z': (160, 160, 2)}[eje]; a = lin(0xd6d3cc)
+        def f(N):
+            cep = N.ruido(1, 3, .6, 0, N.coord(E)); man = N.ruido(6, 4, .6)
+            col = N.mezcla(N.rango(man, .3, .75, 0, .16), a, mezcla(a, (0, 0, 0), .35)); col = N.mezcla(N.rango(cep, .3, .7, 0, .2), col, mezcla(a, (0, 0, 0), .3))
+            return dict(color=col, rug=N.mat('ADD', N.rango(man, .3, .7, .36, .46), N.rango(cep, .3, .7, 0, .1), lim=True), metal=.82, relieve=cep, prof=.00015)
+        return K.material('inox_c' + eje, f)
+    inox = inx('X')
+    inoxz = inx('Z')
     galv = K.metal('galvanizado', eje='Z')
     goma = K.goma(0x26272a)
 
     # ---------- tapa: perfil (y,z) extruido a lo largo de X ----------
-    perfil = [(-.400, .782), (-.400, .822), (.392, .822), (.392, .900), (.400, .900), (.400, .800),
-              (.392, .800), (.392, .818), (-.396, .818), (-.396, .782)]
+    perfil = [(-.400, .782), (-.400, .822), (.400, .822), (.400, .800),
+              (.396, .800), (.396, .818), (-.396, .818), (-.396, .782)]
     def redondear(P, idx, r):
         out = []
         for i, q in enumerate(P):
@@ -21,23 +28,29 @@ def modelo(K):
             p0 = (q[0] + u.x * r, q[1] + u.y * r); p2 = (q[0] + v.x * r, q[1] + v.y * r); p1 = (q[0] + (u.x + v.x) * r * .3, q[1] + (u.y + v.y) * r * .3)
             out += [p0, p1, p2]
         return out
-    perfil = redondear(perfil, (0, 1, 4, 5), .003)
-    K.extruir(perfil, 2.0, (-1.0, 0, 0), inox, eje='X', r=0, nombre='tapa')
+    perfil = redondear(perfil, (1, 2), .003)
+    K.extruir(perfil, 2.0, (-1.0, 0, 0), inox, eje='X', r=0, nombre='tapa', uv=1.0)
+    sp = [(.392, .822), (.400, .822), (.400, .896), (.398, .900), (.392, .900)]
+    K.extruir(sp, 2.0, (-1.0, 0, 0), inox, eje='X', r=0, nombre='salpicadero', uv=.45)
 
     # ---------- bastidor interior (ángulos) ----------
-    rx = K.caja((1.838, .010, .034), (0, -.372, .799), inox, r=0, nombre='riel', detalle=0)
-    K.copias(rx, [((0, .744, 0), 0)])
+    def L(pts, nom, eje='X', h=1.84, en=(-.92, 0, 0)):
+        return K.extruir(pts, h, en, inox, eje=eje, r=0, nombre=nom, detalle=1)
+    L([(-.376, .766), (-.350, .766), (-.350, .768), (-.374, .768), (-.374, .800), (-.376, .800)], 'riel_f')
+    L([(.376, .766), (.350, .766), (.350, .768), (.374, .768), (.374, .800), (.376, .800)][::-1], 'riel_t')
+    rs = L([(.894, .766), (.868, .766), (.868, .768), (.892, .768), (.892, .800), (.894, .800)][::-1], 'riel_l', eje='Y', h=.74, en=(0, -.37, 0))
+    K.espejo(rs, 'X')
 
     # ---------- patas con regatón regulable (una + 3 copias) ----------
     X0, Y0 = .94, -.34
     K.cil(.021, .750, (X0, Y0, .066), inoxz, seg=10, b=0, nombre='pata')
-    K.cil(.0075, .060, (X0, Y0, .012), galv, seg=8, b=0, nombre='varilla', detalle=0)
+    K.cil(.0075, .060, (X0, Y0, .012), galv, seg=6, b=0, nombre='varilla', detalle=0)
     K.cil(.013, .011, (X0, Y0, .048), galv, seg=6, b=0, nombre='tuerca', detalle=0)
-    K.torno([(0, 0), (.028, 0), (.029, .006), (.013, .015), (0, .015)], (X0, Y0, 0), goma, seg=10, nombre='pie', detalle=1)
-    pl = K.caja((.072, .072, .006), (X0, Y0, .812), inox, r=0, nombre='placa', detalle=1)
+    K.torno([(0, 0), (.028, 0), (.029, .006), (.013, .015)], (X0, Y0, 0), goma, seg=8, nombre='pie', detalle=0)
+    pl = K.caja((.072, .072, .006), (X0, Y0, .812), inox, r=.0015, n=1, nombre='placa', detalle=0)
     # ---------- travesaños de caño ----------
-    t1 = K.cil(.0125, 1.88, (-.94, Y0, .185), inox, eje='X', seg=8, b=0, nombre='trav_x', detalle=1)
-    t2 = K.cil(.0125, .68, (X0, -.34, .185), inox, eje='Y', seg=8, b=0, nombre='trav_y', detalle=1)
+    t1 = K.cil(.0125, 1.88, (-.94, Y0, .185), inox, eje='X', seg=6, b=0, nombre='trav_x', detalle=1)
+    t2 = K.cil(.0125, .68, (X0, -.34, .185), inox, eje='Y', seg=6, b=0, nombre='trav_y', detalle=1)
     # ---------- estante inferior con labios doblados ----------
     e = .002
     est = [(-.360, .236), (-.358, .236), (-.358, .202), (.358, .202), (.358, .236), (.360, .236), (.360, .200), (-.360, .200)]
@@ -51,8 +64,8 @@ def modelo(K):
     K.copias(t2, [((-1.88, 0, 0), 0)])
 
     # ---------- remaches/tornillos del salpicadero (relieve horneado) ----------
-    for x in (-.85, -.45, -.05, .35, .75):
-        r = K.cil(.007, .008, (x, .388, .86), galv, eje='Y', seg=8, b=0, nombre='tornillo', detalle=0)
+    for x in (-.75, -.25, .25, .75):
+        r = K.cil(.012, .0065, (x, .3855, .862), galv, eje='Y', seg=8, b=0, nombre='tornillo', detalle=0)
         K.solo_relieve(r)
 
     K.vista('pie', (1.12, -.62, .16), (X0, Y0, .06), 32)
