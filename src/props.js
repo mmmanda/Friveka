@@ -41,10 +41,13 @@ function carModel(kind) {
 }
 const CARS = ['sedan', 'hatch', 'suv'].map(carModel);
 export const CAR_LEN = CARS.map(c => c.len);
-const blkMat = new THREE.MeshBasicMaterial({ color: 0xffa31a, toneMapped: false });
+const blkMat = new THREE.MeshBasicMaterial({ color: 0xff7a00, toneMapped: false });
 const blkGeo = new THREE.BoxGeometry(0.07, 0.16, 0.36);
+// autos nuevos: placa fina pegada a la punta de cada faro o piloto del modelo (no una caja flotante)
+const blkGeoN = new THREE.BoxGeometry(0.03, 0.06, 0.2), NLEN = [2.42, 2.22, 2.47], NYF = [0.72, 0.8, 0.95], NYR = [0.93, 1.05, 1.16];
+const blkPosN = (k, sx, side) => [sx * (NLEN[k] - (sx > 0 ? 0.07 : 0.06)), sx > 0 ? NYF[k] : NYR[k], side * 0.71];
 export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const nm = ['auto_sedan', 'auto_hatch', 'auto_suv'][k]; if (existe(nm)) { const o = objeto(nm, col); g.add(o); /* el modelo ya apunta a +X, igual que el auto viejo */ g.userData.nuevo = o; } else { const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d); }
-  const L = CARS[k].len, blk = { L: [], R: [] }; for (const [side, key] of [[-1, 'L'], [1, 'R']]) for (const sx of [1, -1]) { const m = new THREE.Mesh(blkGeo, blkMat); if (g.userData.nuevo) m.position.set(sx * (L + 0.06), 0.72, side * 0.66); else m.position.set(sx * (L + 0.1), 0.7, side * 0.8); m.visible = false; g.add(m); blk[key].push(m); } g.userData.blk = blk; return g; }
+  const L = CARS[k].len, blk = { L: [], R: [] }; for (const [side, key] of [[-1, 'L'], [1, 'R']]) for (const sx of [1, -1]) { const m = new THREE.Mesh(g.userData.nuevo ? blkGeoN : blkGeo, blkMat); if (g.userData.nuevo) m.position.set(...blkPosN(k, sx, side)); else m.position.set(sx * (L + 0.1), 0.7, side * 0.8); m.visible = false; g.add(m); blk[key].push(m); } g.userData.blk = blk; return g; }
 const CAR_COLS = [0xc43b3b, 0x2f5fb0, 0xe8e8e8, 0x2c2f33, 0xb9bcc0, 0xe4c13b, 0x3b8a55, 0x7a4b9a, 0xf2f2f2, 0x8a1f1f, 0x1f3a6b];
 
 // ---------- carteles de calle (atlas de nombres) ----------
@@ -214,11 +217,11 @@ export function buildProps(data, ox, oz, quality = 1) {
   const endOpts = (P, endI) => { P.eo = P.eo || [null, null]; if (P.eo[endI]) return P.eo[endI]; const pts = P.pts, ex = endI ? pts[pts.length - 2] : pts[0], ez = endI ? pts[pts.length - 1] : pts[1]; const res = [];
     for (const Q of paths) { if (Q === P) continue; const q = Q.pts; for (let i = 0; i < q.length - 2; i += 2) { const ax = q[i], az = q[i + 1], dx = q[i + 2] - ax, dz = q[i + 3] - az, L2 = dx * dx + dz * dz; if (!L2) continue; const u = Math.max(0, Math.min(1, ((ex - ax) * dx + (ez - az) * dz) / L2)); if (Math.hypot(ex - ax - u * dx, ez - az - u * dz) < 2.5) { const s = Q.cum[i / 2] + u * Math.sqrt(L2); for (const dir of Q.ow > 0 ? [1] : Q.ow < 0 ? [-1] : [1, -1]) if (dir > 0 ? s < Q.len - 3 : s > 3) res.push({ Q, s, dir }); break; } } }
     return P.eo[endI] = res; };
-  const blinkIM = new THREE.InstancedMesh(blkGeo, blkMat, Math.max(1, all.length * 4)); blinkIM.frustumCulled = false; const tmM = new THREE.Matrix4(), tlM = new THREE.Matrix4(); let bt = 0;
+  const blinkIM = new THREE.InstancedMesh(nCars ? blkGeoN : blkGeo, blkMat, Math.max(1, all.length * 4)); blinkIM.frustumCulled = false; const tmM = new THREE.Matrix4(), tlM = new THREE.Matrix4(); let bt = 0;
   all.forEach((c, i) => { c.bi = i * 4; }); for (let i = 0; i < all.length * 4; i++) blinkIM.setMatrixAt(i, tmM.makeScale(0.0001, 0.0001, 0.0001)); out.add(blinkIM);
   const setBlink = (c, on) => { if (!on) { for (let i = 0; i < 4; i++) blinkIM.setMatrixAt(c.bi + i, tmM.makeScale(0.0001, 0.0001, 0.0001)); return; }
     dummy.position.set(c.x, 0, c.z); dummy.rotation.set(0, c.h, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); let k = 0;
-    for (const side of [-1, 1]) for (const sx of [1, -1]) { if (side === c.blk) { tlM.makeTranslation(sx * (c.len + 0.1), 0.7, side * 0.8); tmM.multiplyMatrices(dummy.matrix, tlM); } else tmM.makeScale(0.0001, 0.0001, 0.0001); blinkIM.setMatrixAt(c.bi + k++, tmM); } };
+    for (const side of [-1, 1]) for (const sx of [1, -1]) { if (side === c.blk) { if (nCars) tlM.makeTranslation(...blkPosN(c.k, sx, side)); else tlM.makeTranslation(sx * (c.len + 0.1), 0.7, side * 0.8); tmM.multiplyMatrices(dummy.matrix, tlM); } else tmM.makeScale(0.0001, 0.0001, 0.0001); blinkIM.setMatrixAt(c.bi + k++, tmM); } };
   const setM = c => { dummy.position.set(c.x, 0, c.z); dummy.rotation.set(0, c.h, 0); dummy.scale.setScalar(c.gone ? 0.0001 : 1); dummy.updateMatrix(); c.im[0].setMatrixAt(c.i, dummy.matrix); c.im[1].setMatrixAt(c.i, dummy.matrix); };
   for (const c of parked) { c.x += ox; c.z += oz; setM(c); }
   const locate = c => { const P = c.path, pts = P.pts; let i = 0; while (i < P.cum.length - 2 && P.cum[i + 1] < c.s) i++; const seg = P.cum[i + 1] - P.cum[i] || 1, u = (c.s - P.cum[i]) / seg; const dx = pts[2 * i + 2] - pts[2 * i], dz = pts[2 * i + 3] - pts[2 * i + 1], L = Math.hypot(dx, dz) || 1; const hx = dx / L * c.dir, hz = dz / L * c.dir; const lane = P.w / 4 + 0.15;
