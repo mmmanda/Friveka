@@ -1,6 +1,7 @@
 // Departamento del usuario: se asigna una vez (siempre el mismo) a un edificio cercano al punto de inicio. Adentro hay un ambiente propio.
 import * as THREE from 'three';
 import { isCustom, inMall } from './ix/index.js';
+import { Grupo, existe } from './models.js';
 const KEY = 'friveka.home.v2', HW = 4.2, HD = 3.4; // ambiente de 8.4 x 6.8 m, construido DENTRO del edificio asignado
 const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; };
 export function createHome(G) {
@@ -27,11 +28,19 @@ export function createHome(G) {
     const wall = M(0xe9e2d0), floor = M(0x9b7653, 0.7), wood = M(0x6b4a2f), fab = M(0x3b6ea5), white = M(0xf4f4f4);
     box(HW * 2, 0.2, HD * 2, 0, -0.1, 0, floor); box(HW * 2, 0.2, HD * 2, 0, 3.1, 0, M(0xf1efe6));
     box(HW * 2, 3, 0.2, 0, 1.5, -HD, wall); box(HW * 2, 3, 0.2, 0, 1.5, HD, wall); box(0.2, 3, HD * 2, -HW, 1.5, 0, wall); box(0.2, 3, HD * 2, HW, 1.5, 0, wall);
+    const nuevo = existe('cama') && existe('sofa') && existe('heladera_hogar');
+    if (nuevo) { // muebles nuevos (instancias); (x,z) locales del ambiente, ry = giro local (0 = mira a +z)
+      const th = g.rotation.y, mg = new Grupo({ env: 1, max: 40, cap: 16 }), cs = Math.cos(th), sn = Math.sin(th); H.mg = mg;
+      const put = (id, lx, lz, ry, y = 0, col = null) => mg.add(id, H.home.cx + lx * cs + lz * sn, y, H.home.cz - lx * sn + lz * cs, ry + th, col);
+      put('cama', -2.6, -2.6, Math.PI / 2); put('mesa_luz', -3.55, -1.65, Math.PI / 2); put('sofa', 2.4, -2.84, 0); put('mesa_ratona', 2.4, -1.4, 0); put('mueble_tv', HW - 0.32, -0.3, -Math.PI / 2);
+      put('placard', -HW + 0.4, 0.2, Math.PI / 2); put('heladera_hogar', 3.5, 2.95, Math.PI); put('mesada_cocina', 1.6, 3.05, Math.PI); put('lampara_techo', 0, 0, 0, 3.0 - 0.7);
+    } else {
     box(2.0, 0.5, 1.0, -2.6, 0.25, -2.6, white); box(2.0, 0.35, 1.0, -2.6, 0.7, -2.6, fab); box(0.5, 0.2, 0.8, -3.4, 0.95, -2.6, white); // cama
     box(2.2, 0.7, 0.9, 2.4, 0.35, -2.9, fab); box(2.2, 0.5, 0.2, 2.4, 0.95, -3.25, fab); // sillón
     box(1.4, 0.06, 0.8, 2.4, 0.5, -1.4, wood); box(0.08, 0.5, 0.08, 1.8, 0.25, -1.4, wood); box(0.08, 0.5, 0.08, 3.0, 0.25, -1.4, wood); // mesa
     box(0.8, 1.7, 0.7, 3.5, 0.85, 2.7, white); box(0.02, 0.5, 0.02, 3.5, 1.2, 2.34, M(0x888888)); // heladera
     box(1.6, 0.9, 0.6, 1.6, 0.45, 3.0, wood); // mesada
+    }
     box(1.5, 1.1, 0.04, -2.0, 1.7, -HD + 0.12, M(0x9fd3ff, 0.2)); // ventana
     box(1.1, 2.1, 0.1, -HW + 0.15, 1.05, 2.0, M(0x7a4a2a)); // puerta
     box(0.9, 0.9, 0.04, 0.5, 1.8, -HD + 0.12, M(0xd9b94a)); // cuadro

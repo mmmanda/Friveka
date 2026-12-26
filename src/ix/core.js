@@ -1,5 +1,6 @@
 // Motor de interiores: edificios con cáscara (muros con ventanas y puerta), techo, piso y muebles.
 // Se diseña en coordenadas canónicas: u = ancho (a la derecha mirando desde afuera), v = profundidad (0 = fachada con la puerta).
+import { existe } from '../models.js';
 import * as THREE from 'three';
 
 export function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; }
@@ -50,7 +51,7 @@ export function labelMat(key, w, h, draw, opts = {}) {
 // ---------- acumuladores de geometría ----------
 class Acc { constructor() { this.P = []; this.N = []; this.C = []; this.U = []; this.I = []; this.n = 0; } }
 export class Store {
-  constructor() { this.m = new Map(); this.mats = new Map(); this.cols = []; this.stairs = []; this.slabs = []; }
+  constructor() { this.m = new Map(); this.mats = new Map(); this.cols = []; this.stairs = []; this.slabs = []; this.mod = []; }
   acc(key, mat) { let a = this.m.get(key); if (!a) { a = new Acc(); this.m.set(key, a); if (mat) this.mats.set(key, mat); } return a; }
   meshes(grp) {
     for (const [k, a] of this.m) {
@@ -155,9 +156,11 @@ export class B {
   }
   table(u, v, w, d, h, top, legc, chairs = 0, chairc = 0x555a60) {
     this.box(u - w / 2, v - d / 2, u + w / 2, v + d / 2, h - 0.06, h, top); this.box(u - 0.06, v - 0.06, u + 0.06, v + 0.06, 0, h - 0.06, legc);
-    if (chairs) { const pos = [[-w / 2 - 0.35, 0], [w / 2 + 0.35, 0], [0, -d / 2 - 0.35], [0, d / 2 + 0.35]]; for (let k = 0; k < Math.min(4, chairs); k++) this.chair(u + pos[k][0], v + pos[k][1], chairc); }
+    if (chairs) { const pos = [[-w / 2 - 0.35, 0], [w / 2 + 0.35, 0], [0, -d / 2 - 0.35], [0, d / 2 + 0.35]]; const fc = [Math.PI / 2, -Math.PI / 2, 0, Math.PI]; for (let k = 0; k < Math.min(4, chairs); k++) this.chair(u + pos[k][0], v + pos[k][1], chairc, 0.46, fc[k]); }
   }
-  chair(u, v, col, h = 0.46) { this.box(u - 0.2, v - 0.2, u + 0.2, v + 0.2, h - 0.05, h, col); this.box(u - 0.2, v - 0.2, u + 0.2, v - 0.16, h, h + 0.42, col); this.box(u - 0.17, v - 0.17, u - 0.13, v - 0.13, 0, h - 0.05, 0x333333); this.box(u + 0.13, v + 0.13, u + 0.17, v + 0.17, 0, h - 0.05, 0x333333); }
+  // modelo 3D nuevo apoyado en (u,v) de las coordenadas canónicas; th gira desde +v hacia +u (0 = mira a +v). Devuelve false si el modelo no está disponible.
+  mdl(id, u, v, y = 0, th = 0, col = null, k = 1) { if (!existe(id)) return false; const ax = this.X(u + Math.sin(th), v + Math.cos(th)) - this.X(u, v), az = this.Z(u + Math.sin(th), v + Math.cos(th)) - this.Z(u, v); this.S.mod.push([id, this.X(u, v), y, this.Z(u, v), Math.atan2(ax, az), col, k]); return true; }
+  chair(u, v, col, h = 0.46, th = 0) { if (this.mdl('silla', u, v, h - 0.46, th, col)) return; this.box(u - 0.2, v - 0.2, u + 0.2, v + 0.2, h - 0.05, h, col); this.box(u - 0.2, v - 0.2, u + 0.2, v - 0.16, h, h + 0.42, col); this.box(u - 0.17, v - 0.17, u - 0.13, v - 0.13, 0, h - 0.05, 0x333333); this.box(u + 0.13, v + 0.13, u + 0.17, v + 0.17, 0, h - 0.05, 0x333333); }
 }
 
 // recorte de contenido a un rectángulo de fachada: ventanas repartidas

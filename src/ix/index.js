@@ -8,6 +8,7 @@ import * as CV from './civic.js';
 import * as ML from './mall.js';
 import * as BR from './brands.js';
 import * as S3 from './s3.js';
+import { Grupo } from '../models.js';
 import { buildStaff, staffGroup, staffUpdate as staffAnim } from './staff.js';
 export { staffNear } from './staff.js';
 
@@ -49,10 +50,11 @@ function buildSlot(sl, i, j, cols) {
   try { (KINDS[s.kind] || generic)(b, s); } catch (e) { console.warn('interior', s.key, e); }
   try { buildStaff(b, s, staff); for (const q of b.sub || []) buildStaff(q.b, q.s, staff); } catch (e) { console.warn('staff', s.key, e); }
   store.meshes(g); if (staff.length) g.add(staffGroup(staff, i, j));
+  if (store.mod.length) { const mg = new Grupo({ env: 1, max: 90, cap: store.mod.length + 4 }); for (const [id, x, y, z, ry, col, k] of store.mod) mg.add(id, x + i * 4000, y, z + j * 4000, ry, col, k); sl.mg = mg; }
   sl.g = g; sl.cols = store.cols; for (const c of store.cols) cols.push(c); sl.ph.visible = false; return g;
 }
 function dropSlot(sl, cols) {
-  if (!sl.g) return; sl.g.parent?.remove(sl.g); sl.g.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+  if (!sl.g) return; if (sl.mg) { sl.mg.quitar(); sl.mg = null; } sl.g.parent?.remove(sl.g); sl.g.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
   const set = new Set(sl.cols); for (let k = cols.length - 1; k >= 0; k--) if (set.has(cols[k])) cols.splice(k, 1);
   sl.g = null; sl.cols = null; sl.ph.visible = !sl.s.kind.startsWith('void');
 }
