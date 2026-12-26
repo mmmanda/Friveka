@@ -75,9 +75,9 @@ def modelo(K):
     m_pet = K.material('petalo', lambda N: dict(color=N.imagen(i_p, N.uv(), 'EXTEND')[0], rug=.5, tinte=1, relieve=N.ruido(70, 2, .5), prof=.0004))
 
     # ================= maceta =================
-    pote = K.torno([(.190, 0), (.200, .008), (.262, .232), (.278, .238), (.278, .262), (.268, .268), (.252, .268), (.246, ZT)], mat=cemento, seg=20, nombre='maceta', suave=62, uv=.8)
+    pote = K.torno([(.190, 0), (.200, .008), (.262, .232), (.278, .238), (.278, .262), (.268, .268), (.252, .268), (.246, ZT)], mat=cemento, seg=20, nombre='maceta', suave=62, uv=.55)
     quitar_tapas(pote, lambda z: True)
-    tierra = K.torno([(.247, ZT - .008), (.18, ZT + .004), (.09, ZT + .014), (0, ZT + .016)], mat=suelo, seg=12, nombre='tierra', suave=70, uv=1.2, detalle=2)
+    tierra = K.torno([(.247, ZT - .008), (.18, ZT + .004), (.09, ZT + .014), (0, ZT + .016)], mat=suelo, seg=12, nombre='tierra', suave=70, uv=.9, detalle=2, )
     quitar_tapas(tierra, lambda z: z < ZT - .004)
     for v in tierra.data.vertices:
         rr = hypot(v.co.x, v.co.y)
@@ -94,7 +94,7 @@ def modelo(K):
         n = 18 if nombre == 'hoja_G' else 14; rn = .30 * R; cx = rn; V, F, U, C = [], [], [], []
         pts = []
         for i in range(n):
-            th = _m.pi + 2 * _m.pi * i / n; r = rn if i == 0 else R * (1.0 if i % 2 == 0 else .88); pts.append((cx + r * _m.cos(th), r * _m.sin(th)))
+            th = _m.pi + 2 * _m.pi * i / n; r = rn if i == 0 else R * (1.0 if i % 2 == 0 else .93); pts.append((cx + r * _m.cos(th), r * _m.sin(th)))
         def alt(x, y, i=None): d = hypot(x - cx, y) / R; return .05 * R * 2.2 * d * d - (.006 if i is not None and i % 2 else 0)
         for cara, h in ((0, .0010), (1, -.0010)):
             base = len(V); V.append((cx, 0, alt(cx, 0) + h)); [V.append((x, y, alt(x, y, i) + h)) for i, (x, y) in enumerate(pts)]
@@ -103,7 +103,7 @@ def modelo(K):
                 uvp = [(cx, 0)] + [pts[i], pts[(i + 1) % n]] if cara == 0 else [(cx, 0), pts[(i + 1) % n], pts[i]]
                 U.append([(p[0] + cara * 2, p[1]) for p in uvp]); C.append([(.5 + (p[0] - cx) / (2.15 * R), .5 - p[1] / (2.15 * R)) for p in uvp])
         en = M.translation; rot = [a * 180 / pi for a in M.to_euler()]
-        return K.pieza(V, F, m_hoja, en, rot, nombre=nombre, suave=80, uvs=U, cartel=C, detalle=det, uv=1.35)
+        return K.pieza(V, F, m_hoja, en, rot, nombre=nombre, suave=80, uvs=U, cartel=C, detalle=det, uv=2.2)
     def pose(at, az, caida, giro): return Matrix.Translation(at) @ Euler((radians(giro), radians(caida), radians(az))).to_matrix().to_4x4()
 
     # (tamaño, punto de unión con el pecíolo, azimut, caída, giro)
@@ -138,7 +138,7 @@ def modelo(K):
         fin = pose(at, az, ca, gi) @ Vector((.003, 0, 0)); d = Vector((cos(radians(az)), sin(radians(az)), 0))
         a0 = radians(az + q.uniform(-40, 40)); ini = Vector((.05 * cos(a0), .05 * sin(a0), ZT)); alto = fin.z - ZT
         c1 = ini + Vector((d.x * .01, d.y * .01, alto * .75)); c2 = fin - d * .035 + Vector((0, 0, .03))
-        K.cano(bezier([ini, c1, c2, fin], 3), .0062 if t == 'G' else .0052, verde, seg=3, r2=.0035, tapas=False, nombre='peciolo', suave=80, uv=.5, detalle=1 if t == 'G' else 0)
+        K.cano(bezier([ini, c1, c2, fin], 3), .0062 if t == 'G' else .0052, verde, seg=3, r2=.0035, tapas=False, nombre='peciolo', suave=80, uv=.4, detalle=0)
 
     # ================= umbelas =================
     RD, RF = .050, .040
@@ -150,10 +150,10 @@ def modelo(K):
             sp = rr.uniform(0, 6.28); cen = nrm * RD; f0 = len(V); V.append(tuple(cen - nrm * .008))
             R = RF * (1.0 if ai == 0 else .92 if ai < 6 else .84)
             for k in range(10):
-                th = sp + 2 * pi * k / 10; r = R if k % 2 == 0 else R * .6; z = 0 if k % 2 == 0 else -.003
+                th = sp + 2 * pi * k / 10; r = R if k % 2 == 0 else R * .82; z = -.004 if k % 2 == 0 else -.001
                 V.append(tuple(cen + (ux * cos(th) + uy * sin(th)) * r + nrm * z))
             for k in range(10):
-                F.append([f0, f0 + 1 + k, f0 + 1 + (k + 1) % 10]); u = [(.5, .5)] + [(.5 + .5 * (R if j % 2 == 0 else R * .6) / R * cos(2 * pi * j / 10), .5 + .5 * (R if j % 2 == 0 else R * .6) / R * sin(2 * pi * j / 10)) for j in (k, (k + 1) % 10)]; C.append(u)
+                F.append([f0, f0 + 1 + k, f0 + 1 + (k + 1) % 10]); u = [(.5, .5)] + [(.5 + .5 * (R if j % 2 == 0 else R * .82) / R * cos(2 * pi * j / 10), .5 + .5 * (R if j % 2 == 0 else R * .82) / R * sin(2 * pi * j / 10)) for j in (k, (k + 1) % 10)]; C.append(u)
         return V, F, C
     UV_, UF_, UC_ = umbela()
     # (radio, azimut, altura de la cabeza, inclinación hacia afuera)
@@ -164,7 +164,7 @@ def modelo(K):
     for i in range(1, len(CABEZAS)):
         if tope(i) > .86: c = list(CABEZAS[i]); c[2] -= tope(i) - .86; CABEZAS[i] = tuple(c)
     A0 = pose_c(*CABEZAS[0])
-    flor = K.pieza(UV_, UF_, m_pet, A0.translation, [a * 180 / pi for a in A0.to_euler()], nombre='umbela', suave=80, uvs=[[(p[0], p[1]) for p in u] for u in UC_], cartel=UC_, detalle=3, uv=1.0)
+    flor = K.pieza(UV_, UF_, m_pet, A0.translation, [a * 180 / pi for a in A0.to_euler()], nombre='umbela', suave=80, uvs=[[(p[0], p[1]) for p in u] for u in UC_], cartel=UC_, detalle=3, uv=2.0)
     nucleo = K.esfera(RD * .84, A0.translation, m_pet, seg=6, ani=2, nombre='nucleo', rot=[a * 180 / pi for a in A0.to_euler()], detalle=3, uv=.5)
     D = [(pose_c(*c) @ A0.inverted()) for c in CABEZAS[1:]]
     for o in (flor, nucleo): K.copias(o, [(tuple(m.translation), tuple(a * 180 / pi for a in m.to_euler())) for m in D])
@@ -173,7 +173,7 @@ def modelo(K):
         M = pose_c(*c); fin = M @ Vector((0, 0, .015)); axis = (M.to_3x3() @ Vector((0, 0, 1)))
         a0 = radians(c[1] + 180 + q.uniform(-30, 30)); ini = Vector((.035 * cos(a0), .035 * sin(a0), ZT)); alto = fin.z - ZT
         c1 = ini + Vector((0, 0, alto * .55)); c2 = fin - axis * .12
-        K.cano(bezier([ini, c1, c2, fin], 4), .0058, verde, seg=4, r2=.0042, tapas=False, nombre='pedunculo', suave=80, uv=.5, detalle=1)
+        K.cano(bezier([ini, c1, c2, fin], 4), .0058, verde, seg=4, r2=.0042, tapas=False, nombre='pedunculo', suave=80, uv=.4, detalle=0)
 
     K.cano(bezier([Vector((0, 0, ZT)), Vector((0, 0, .45)), Vector((0, 0, .62)), Vector((0, 0, .80))], 3), .016, verde, seg=4, r2=.008, tapas=False, nombre='tallo_central', suave=80, uv=.4, detalle=3)
     K.vista('frente', (0, -2.4, .55), (0, 0, .5), 30)
