@@ -1,4 +1,5 @@
-# Crítica mesita_infantil
-Puntajes antes → después: modelo 8→8, textura 7→8, silueta/uso 8→8, medidas 9→9, medio/lejano 7→7, optimización 7→8.
-Cambios: la cara inferior de la tapa (casi invisible) pasó a una isla UV al 35 % (liberó textura: patas y faldón de madera ~25 % más nítidos); patas con uv 3.2. Sin ERROR, 780/320/110 tris.
-Débiles: nivel lejano (110 tris) chaflana las esquinas redondas de la tapa (lo hace el simplificador); tapa laminada lisa sin detalle; patas con textura aún algo pixelada de cerca; no hay más margen de triángulos en cerca (780/800).
+# Crítica mesita_infantil (2.ª vuelta)
+Antes → después: modelo 8→8, textura 8→8, silueta/uso 8→8, medidas 9→9, medio 7→8, lejano 7→7,5, optimización 8→8.
+Aplicado: canto de la tapa en 2 anillos (vertical, sin bisel de malla; el suavizado lo redondea) y contorno n=7 en vez de 4 anillos×7 → menos triángulos en cerca (716 vs 780), el simplificador conserva mejor las esquinas redondas en medio y lejano; patas 12 segmentos y uv 4.2 (más nítidas, más redondas). Medidas intactas, sin ERROR, 716/320/110.
+Probado y descartado: n=3 (lejano casi redondo, pero cerca queda facetado) y n=5 con 3–4 anillos (lejano igual de chaflanado).
+Débil: lejano (110 tris) aún achaflana algo las esquinas; tapa lisa sin detalle; textura usada 45 %.

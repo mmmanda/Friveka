@@ -1,5 +1,5 @@
-# Crítica banco_espera
-Puntajes (antes → después): modelo 8→8, textura 8→8, silueta/uso 8→8, medidas 9→9 (2,59×0,9×0,996), medio/lejano 7→7, optimización 7→7.
-Veredicto: el modelo ya cumplía; sólo se hizo un ajuste mínimo (regatón y herraje de apoyabrazos pasan a detalle 1/0): lejano 318→308 tris, cercano 2016, medio 780.
-Puntos débiles: nivel lejano sigue sobre el máximo de la ficha (308 vs 240) por los 4 cascos con borde redondeado; en lejos los cascos se ven como paneles planos con diagonal visible; el hueco entre asientos se ve de color claro (desgaste de borde) algo marcado.
-Sin ERROR. Se hizo una sola vuelta de ajuste; no se encontraron mejoras seguras para el resto sin romper medidas.
+# Crítica banco_espera (2.ª ronda)
+Puntajes antes → después: silueta 8→8, proporciones/medidas 9→9 (2,59×0,9×0,997), uniones 8→8, cantos 8→8, materiales 8→8, textura 8→8, sombreado 8→8, medio/lejano 7→8, uso 8→8, estilo 8→8, optimización 7→8.
+Aplicado: viga y apoyabrazos pasan de caja biselada a caño de sección rectangular redondeada (menos triángulos, mismo aspecto); poste de apoyabrazos con sección rectangular simple y detalle=1 (no se ve de lejos); pie y patín de caño cuadrado de 4 lados (como tubo cuadrado real); presupuesto liberado para los cascos.
+Resultado: tris 1928/780/240 (antes 2016/780/308; el lejano ahora cumple el tope de 240). En el lejano los cascos conservan la curva asiento→respaldo y ya no son paneles planos con una X.
+Más débil: lejano aún facetado (~35 tris por casco) y diagonales visibles en cada casco; patas de sección cuadrada algo angulosas de cerca; hueco claro entre asientos algo marcado. Sin ERROR.

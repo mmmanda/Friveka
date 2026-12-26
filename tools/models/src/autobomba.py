@@ -77,6 +77,20 @@ def img_patente(t='AF 482 KD'):
     d.text((W // 2, 38), 'ARGENTINA', fill=(240, 240, 240), font=fnt(30), anchor='mm'); d.text((W // 2, 152), t, fill=(20, 22, 30), font=fnt(96), anchor='mm')
     return im
 
+def img_ventana(W=640, H=740, asientos=2):
+    im = Image.new('RGB', (W, H), (14, 18, 22)); d = ImageDraw.Draw(im)
+    for y in range(H):   # reflejo de cielo arriba, interior oscuro abajo
+        t = max(0, 1 - y / (H * .55)); d.line((0, y, W, y), fill=(int(14 + 52 * t), int(18 + 70 * t), int(22 + 84 * t)))
+    d.rectangle((0, int(H * .78), W, H), fill=(26, 28, 31))                       # tablero / puerta interior
+    for i in range(asientos):
+        cx = int(W * (.30 + .42 * i / max(1, asientos - 1))) if asientos > 1 else W // 2
+        d.rounded_rectangle((cx - 70, int(H * .40), cx + 70, int(H * .80)), 40, fill=(34, 36, 40))   # respaldo
+        d.rounded_rectangle((cx - 44, int(H * .22), cx + 44, int(H * .44)), 26, fill=(42, 44, 49))   # apoyacabezas
+        d.rectangle((cx - 8, int(H * .42), cx + 8, int(H * .50)), fill=(20, 20, 22))
+    d.polygon([(0, 0), (int(W * .45), 0), (int(W * .20), int(H * .5)), (0, int(H * .5))], fill=(40, 62, 80))  # brillo diagonal
+    d.line((0, int(H * .78), W, int(H * .78)), fill=(70, 72, 76), width=5)
+    return im.filter(ImageFilter.GaussianBlur(1.2))
+
 def img_placa(txt, W, H, tam):
     im = Image.new('RGB', (W, H), (240, 238, 232)); d = ImageDraw.Draw(im); b = int(H * .09)
     d.rounded_rectangle((b, b, W - b - 1, H - b - 1), int(H * .18), fill=(176, 18, 26)); d.text((W // 2, H // 2 + 2), txt, fill=(246, 244, 238), font=fnt(tam), anchor='mm')
@@ -106,14 +120,14 @@ def modelo(K):
     blancoletra = K.pintura(0xf5f3ee, brillo=.42, desgaste=.2, grano=.1)
     amarillo = K.pintura(0xd9a91c, brillo=.4)
 
-    def rel(tam, en, mat, rot=(0, 0, 0), r=.001, n=1, nombre='rel', lado=False):
+    def rel(tam, en, mat, rot=(0, 0, 0), r=.001, n=1, nombre='rel', lado=False, uv=None):
         """placa baked; con lado=True también se hace la gemela del lado opuesto (y -> -y)"""
-        o = K.caja(tam, en, mat, r=r, n=n, rot=rot, nombre=nombre); K.solo_relieve(o)
-        if lado: o2 = K.caja(tam, (en[0], -en[1], en[2]), mat, r=r, n=n, rot=rot, nombre=nombre); K.solo_relieve(o2)
+        kw = {} if uv is None else dict(uv=uv); o = K.caja(tam, en, mat, r=r, n=n, rot=rot, nombre=nombre, **kw); K.solo_relieve(o)
+        if lado: o2 = K.caja(tam, (en[0], -en[1], en[2]), mat, r=r, n=n, rot=rot, nombre=nombre, **kw); K.solo_relieve(o2)
         return o
-    def pieza_lat(x0, x1, z0, z1, mat, y=-YB, sale=.004, grueso=.007, nombre='rel'):
+    def pieza_lat(x0, x1, z0, z1, mat, y=-YB, sale=.004, grueso=.007, nombre='rel', uv=None):
         """lámina pegada al costado -Y: rectángulo x0..x1, z0..z1"""
-        return rel((x1 - x0, grueso, z1 - z0), ((x0 + x1) / 2, y - sale + grueso / 2, (z0 + z1) / 2), mat, nombre=nombre, lado=True)
+        return rel((x1 - x0, grueso, z1 - z0), ((x0 + x1) / 2, y - sale + grueso / 2, (z0 + z1) / 2), mat, nombre=nombre, lado=True, uv=uv)
     lados = []   # piezas del lado -Y que luego se reflejan
 
     # ======== chasis ========
@@ -123,13 +137,13 @@ def modelo(K):
     K.cil(.11, .9, (-3.9, .94, .42), acero, eje='X', seg=8, b=0, nombre='escape', detalle=0, uv=.3)
 
     # ======== carrocería ========
-    cuerpo = K.caja((XB1 - XB0, 2 * YB, ZB1 - ZB0), ((XB0 + XB1) / 2, 0, (ZB0 + ZB1) / 2), rojo, r=.05, n=3, nombre='carroceria', uv=.8, suave=50)
+    cuerpo = K.caja((XB1 - XB0, 2 * YB, ZB1 - ZB0), ((XB0 + XB1) / 2, 0, (ZB0 + ZB1) / 2), rojo, r=.05, n=3, nombre='carroceria', uv=.4, suave=50)
     cort = [K.cil(RA, .78, (XR_, y0, ZR), chasis, eje='Y', seg=26, b=0) for y0 in (.72, -1.5)]
     K.cortar(cuerpo, *cort)
     # techo: borde elevado de aluminio
     # ======== cabina ========
     perfil = [(XC0, ZC0), (XC1, ZC0), (XC1, 1.66), (4.72, 1.74), (4.50, 2.66), (4.38, ZC1), (2.62, ZC1), (2.44, 2.72), (XC0, 2.50)]
-    cab = K.extruir(perfil, 2 * YC, (0, -YC, 0), rojo, eje='Y', r=.06, n=3, nombre='cabina', uv=.9, suave=50)
+    cab = K.extruir(perfil, 2 * YC, (0, -YC, 0), rojo, eje='Y', r=.06, n=3, nombre='cabina', uv=.5, suave=50)
     cc = [K.cil(RA, .7, (XF, y0, ZR), chasis, eje='Y', seg=26, b=0) for y0 in (.80, -1.5)]
     K.cortar(cab, *cc)
 
@@ -202,7 +216,9 @@ def modelo(K):
         K.cano([(4.64, s - .02, 1.78), (4.62, s - .02, 1.84)], .012, negro, seg=4, nombre='limpia_base', tapas=False, detalle=0, uv=.4)
     def ventana(x0, x1, z0, z1, nombre):
         rel((x1 - x0 + .05, .007, z1 - z0 + .05), ((x0 + x1) / 2, -YC - .004 + .0035, (z0 + z1) / 2), negro, r=.018, n=2, nombre='marco_' + nombre, lado=True)
-        rel((x1 - x0, .010, z1 - z0), ((x0 + x1) / 2, -YC - .006 + .005, (z0 + z1) / 2), cristal, r=.016, n=2, nombre=nombre, lado=True)
+        img = img_ventana(asientos=2 if nombre == 'vent_tras' else 1)
+        K.cartel(img, x1 - x0, z1 - z0, ((x0 + x1) / 2, -YC - .0085, (z0 + z1) / 2), nombre=nombre, uv=2.2)
+        K.cartel(img, x1 - x0, z1 - z0, ((x0 + x1) / 2, YC + .0085, (z0 + z1) / 2), rot=(0, 0, 180), nombre=nombre + 'd', uv=2.2)
     ventana(3.66, 4.30, 1.72, 2.46, 'vent_del'); ventana(2.64, 3.34, 1.72, 2.46, 'vent_tras')
     def contorno(x0, x1, z0, z1, mat, ancho=.006, nombre='junta'):
         for (a, b, c, d_) in ((x0, x1, z0, z0 + ancho), (x0, x1, z1 - ancho, z1), (x0, x0 + ancho, z0, z1), (x1 - ancho, x1, z0, z1)):
@@ -227,7 +243,7 @@ def modelo(K):
     me = K.caja((.07, .045, .36), (4.50, -1.355, 2.00), negro, r=.02, n=1, nombre='espejo', detalle=1, uv=.6); K.espejo(me, 'Y')
     me2 = K.caja((.004, .04, .30), (4.50 + .036, -1.358, 2.00), K.metal('cromo'), r=0, nombre='luna_espejo', detalle=1, uv=.4); K.espejo(me2, 'Y')
     # barra de luces
-    base = K.caja((.34, 1.46, .045), (3.98, 0, ZC1 + .022), negro, r=.012, n=1, nombre='base_barra', detalle=1)
+    base = K.caja((.34, 1.46, .045), (3.98, 0, ZC1 + .022), negro, r=.012, n=1, nombre='base_barra')
     segs = [rojoluz] * 3 + [azulluz] * 3; ya = [-.66 + .22 * i for i in range(7)]
     for i, mt in enumerate(segs):
         K.cano([(3.98, ya[i] + .005, ZC1 + .115), (3.98, ya[i + 1] - .005, ZC1 + .115)], 0, mt, seg=12, nombre='lente_barra', detalle=1, uv=.5, perfil=[(a, b) for a, b in rrect(.30, .19, .07, 2)])
@@ -248,7 +264,7 @@ def modelo(K):
     def persiana_lat(x0, x1, z0, z1, nombre):
         m = .045
         pieza_lat(x0 - m, x1 + m, z0 - m, z1 + m, negro, sale=.003, nombre='hueco_' + nombre)
-        pieza_lat(x0, x1, z0, z1, persiana, sale=.005, grueso=.008, nombre='persiana_' + nombre)
+        pieza_lat(x0, x1, z0, z1, persiana, sale=.005, grueso=.008, nombre='persiana_' + nombre, uv=1.5)
         for (a, b, c, d_) in ((x0 - m, x1 + m, z0 - m, z0), (x0 - m, x1 + m, z1, z1 + m), (x0 - m, x0, z0 - m, z1 + m), (x1, x1 + m, z0 - m, z1 + m)):
             pieza_lat(a, b, c, d_, alu, sale=.0045, grueso=.007, nombre='marco_' + nombre)
         pieza_lat(x0 + (x1 - x0) / 2 - .12, x0 + (x1 - x0) / 2 + .12, z0 + .02, z0 + .07, K.pintura(0x3a3d42, .35, desgaste=.8), sale=.005, grueso=.008, nombre='manija_' + nombre)
@@ -275,10 +291,18 @@ def modelo(K):
     # ======== escalera, mangueras, monitor sobre el techo ========
     xl0, xl1 = -4.55, 2.30; yl = .40
     for s in (-1, 1):
-        K.caja((xl1 - xl0, .05, .11), ((xl0 + xl1) / 2, s * yl, ZB1 + .115), alu, r=.007, n=1, nombre='larguero_esc', detalle=1, uv=.5)
+        K.caja((xl1 - xl0, .05, .11), ((xl0 + xl1) / 2, s * yl, ZB1 + .115), alu, r=.007, n=1, nombre='larguero_esc', uv=.4)
     n_pel = int((xl1 - xl0) / .30)
+    CARR = -.2
     pel = K.cil(.016, 2 * yl, (xl0 + .15, -yl, ZB1 + .115), alu, eje='Y', seg=4, b=0, nombre='pelda', detalle=0, uv=.4)
-    K.copias(pel, [((.30 * i, 0, 0), 0) for i in range(1, n_pel)])
+    K.copias(pel, [((.30 * i, 0, 0), 0) for i in range(1, n_pel) if abs(xl0 + .15 + .30 * i - CARR) > .45])
+    zr = ZB1 + .175
+    K.cil(.125, .66, (CARR, 0, zr), manguera, eje='Y', seg=16, b=0, nombre='carretel_manguera', detalle=1, uv=.9)
+    for s in (-1, 1):
+        K.cil(.17, .025, (CARR, s * .345, zr), amarillo, eje='Y', seg=16, b=0, nombre='carretel_brida', detalle=1, uv=.6)
+        K.caja((.08, .05, .05), (CARR, s * .30, ZB1 + .025), negro, r=0, nombre='apoyo_carretel', detalle=0, uv=.3)
+    K.cil(.03, .30, (CARR, 0, zr), acero, eje='Y', seg=8, b=0, nombre='eje_carretel', detalle=0, uv=.3)
+    K.cano([(CARR, -.37, zr), (CARR - .12, -.42, zr + .08), (CARR - .12, -.50, zr + .08)], .012, cromo, seg=6, nombre='manivela', tapas=False, detalle=0, uv=.4)
     for x in (-3.8, -1.2, 1.4):
         for s in (-1, 1): K.caja((.06, .07, .06), (x, s * yl, ZB1 + .03), negro, r=0, nombre='apoyo_esc', detalle=0, uv=.3)
     for s in (-1, 1):   # mangueras de aspiración

@@ -43,7 +43,7 @@ const CARS = ['sedan', 'hatch', 'suv'].map(carModel);
 export const CAR_LEN = CARS.map(c => c.len);
 const blkMat = new THREE.MeshBasicMaterial({ color: 0xffa31a, toneMapped: false });
 const blkGeo = new THREE.BoxGeometry(0.07, 0.16, 0.36);
-export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const nm = ['auto_sedan', 'auto_hatch', 'auto_suv'][k]; if (existe(nm)) { const o = objeto(nm, col); o.rotation.y = Math.PI / 2; g.add(o); g.userData.nuevo = o; } else { const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d); }
+export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const nm = ['auto_sedan', 'auto_hatch', 'auto_suv'][k]; if (existe(nm)) { const o = objeto(nm, col); g.add(o); // el modelo ya apunta a +X, igual que el auto viejo g.userData.nuevo = o; } else { const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d); }
   const L = CARS[k].len, blk = { L: [], R: [] }; for (const [side, key] of [[-1, 'L'], [1, 'R']]) for (const sx of [1, -1]) { const m = new THREE.Mesh(blkGeo, blkMat); m.position.set(sx * (L + 0.1), 0.7, side * 0.8); m.visible = false; g.add(m); blk[key].push(m); } g.userData.blk = blk; return g; }
 const CAR_COLS = [0xc43b3b, 0x2f5fb0, 0xe8e8e8, 0x2c2f33, 0xb9bcc0, 0xe4c13b, 0x3b8a55, 0x7a4b9a, 0xf2f2f2, 0x8a1f1f, 0x1f3a6b];
 
@@ -203,7 +203,7 @@ export function buildProps(data, ox, oz, quality = 1) {
   if (crossQuads.n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(crossQuads.P.map((v, i) => v + (i % 3 === 0 ? ox : i % 3 === 2 ? oz : 0)), 3)); g.setIndex(crossQuads.I); g.computeVertexNormals(); const m = new THREE.Mesh(g, crossMat); m.renderOrder = 22; m.receiveShadow = true; m.frustumCulled = false; out.add(m); }
   // autos (estacionados + en movimiento) con instancias compartidas
   const all = [...parked, ...moving]; const ims = [];
-  const nCars = existe('auto_sedan') && existe('auto_hatch') && existe('auto_suv'), CID = ['auto_sedan', 'auto_hatch', 'auto_suv'], rm = new THREE.Matrix4(), RY = new THREE.Matrix4().makeRotationY(Math.PI / 2); let cg = null;
+  const nCars = existe('auto_sedan') && existe('auto_hatch') && existe('auto_suv'), CID = ['auto_sedan', 'auto_hatch', 'auto_suv'], rm = new THREE.Matrix4(), RY = new THREE.Matrix4(); let cg = null;
   for (let k = 0; k < 3; k++) { const list = all.filter(c => c.k === k); if (!list.length) continue; const body = nCars ? null : new THREE.InstancedMesh(CARS[k].body, carBodyMat, list.length), det = nCars ? null : new THREE.InstancedMesh(CARS[k].det, carDetMat, list.length);
     if (nCars) { // autos con los modelos nuevos (niveles de detalle); el resto del código sigue moviéndolos por matriz
       if (!cg) { cg = new Grupo({ din: 1, max: 700, cap: all.length + 4 }); qs.push(() => cg.quitar()); }

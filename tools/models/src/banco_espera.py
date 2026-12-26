@@ -80,18 +80,18 @@ def modelo(K):
 
     # ---------- viga y herrajes ----------
     BY, BZ = -.04, .36
-    K.caja((2.56, .08, .06), (0, BY, BZ), cromo, r=.012, n=1, nombre='viga')
+    K.cano([(-1.28, BY, BZ), (1.28, BY, BZ)], 0, cromo, perfil=rrect(.08, .06, .02, 1), nombre='viga')
     for c in (-.9, -.3, .3, .9): K.caja((.34, .07, .044), (c, BY, .384), cromo, r=.004, n=1, base=True, nombre='soporte', detalle=0)
 
     # ---------- pata en T (x = 0, copias en ±1,25) ----------
     def tres(o): K.copias(o, [((1.25, 0, 0), 0), ((-1.25, 0, 0), 0)]); return o
     tres(K.caja((.09, .12, .012), (0, BY, .318), cromo, r=.003, n=1, base=False, nombre='placa', detalle=0))
-    tres(K.cano([(0, BY, .04), (0, BY, .318)], .022, cromoZ, seg=6, tapas=False, nombre='pie'))
-    tres(K.cano([(0, -.42, .024), (0, .42, .024)], .022, cromoY, seg=6, tapas=False, nombre='patin'))
+    tres(K.cano([(0, BY, .04), (0, BY, .318)], .022, cromoZ, seg=4, tapas=False, nombre='pie'))
+    tres(K.cano([(0, -.42, .024), (0, .42, .024)], .022, cromoY, seg=4, tapas=False, nombre='patin'))
     for y0 in (-.45, .42): tres(K.cil(.0245, .03, (0, y0, .024), goma, eje='Y', seg=6, b=0, nombre='regaton', detalle=1))
     # ---------- apoyabrazos ----------
-    ap = K.caja((.09, .40, .036), (1.25, .03, .645), negro, r=.012, n=1, nombre='apoyabrazos')
-    po = K.cano([(1.25, BY, .39), (1.25, BY, .65)], 0, cromo, tapas=False, perfil=rrect(.04, .05, .008, 1), nombre='poste')
+    ap = K.cano([(1.25, -.17, .645), (1.25, .23, .645)], 0, negro, perfil=rrect(.09, .036, .014, 1), nombre='apoyabrazos')
+    po = K.cano([(1.25, BY, .39), (1.25, BY, .65)], 0, cromo, tapas=False, perfil=rrect(.04, .05, 0, 1), nombre='poste', detalle=1)
     pl = K.caja((.05, .16, .008), (1.25, .02, .622), cromo, r=.003, n=1, nombre='herraje', detalle=0)
     K.espejo(ap); K.espejo(po); K.espejo(pl)
 

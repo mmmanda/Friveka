@@ -13,7 +13,7 @@ def modelo(K):
 
     # tapa: laminado grueso, esquinas muy redondas; canto con dos radios (4 anillos de perfil) en una sola malla
     def cont(d): return rrect(W - 2 * d, D - 2 * d, .15 - d, 7)
-    perfil = [(.0055, E), (0, E - .0055), (0, .0055), (.0055, 0)]
+    perfil = [(0, E), (0, 0)]
     V, U, C = [], [], []; ns = len(cont(0)); EX = 1.0
     for d, h in perfil:
         for a_, b_ in cont(d): V.append((a_, b_, zb + h)); U.append((a_ * EX + .5, b_ * EX + .35))
@@ -24,7 +24,7 @@ def modelo(K):
 
     # patas torneadas: levemente cónicas, hombro redondeado abajo
     pf = [(.0235, .006), (.0275, .0105), (.0350, .22), (.0390, zb + .002)]
-    pata = K.torno(pf, (XL, YL, 0), clara, seg=10, nombre='pata', uv=3.2)
+    pata = K.torno(pf, (XL, YL, 0), clara, seg=12, nombre="pata", uv=4.2)
     K.copias(pata, [((-2 * XL, 0, 0), 0), ((0, -2 * YL, 0), 0), ((-2 * XL, -2 * YL, 0), 0)])
     # regatón de goma
     r1 = K.cil(.0245, .0064, (XL, YL, 0), goma, 'Z', 8, b=0, nombre='regaton', uv=.5, detalle=0)
