@@ -12,7 +12,7 @@ _F = '/usr/share/fonts/opentype/inter/InterDisplay-%s.otf'
 NEGRA, EXTRA, BOLD, SEMI, NEGRAIT = (_F % n for n in ('Black', 'ExtraBold', 'Bold', 'SemiBold', 'BlackItalic'))
 MED, SEMIB = '/usr/share/fonts/opentype/inter/Inter-Medium.otf', '/usr/share/fonts/opentype/inter/Inter-SemiBold.otf'
 SERIF, SERIFIT = '/usr/share/fonts/truetype/crosextra/Caladea-Bold.ttf', '/usr/share/fonts/truetype/crosextra/Caladea-BoldItalic.ttf'
-VERSION = 1
+VERSION = 2
 
 # ---------------------------------------------------------------- medidas
 DT = .0945; DC = .0708; HU = .126            # diámetro lata/frasco ancho · diámetro frasco café · alto de envase
@@ -20,7 +20,8 @@ PX = .004; PL = .022; PE = .003               # grosor del piso de la bandeja ·
 ZB = (PX, 2 * PX + HU)                         # z de apoyo de cada nivel (el piso de la bandeja de arriba descansa sobre las latas de abajo)
 Z2 = PX + HU                                   # z de la bandeja de arriba
 YF = -.145
-NF = 10
+NF = 14                                         # lados de los envases de adelante (tapas bien redondas)
+NB = 8                                          # lados de la fila trasera (solo se ve de atrás o en los extremos)
 
 # ---------------------------------------------------------------- lienzo doble: color + (metal, relieve, rugosidad)
 class L2:
@@ -62,6 +63,8 @@ def txt(L, x, cy, s, fuente, alto, col, ancho=None, ali='i'):
     f = ImageFont.truetype(fuente, 100); b = f.getbbox('H'); tam = max(5, int(mm(alto) * 100 / (b[3] - b[1]))); f = ImageFont.truetype(fuente, tam)
     if ancho and f.getlength(s) > mm(ancho): tam = max(5, int(tam * mm(ancho) / f.getlength(s))); f = ImageFont.truetype(fuente, tam)
     Ln = f.getlength(s); cap = f.getbbox('H'); x0 = mm(x) - (Ln if ali == 'd' else Ln / 2 if ali == 'c' else 0)
+    if alto < 3.0:                                                   # letra de menos de ~1 texel: se dibuja como renglón de texto (nítido, sin parpadeo)
+        ov = Image.new('RGBA', L.c.size, (0, 0, 0, 0)); h_ = max(1, mm(alto * .62)); ImageDraw.Draw(ov).rounded_rectangle((x0, mm(cy) - h_ / 2, x0 + Ln, mm(cy) + h_ / 2), h_ / 2, fill=(*col, 170)); L.c.paste(ov, (0, 0), ov); return
     ImageDraw.Draw(L.c).text((x0, mm(cy) + (cap[3] - cap[1]) / 2), s, font=f, fill=col, anchor='ls')
 def parr(L, x, y, ancho, s, fuente, alto, col, paso=1.7, ali='i'):
     f = ImageFont.truetype(fuente, 100); b = f.getbbox('H'); tam = max(5, int(mm(alto) * 100 / (b[3] - b[1]))); f = ImageFont.truetype(fuente, tam); linea = ''; lin_ = []
@@ -168,8 +171,11 @@ def tapa_lata(D, brillo=(192, 192, 194)):
     # arco de apertura (marca del abre-fácil)
     raya(L, [(c + (r - 9.5) * cos(radians(a)), c + (r - 9.5) * sin(radians(a))) for a in range(-30, 211, 6)], (140, 145, 152), .9, ex=(150, 70, 110))
     # anilla: óvalo con agujero + remache
-    rect(L, c - 17, c - 4.5, c + 17, c + 4.5, (178, 182, 190), ex=(150, 215, 100), r=4.5); rect(L, c - 12.5, c - 2.4, c + 12.5, c + 2.4, (112, 113, 118), ex=(150, 60, 110), r=2.4)
-    elip(L, c - 13, c, 2.4, 2.4, (150, 154, 160), ex=(150, 230, 100)); elip(L, c + 17, c, 1.5, 1.5, (120, 124, 130), ex=(150, 40, 110))
+    rect(L, c - 23, c - 9.5, c + 23, c + 9.5, (104, 106, 112), ex=(150, 60, 120), r=9.5)                                       # sombra/hundido bajo la anilla
+    rect(L, c - 21, c - 8, c + 21, c + 8, (206, 209, 216), ex=(150, 225, 95), r=8); rect(L, c - 21, c - 8, c + 21, c + 8, None, r=8)
+    rect(L, c - 15.5, c - 4.6, c + 15.5, c + 4.6, (58, 59, 64), ex=(150, 30, 120), r=4.6)                                  # agujero para el dedo
+    raya(L, [(c - 19, c - 6.8), (c + 19, c - 6.8)], (236, 238, 242), .9, ex=(150, 240, 95))
+    elip(L, c + 20, c, 2.8, 2.8, (96, 98, 104), ex=(150, 40, 115)); elip(L, c + 20, c, 1.7, 1.7, (170, 174, 182), ex=(150, 230, 100))
     return L
 def lateral_mermelada(W, H):
     L = L2(W, H, 60); crema, rojo, rojo2, oro, verde = (252, 244, 224), (196, 28, 48), (112, 10, 28), (216, 170, 58), (46, 120, 56); cx = W / 2
@@ -231,14 +237,14 @@ class Envase:
     def __init__(s, K, nom, d, h, lateral, tapa):
         s.K = K; s.nom = nom; s.d = d; s.h = h; s.r = d / 2; s.circ = pi * d; W, T = lateral(s.circ * 1000, h * 1000), tapa(d * 1000)
         s.Wn = mm(s.circ * 1000); s.Hw = mm(h * 1000); s.Dn = T.c.width; s.Hn = s.Hw + mm(2) + s.Dn
-        net = Image.new('RGB', (s.Wn, s.Hn), (255, 255, 255)); ex = Image.new('RGB', (s.Wn, s.Hn), (0, 128, 140)); net.paste(W.c, (0, 0)); ex.paste(W.e, (0, 0)); net.paste(T.c, (0, s.Hw + mm(2))); ex.paste(T.e, (0, s.Hw + mm(2)))
+        net = Image.new('RGB', (s.Wn, s.Hn), (255, 255, 255)); ex = Image.new('RGB', (s.Wn, s.Hn), (0, 128, 140)); net.paste(W.c, (0, 0)); ex.paste(W.e, (0, 0)); net.paste(T.c, (0, s.Hw + mm(2))); ex.paste(T.e, (0, s.Hw + mm(2))); s.tapa_c, s.tapa_e = T.c, T.e
         p1 = os.path.join(K.out, f'net_{nom}_v{VERSION}.png'); p2 = os.path.join(K.out, f'ex_{nom}_v{VERSION}.png'); net.save(p1); ex.save(p2)
         i1 = bpy.data.images.load(p1); i2 = bpy.data.images.load(p2); i2.colorspace_settings.name = 'Non-Color'
         def mat(N):
             col = N.imagen(i1, N.uv(), 'EXTEND')[0]; m = N.xyz(N.imagen(i2, N.uv(), 'EXTEND')[0])
             return dict(color=col, rug=N.mat('MULTIPLY', m[2], 1 / 255 * 1.0 if False else 1.0), metal=m[0], relieve=m[1], prof=.0016)
         s.mat = K.material('env_' + nom, mat)
-    def malla(s, n, nombre, detalle=3, uvd=1.0, suave=60):
+    def malla(s, n, nombre, detalle=3, uvd=1.0, suave=60, tapa=True):
         """cilindro de n lados sin fondo (apoya sobre la bandeja); origen en el centro de la base"""
         r, h = s.r, s.h; V = []
         for z in (0, h):
@@ -246,11 +252,12 @@ class Envase:
                 a = radians(-270 + 360 * k / n); V.append((r * cos(a), r * sin(a), z))
         F, UV, CA = [], [], []
         for k in range(n):
-            k2 = (k + 1) % n; F.append((k, k2, n + k2, n + k)); u0, u1 = k / n * s.Wn, (k + 1) / n * s.Wn; fc = abs((k + .5) / n - .5); kd = 1.0 if fc <= .27 else .36
+            k2 = (k + 1) % n; F.append((k, k2, n + k2, n + k)); u0, u1 = k / n * s.Wn, (k + 1) / n * s.Wn; fc = abs((k + .5) / n - .5); kd = 1.0 if fc <= .25 else .3
             q = [(u0, 0), (u1, 0), (u1, h), (u0, h)]; CA.append([(u / s.Wn, 1 - (s.Hw - z * E) / s.Hn) for u, z in q]); UV.append([(u / E * kd, (s.Hn - (s.Hw - z * E)) / E * kd) for u, z in q])
-        F.append(tuple(range(n, 2 * n))); cx, cy = s.Dn / 2, s.Hw + mm(2) + s.Dn / 2; pts = []
-        for k in range(n): X, Y, _ = V[n + k]; pts.append((cx + X * E, cy - Y * E))
-        CA.append([(x / s.Wn, 1 - y / s.Hn) for x, y in pts]); UV.append([(x / E, (s.Hn - y) / E) for x, y in pts])
+        if tapa:                                                                     # sin tapa: los del nivel de abajo tienen la bandeja de arriba encima
+            F.append(tuple(range(n, 2 * n))); cx, cy = s.Dn / 2, s.Hw + mm(2) + s.Dn / 2; pts = []
+            for k in range(n): X, Y, _ = V[n + k]; pts.append((cx + X * E, cy - Y * E))
+            CA.append([(x / s.Wn, 1 - y / s.Hn) for x, y in pts]); UV.append([(x / E, (s.Hn - y) / E) for x, y in pts])
         return s.K.pieza(V, F, s.mat, (0, 0, 0), nombre=nombre, suave=suave, uvs=UV, cartel=CA, detalle=detalle, uv=uvd)
 
 def bandeja(K, mat):
@@ -301,26 +308,32 @@ def modelo(K):
     # ---- piezas originales: se crean en el origen de cada producto y se copian a todas partes ----
     orig = {}
     for g in 'TMC':
-        e = ENV[g]; fr = e.malla(NF, 'f_' + g, uvd=1.0); rr = e.malla(9, 'r_' + g, detalle=1, uvd=.55)
-        cx0, cy0 = G[g][1][0], yfila(g, 0); fr.matrix_world = Matrix.Translation((cx0, cy0, ZB[1])); orig[g] = (cx0, cy0, ZB[1])
-        cy1 = yfila(g, 1); rr.matrix_world = Matrix.Translation((cx0, cy1, ZB[1])); orig[g + 'r'] = (cx0, cy1, ZB[1]); FR = fr; RR = rr
-        copF, copR = [], []
+        e = ENV[g]; fr = e.malla(NF, 'f_' + g, uvd=1.0); fl = e.malla(NF, 'fl_' + g, uvd=1.0, tapa=False); rr = e.malla(NB, 'r_' + g, detalle=1, uvd=.4)
+        cx0, cy0 = G[g][1][0], yfila(g, 0); ult = filas[g] - 1
+        fr.matrix_world = Matrix.Translation((cx0, cy0, ZB[1])); orig[g] = (cx0, cy0, ZB[1])                  # original de arriba (con tapa)
+        fl.matrix_world = Matrix.Translation((cx0, cy0, ZB[0])); orig[g + 'l'] = (cx0, cy0, ZB[0])            # original de abajo (sin tapa: la bandeja la tapa)
+        rr.matrix_world = Matrix.Translation((cx0, yfila(g, ult), ZB[1])); orig[g + 'r'] = (cx0, yfila(g, ult), ZB[1])
+        copF, copL, copR = [], [], []
         for niv in (0, 1):
             for i, xc in enumerate(G[g][1]):
-                if niv == 1 and i == 0: continue                                    # el original (arriba: así el horneado de sombras lo encuentra libre)
+                if i == 0 and niv == 1: continue                                    # el original (arriba: así el horneado de sombras lo encuentra libre)
+                if i == 0 and niv == 0: continue
                 if niv == 1 and g == 'C' and i == 1: continue                       # ya se llevaron este frasco: se ve el de atrás
                 ang = rnd.uniform(-7, 7); dx = 0
                 if niv == 0 and g == 'M' and i == 1: ang = 19; dx = -.0025          # frasco corrido y girado
                 if niv == 1 and g == 'T' and i == 2: ang = -11; dx = .0022
-                copF.append(donde(orig[g], (xc + dx, yfila(g, 0), ZB[niv]), ang))
-        for row in range(1, filas[g]):
-            for i, xc in enumerate(G[g][1]):
-                if row == 1 and i == 0: continue
-                copR.append(donde(orig[g + 'r'], (xc, yfila(g, row), ZB[1]), rnd.uniform(-60, 60)))
-        ext = {'T': 0, 'C': 3}.get(g)
+                (copF if niv else copL).append(donde(orig[g if niv else g + 'l'], (xc + dx, yfila(g, 0), ZB[niv]), ang))
+        for i, xc in enumerate(G[g][1]):                                            # fila de atrás de arriba (solo se ve de arriba y desde atrás)
+            if i: copR.append(donde(orig[g + 'r'], (xc, yfila(g, ult), ZB[1]), rnd.uniform(-60, 60)))
+        K.copias(fr, copF); K.copias(fl, copL); K.copias(rr, copR)
+        if ult > 1:                                                                 # filas del medio: solo de cerca (de lejos no se distinguen)
+            rm = e.malla(NB, 'rm_' + g, detalle=1, uvd=.3); o_ = (cx0, yfila(g, 1), ZB[1]); rm.matrix_world = Matrix.Translation(o_)
+            K.copias(rm, [donde(o_, (xc, yfila(g, row), ZB[1]), rnd.uniform(-60, 60)) for row in range(1, ult) for i, xc in enumerate(G[g][1]) if row > 1 or i])
+
+        ext = {'T': 0, 'C': 3}.get(g)                                               # abajo, atrás: solo los de los extremos (se ven de costado); sin tapa
         if ext is not None:
-            for row in range(1, filas[g]): copR.append(donde(orig[g + 'r'], (G[g][1][ext], yfila(g, row), ZB[0]), rnd.uniform(-60, 60)))
-        K.copias(fr, copF); K.copias(rr, copR)
+            rl = e.malla(NB, 'rl_' + g, detalle=1, uvd=.4, tapa=False); rl.matrix_world = Matrix.Translation((G[g][1][ext], yfila(g, 1), ZB[0])); o_ = (G[g][1][ext], yfila(g, 1), ZB[0])
+            K.copias(rl, [donde(o_, (G[g][1][ext], yfila(g, row), ZB[0]), rnd.uniform(-60, 60)) for row in range(2, ult + 1)])
     # ---- el nivel de abajo también tiene gente atrás (se ve de costado en los extremos) ----
     # ---- bandejas de cartón (la de arriba descansa sobre las latas de abajo) ----
     b = bandeja(K, kraft); K.copias(b, [((0, 0, Z2), 0)])
