@@ -43,8 +43,8 @@ const CARS = ['sedan', 'hatch', 'suv'].map(carModel);
 export const CAR_LEN = CARS.map(c => c.len);
 const blkMat = new THREE.MeshBasicMaterial({ color: 0xffa31a, toneMapped: false });
 const blkGeo = new THREE.BoxGeometry(0.07, 0.16, 0.36);
-export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const nm = ['auto_sedan', 'auto_hatch', 'auto_suv'][k]; if (existe(nm)) { const o = objeto(nm, col); g.add(o); // el modelo ya apunta a +X, igual que el auto viejo g.userData.nuevo = o; } else { const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d); }
-  const L = CARS[k].len, blk = { L: [], R: [] }; for (const [side, key] of [[-1, 'L'], [1, 'R']]) for (const sx of [1, -1]) { const m = new THREE.Mesh(blkGeo, blkMat); m.position.set(sx * (L + 0.1), 0.7, side * 0.8); m.visible = false; g.add(m); blk[key].push(m); } g.userData.blk = blk; return g; }
+export function makeCar(k, col) { const g = new THREE.Group(); const bm = carBodyMat.clone(); bm.color.set(col); const nm = ['auto_sedan', 'auto_hatch', 'auto_suv'][k]; if (existe(nm)) { const o = objeto(nm, col); g.add(o); /* el modelo ya apunta a +X, igual que el auto viejo */ g.userData.nuevo = o; } else { const b = new THREE.Mesh(CARS[k].body, bm), d = new THREE.Mesh(CARS[k].det, carDetMat); b.castShadow = d.castShadow = true; g.add(b, d); }
+  const L = CARS[k].len, blk = { L: [], R: [] }; for (const [side, key] of [[-1, 'L'], [1, 'R']]) for (const sx of [1, -1]) { const m = new THREE.Mesh(blkGeo, blkMat); if (g.userData.nuevo) m.position.set(sx * (L + 0.06), 0.72, side * 0.66); else m.position.set(sx * (L + 0.1), 0.7, side * 0.8); m.visible = false; g.add(m); blk[key].push(m); } g.userData.blk = blk; return g; }
 const CAR_COLS = [0xc43b3b, 0x2f5fb0, 0xe8e8e8, 0x2c2f33, 0xb9bcc0, 0xe4c13b, 0x3b8a55, 0x7a4b9a, 0xf2f2f2, 0x8a1f1f, 0x1f3a6b];
 
 // ---------- carteles de calle (atlas de nombres) ----------
