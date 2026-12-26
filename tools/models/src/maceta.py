@@ -13,11 +13,11 @@ def quitar_tapas(o, cuales):
     bmesh.ops.delete(bm, geom=tapas, context='FACES_ONLY'); bm.to_mesh(o.data); bm.free()
 
 # ---------- contorno de la hoja: borde = (u a lo largo del nervio, ancho, corrimiento hacia la punta) ----------
-CORTADA = [(0, .56, -.09), (.07, .85, -.06), (.17, .98, -.01), (.255, 1.0, .05), (.305, .93, .075), (.348, .55, -.004),
-           (.366, .91, .035), (.43, .99, .07), (.505, .87, .095), (.548, .55, -.004), (.568, .82, .038), (.635, .85, .07), (.70, .69, .09),
-           (.74, .45, 0), (.765, .60, .035), (.85, .50, .055), (.94, .27, .032), (1, 0, 0)]
-ENTERA = [(0, .52, -.09), (.09, .86, -.045), (.24, 1.0, -.005), (.43, .94, .015), (.62, .72, .025), (.79, .43, .02), (.91, .18, .008), (1, 0, 0)]
-NERVIO = {'CORTADA': [0, .2, .46, .72, 1], 'ENTERA': [0, .25, .55, .8, 1]}
+CORTADA = [(0, .56, -.09), (.255, 1.0, .05), (.305, .93, .075), (.348, .55, -.004),
+           (.366, .91, .035), (.43, .99, .07), (.548, .55, -.004), (.568, .82, .038), (.70, .69, .09),
+           (.74, .45, 0), (.85, .50, .055), (1, 0, 0)]
+ENTERA = [(0, .52, -.09), (.12, .90, -.035), (.3, 1.0, 0), (.58, .78, .025), (.82, .38, .018), (1, 0, 0)]
+NERVIO = {'CORTADA': [0, .25, .6, 1], 'ENTERA': [0, .35, .7, 1]}
 MED = .38   # columna intermedia (fracción del ancho)
 
 def interp(tabla, x, k):
@@ -123,9 +123,9 @@ def modelo(K):
     m_hoja = K.material('hoja_mon', follaje_mat(.46))
 
     # ================= maceta =================
-    plato = K.torno([(.166, 0), (.190, .004), (.203, .038), (.197, .045), (.186, .042), (.176, .022), (.135, .021)], mat=terracota, seg=20, nombre='plato', suave=38, uv=.8, detalle=1)
+    plato = K.torno([(.166, 0), (.190, .004), (.203, .038), (.197, .045), (.17, .03)], mat=terracota, seg=22, nombre='plato', suave=38, uv=.8, detalle=1)
     quitar_tapas(plato, lambda z: True)
-    pote = K.torno([(.152, .020), (.161, .031), (.205, .335), (.227, .340), (.230, .394), (.220, .406), (.201, .406), (.190, .350)], mat=terracota, seg=20, nombre='maceta', suave=62, uv=1.15)
+    pote = K.torno([(.152, .020), (.161, .031), (.205, .335), (.227, .340), (.230, .394), (.220, .406), (.201, .406), (.192, .372)], mat=terracota, seg=26, nombre='maceta', suave=62, uv=1.15)
     quitar_tapas(pote, lambda z: True)
     tierra = K.torno([(.192, ZT - .008), (.135, ZT + .004), (.065, ZT + .014), (0, ZT + .016)], mat=suelo, seg=14, nombre='tierra', suave=70, uv=.9)
     quitar_tapas(tierra, lambda z: z < ZT - .004)
@@ -181,13 +181,13 @@ def modelo(K):
         for eje, sg in ((0, 1), (0, -1), (1, 1), (1, -1)):
             if max(sg * p[eje] for p in mundo(i)) > .400: correr(i, eje, .400, sg)
 
-    def malla_hoja(tipo, M, nombre):
+    def malla_hoja(tipo, M, nombre, det=3):
         forma, L, W, _, _, panel = TIPOS[tipo]; V, F, U, C = [], [], [], []
         for cara, h in ((0, .0012), (1, -.0012)):
             ids = {}
             for lado in (-1, 1):
                 nerv, med, borde = LOC[tipo][lado]
-                for ca_, cb in ((nerv, med), (med, borde)):
+                for ca_, cb in ((nerv, borde),):
                     for tri in cierre(ca_, cb):
                         pts = [(ca_, cb)[c][i][1] for c, i in tri]
                         nz = (pts[1] - pts[0]).cross(pts[2] - pts[0]).z
@@ -200,13 +200,13 @@ def modelo(K):
                             cr.append(ids[clave]); us.append((p.x + cara * (L * 1.3), p.y)); cs.append(((cara + u) / 2, 1 - (panel + 1 - v) / 2))
                         if len(set(cr)) == 3: F.append(cr); U.append(us); C.append(cs)
         en = M.translation; rot = [a * 180 / pi for a in M.to_euler()]
-        return K.pieza(V, F, m_hoja, en, rot, nombre=nombre, suave=80, uvs=U, cartel=C, uv={'G': 1.0, 'M': 1.0, 'J': .9}[tipo])
+        return K.pieza(V, F, m_hoja, en, rot, nombre=nombre, suave=80, uvs=U, cartel=C, detalle=det, uv={'G': 1.0, 'M': 1.0, 'J': .9}[tipo])
 
     base = {}
     for i, (t, at, az, ca, gi) in enumerate(HOJAS):
         M = pose(at, az, ca, gi)
         if t not in base:
-            base[t] = (malla_hoja(t, M, 'hoja_' + t), M)
+            base[t] = (malla_hoja(t, M, 'hoja_' + t, 3 if t == 'G' else 1), M)
         else:
             o, A = base[t]; D = M @ A.inverted()
             K.copias(o, [(tuple(D.translation), tuple(a * 180 / pi for a in D.to_euler()))])
@@ -224,7 +224,7 @@ def modelo(K):
         c1 = ini + Vector((d.x * .015, d.y * .015, alto * .6))
         c2 = fin - d * (.095 if t != 'J' else .03) + Vector((0, 0, .022 if ca > 0 else -.07))
         r0 = {'G': .0098, 'M': .0086, 'J': .0068}[t]
-        K.cano(bezier([ini, c1, c2, fin], 5 if t != 'J' else 4), r0, verde, seg=4, r2=r0 * .55, tapas=False, nombre='peciolo', suave=80, uv=.55, detalle=3 if i in (0, 1, 2, 3, 9, 10) else 0)
+        K.cano(bezier([ini, c1, c2, fin], 4 if t != 'J' else 3), r0, verde, seg=4, r2=r0 * .55, tapas=False, nombre='peciolo', suave=80, uv=.55, detalle=3 if i in (0, 1, 2, 3) else (1 if i == 9 else 0))
 
     K.vista('frente', (0, -2.6, .75), (0, 0, .56), 28)
     K.vista('maceta', (.55, -.85, .62), (0, 0, .24), 34)
