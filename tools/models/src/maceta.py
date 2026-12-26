@@ -123,11 +123,11 @@ def modelo(K):
     m_hoja = K.material('hoja_mon', follaje_mat(.46))
 
     # ================= maceta =================
-    plato = K.torno([(.166, 0), (.190, .004), (.203, .038), (.197, .045), (.17, .03)], mat=terracota, seg=22, nombre='plato', suave=38, uv=.8, detalle=1)
+    plato = K.torno([(.166, 0), (.190, .004), (.203, .038), (.197, .045), (.17, .03), (.14, .029)], mat=terracota, seg=22, nombre='plato', suave=38, uv=.8, detalle=1)
     quitar_tapas(plato, lambda z: True)
     pote = K.torno([(.152, .020), (.161, .031), (.205, .335), (.227, .340), (.230, .394), (.220, .406), (.201, .406), (.192, .372)], mat=terracota, seg=26, nombre='maceta', suave=62, uv=1.15)
     quitar_tapas(pote, lambda z: True)
-    tierra = K.torno([(.192, ZT - .008), (.135, ZT + .004), (.065, ZT + .014), (0, ZT + .016)], mat=suelo, seg=14, nombre='tierra', suave=70, uv=.9)
+    tierra = K.torno([(.192, ZT - .008), (.135, ZT + .004), (.065, ZT + .014), (0, ZT + .016)], mat=suelo, seg=14, nombre='tierra', suave=70, uv=.9, detalle=2)
     quitar_tapas(tierra, lambda z: z < ZT - .004)
     for v in tierra.data.vertices:
         rr = hypot(v.co.x, v.co.y)
@@ -205,7 +205,9 @@ def modelo(K):
     base = {}
     for i, (t, at, az, ca, gi) in enumerate(HOJAS):
         M = pose(at, az, ca, gi)
-        if t not in base:
+        if i == 9:   # hoja de la punta: pieza propia que también se ve de lejos
+            malla_hoja(t, M, 'hoja_punta', 2)
+        elif t not in base:
             base[t] = (malla_hoja(t, M, 'hoja_' + t, 3 if t == 'G' else 1), M)
         else:
             o, A = base[t]; D = M @ A.inverted()
@@ -224,7 +226,7 @@ def modelo(K):
         c1 = ini + Vector((d.x * .015, d.y * .015, alto * .6))
         c2 = fin - d * (.095 if t != 'J' else .03) + Vector((0, 0, .022 if ca > 0 else -.07))
         r0 = {'G': .0098, 'M': .0086, 'J': .0068}[t]
-        K.cano(bezier([ini, c1, c2, fin], 4 if t != 'J' else 3), r0, verde, seg=4, r2=r0 * .55, tapas=False, nombre='peciolo', suave=80, uv=.55, detalle=3 if i in (0, 1, 2, 3) else (1 if i == 9 else 0))
+        K.cano(bezier([ini, c1, c2, fin], 4 if t != 'J' else 3), r0, verde, seg=4, r2=r0 * .55, tapas=False, nombre='peciolo', suave=80, uv=.55, detalle=2 if i == 9 else (1 if i in (0, 1, 2, 3) else 0))
 
     K.vista('frente', (0, -2.6, .75), (0, 0, .56), 28)
     K.vista('maceta', (.55, -.85, .62), (0, 0, .24), 34)
