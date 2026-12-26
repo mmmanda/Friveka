@@ -38,8 +38,8 @@ def pizarra_img():
     def linea(x, y, s, n, paso=1.0):
         f = fn(n)
         for ch in s:
-            t.text((x + rg.randint(-2, 2), y + rg.randint(-5, 5)), ch, font=f, fill=rg.randint(120, 175)); x += t.textlength(ch, font=f) * paso + rg.randint(-1, 3)
-    linea(150, 40, 'Lunes 14 de marzo', 110); t.line((150, 168, 1000, 172), fill=140, width=6)
+            t.text((x + rg.randint(-2, 2), y + rg.randint(-5, 5)), ch, font=f, stroke_width=2 if n >= 80 else 1, fill=rg.randint(190, 235)); x += t.textlength(ch, font=f) * paso + rg.randint(-1, 3)
+    linea(150, 40, 'Lunes 14 de marzo', 110); t.line((150, 168, 1000, 172), fill=210, width=9)
     linea(150, 200, '245 + 38 = 283', 90)
     linea(150, 320, '12 × 4 = 48', 90)
     linea(150, 430, '90 ÷ 6 = 15', 90)
@@ -47,8 +47,8 @@ def pizarra_img():
     linea(1500, 170, 'Ana tiene 24 figuritas', 66); linea(1500, 245, 'y regala la mitad.', 66); linea(1500, 320, '¿Cuántas le quedan?', 66)
     linea(1500, 430, '24 ÷ 2 = 12', 90)
     f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf', 84)
-    for k, s_ in enumerate(('  347', '+ 185', '─────', '  532')): t.text((960, 190 + k * 88), s_, font=f, fill=150)
-    txt = txt.filter(ImageFilter.GaussianBlur(2.2)); r2 = Image.effect_noise((pw, ph), 70).convert('L').point(lambda v: 255 if v > 85 else 120)
+    for k, s_ in enumerate(('  347', '+ 185', '─────', '  532')): t.text((960, 190 + k * 88), s_, font=f, stroke_width=2, fill=215)
+    txt = txt.filter(ImageFilter.GaussianBlur(1.2)); r2 = Image.effect_noise((pw, ph), 70).convert('L').point(lambda v: 255 if v > 85 else 120)
     txt = Image.composite(txt, Image.new('L', (pw, ph), 0), r2).filter(ImageFilter.GaussianBlur(.6))
     # sombra de tiza arrastrada bajo la escritura (apenas)
     im = Image.composite(Image.new('RGB', (pw, ph), (232, 238, 228)), im, txt)
@@ -72,7 +72,7 @@ def modelo(K):
     # --- superficie de escritura (lámina con la pintura, el borrado y la cuenta) ---
     im, aw, ah = pizarra_img()
     zc = RB + (H - MA - RB) / 2 - .0
-    K.cartel(im, aw, ah, (0, YS, zc - .0), nombre='pizarra', uv=3.0)
+    K.cartel(im, aw, ah, (0, YS, zc - .0), nombre='pizarra', uv=5.0)
 
     # --- marco: anillo de madera con canto redondeado, profundidad hasta la pared ---
     xi, zi0, zi1 = W / 2 - MA, RB, H - MA
