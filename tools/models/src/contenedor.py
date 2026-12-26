@@ -30,45 +30,83 @@ def reciclaje(d, cx, cy, R, col, fondo):
         d.polygon([tuple(e + n * g * 1.05), tuple(e + v * g * 1.35), tuple(e - n * g * 1.05)], fill=col)
 
 def etiqueta():
-    W, H = 860, 580; im = Image.new('RGB', (W, H), (244, 244, 240)); d = ImageDraw.Draw(im)
-    verde = (28, 116, 62)
-    d.rounded_rectangle((10, 10, W - 11, H - 11), 34, outline=verde, width=14)
-    reciclaje(d, W / 2, 190, 128, verde, (244, 244, 240))
-    centrado(d, W / 2, 364, 'RECICLABLES', 104, verde)
-    d.rounded_rectangle((34, 432, W - 35, H - 34), 20, fill=verde)
-    centrado(d, W / 2, 471, 'PAPEL · CARTÓN · PLÁSTICO', 46, (255, 255, 255))
-    centrado(d, W / 2, 524, 'VIDRIO · METAL', 46, (255, 255, 255))
+    """pocas palabras y muy grandes: se lee con los ~250 px que le tocan en la textura"""
+    W, H = 600, 400; im = Image.new('RGB', (W, H), (244, 244, 240)); d = ImageDraw.Draw(im)
+    verde = (24, 108, 56)
+    d.rounded_rectangle((6, 6, W - 7, H - 7), 30, outline=verde, width=14)
+    reciclaje(d, W / 2, 130, 92, verde, (244, 244, 240))
+    centrado(d, W / 2, 262, 'RECICLABLES', 76, verde)
+    d.rounded_rectangle((26, 310, W - 27, H - 26), 16, fill=verde)
+    centrado(d, W / 2, 342, 'PAPEL · PLÁSTICO · VIDRIO', 35, (255, 255, 255))
     return im
 
 def aviso_lateral():
-    W, H = 600, 300; im = Image.new('RGB', (W, H), (244, 244, 240)); d = ImageDraw.Draw(im)
-    d.rounded_rectangle((8, 8, W - 9, H - 9), 26, outline=(40, 42, 46), width=10)
-    centrado(d, W / 2, 80, 'LIMPIOS Y SECOS', 54, (28, 116, 62))
-    d.line((60, 135, W - 60, 135), fill=(40, 42, 46), width=6)
-    centrado(d, W / 2, 188, 'NO TIRAR', 56, (176, 36, 30))
-    centrado(d, W / 2, 250, 'ESCOMBROS', 56, (176, 36, 30))
+    W, H = 400, 240; im = Image.new('RGB', (W, H), (244, 244, 240)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((5, 5, W - 6, H - 6), 20, outline=(40, 42, 46), width=9)
+    centrado(d, W / 2, 62, 'NO TIRAR', 62, (176, 36, 30))
+    centrado(d, W / 2, 132, 'ESCOMBROS', 51, (176, 36, 30))
+    d.line((34, 172, W - 34, 172), fill=(40, 42, 46), width=6)
+    centrado(d, W / 2, 205, 'LIMPIO Y SECO', 40, (24, 108, 56))
     return im
 
 def reflectivo():
-    W, H = 320, 48; im = Image.new('RGB', (W, H), (236, 236, 230)); d = ImageDraw.Draw(im)
-    for x in range(-H, W + H, 64): d.polygon([(x, H), (x + 32, H), (x + 32 + H, 0), (x + H, 0)], fill=(196, 40, 32))
+    W, H = 256, 40; im = Image.new('RGB', (W, H), (236, 236, 230)); d = ImageDraw.Draw(im)
+    for x in range(-H, W + H, 72): d.polygon([(x, H), (x + 36, H), (x + 36 + H, 0), (x + H, 0)], fill=(196, 40, 32))
     return im
 
-def desplegar(K, o, n, cortes):
-    """textura de la cuba en cuatro fajas continuas (una por cara): menos costuras y los niveles lejanos simplifican limpio"""
-    me = o.data; uv = me.uv_layers.new(name='UVMap'); co = [v.co.copy() for v in me.vertices]; arriba = co[-n:]
-    largo = [0]
-    for q in range(n): largo.append(largo[-1] + (arriba[(q + 1) % n] - arriba[q]).length)
-    for p in me.polygons:
-        q = p.index % n; sec = sum(q >= c for c in cortes) % 4; ini = largo[cortes[sec - 1]] if sec else largo[cortes[3]]
-        for li in p.loop_indices:
-            v = me.loops[li].vertex_index; col = v % n
-            if col != q: col = (q + 1) % n
-            u = (largo[col] - ini) % largo[n]
-            uv.data[li].uv = (u, co[v].z + sec * 1.05)
+def normales_afuera(o):
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return o
+
+RX, RY, RR = 1.00, .60, .118             # ruedas: posición y radio (el borde superior toca el piso de la cuba)
+
+def nivel_lejano(G):
+    """El simplificador del taller poda las ruedas en el nivel lejano (la cuba queda flotando) y atraviesa las etiquetas.
+    Ese nivel se arma acá a mano (~240 triángulos) con vértices que ya existen en la malla: G = puntos clave del modelo."""
+    import sys, itertools
+    import numpy as np
+    M = sys.modules.get('__main__')
+    if not hasattr(M, 'simplificar') or not hasattr(M, 'mo'): return
+    original = getattr(M.simplificar, 'original', M.simplificar)
+    def simplificar(I, P, A, W, meta, error, op=0):
+        if not op & M.mo.SIMPLIFY_PRUNE: return original(I, P, A, W, meta, error, op)
+        P_ = np.asarray(P); uv = np.asarray(A)[:, 3:5]; Nor = np.asarray(A)[:, :3]; usados = np.unique(np.asarray(I)); salida = []; cache = {}
+        def cand(q):
+            q = (q[0], q[2], -q[1])            # Blender -> juego
+            if q not in cache:
+                d = ((P_[usados] - q) ** 2).sum(1); cache[q] = usados[d < max(d.min() * 1.001, 4e-7)][:6]
+                if d.min() > 4e-4: print('  aviso: punto lejano sin vértice', q, d.min() ** .5)
+            return cache[q]
+        def tri(a, b, c, fuera):
+            """fuera: dirección (Blender) hacia donde debe mirar. Entre vértices repetidos elige la combinación de UV más compacta"""
+            def costo(t): return sum(float(((uv[t[i]] - uv[t[i - 1]]) ** 2).sum()) ** .5 for i in range(3))
+            g = np.array((fuera[0], fuera[2], -fuera[1]), 'f4'); g /= np.linalg.norm(g)
+            def mira(q):                       # descarta los vértices de otra superficie que comparten el punto (p. ej. el piso)
+                C = cand(q); d = Nor[C] @ g; return C[d > min(.3, d.max() - 1e-3)]
+            t = min(itertools.product(mira(a), mira(b), mira(c)), key=costo)
+            n = np.cross(P_[t[1]] - P_[t[0]], P_[t[2]] - P_[t[0]])
+            salida.append(t if np.dot(n, (fuera[0], fuera[2], -fuera[1])) > 0 else (t[0], t[2], t[1]))
+        for tipo, pts, fuera in G:
+            if tipo == 'q': tri(pts[0], pts[1], pts[2], fuera); tri(pts[0], pts[2], pts[3], fuera)
+            else:
+                for i in range(1, len(pts) - 1): tri(pts[0], pts[i], pts[i + 1], fuera)
+        return np.array(salida, 'u4').ravel(), 0.
+    simplificar.original = original; M.simplificar = simplificar
+
+def faja_uv(K, o, filas, cerrar_col=False):
+    """UV de un loft abierto como una sola faja: u = largo a lo largo de la sección, v = largo entre secciones"""
+    me = o.data; uvl = me.uv_layers.new(name='UVMap'); n = len(me.vertices) // filas; co = [v.co.copy() for v in me.vertices]
+    ref = max(range(filas), key=lambda f: sum((co[f * n + i] - co[f * n + i - 1]).length for i in range(1, n)))
+    L = [0]
+    for i in range(1, n): L.append(L[-1] + (co[ref * n + i] - co[ref * n + i - 1]).length)
+    H = [0]
+    for f in range(1, filas): H.append(H[-1] + sum((co[f * n + i] - co[(f - 1) * n + i]).length for i in range(n)) / n)
+    for pol in me.polygons:
+        for li in pol.loop_indices:
+            v = me.loops[li].vertex_index; uvl.data[li].uv = (L[v % n], H[v // n])
     K.P[o.name]['uvok'] = True
 
 def modelo(K):
+    G = []                                     # caras del nivel lejano: ('q' | 'p', puntos, hacia dónde mira)
     def cuba(N):
         a = lin(0xeceeec); r = N.ruido(5, 4, .6); gr = N.ruido(170, 1, .5); z = N.xyz(N.pos())[2]
         bajo = N.mat('MULTIPLY', N.rango(z, .24, .55, 1, 0), N.rango(N.ruido(14, 4, .7), .35, .65, .25, 1))
@@ -87,73 +125,117 @@ def modelo(K):
     galva = K.metal('galvanizado')
     goma = K.goma()
 
-    # ---------- cuba: piel única con las nervaduras en la propia malla (nacen de la pared y mueren bajo el reborde) ----------
-    def aro_nervado(w, d, r, z, p):
-        base = rrect(w, d, r, 4); q = [base[i * 5:i * 5 + 5] for i in range(4)]; x2, y2 = w / 2, d / 2
-        def nerv(c, ancho): return (c - ancho / 2, c - ancho / 2 + .022, c + ancho / 2 - .022, c + ancho / 2), (0, p, p, 0)
-        def tramo(centros, ancho, f):
-            out = []
-            for c in centros:
-                us, ps = nerv(c, ancho); out += [f(u, v) for u, v in zip(us, ps)]
-            return out
-        pts = q[0] + tramo((.93, .60, -.60, -.93), .11, lambda u, v: (u, y2 + v))[:] + q[1]
-        pts += tramo((.47, -.47), .12, lambda u, v: (-x2 - v, u)) + q[2]
-        pts += tramo((-.93, -.60, .60, .93), .11, lambda u, v: (u, -y2 - v)) + q[3]
-        pts += tramo((-.47, .47), .12, lambda u, v: (x2 + v, u))
-        # los tramos que recorren la pared en sentido decreciente se ordenan al revés
-        def orden(i0, n, clave): pts[i0:i0 + n] = sorted(pts[i0:i0 + n], key=clave)
-        orden(5, 16, lambda t: -t[0]); orden(26, 8, lambda t: -t[1])
+    # ---------- cuba: media piel (frente + costado derecho) con nervaduras en la malla; la otra mitad es la misma girada 180° ----------
+    def media(w, d, r, z, p):
+        x2, y2 = w / 2, d / 2; base = rrect(w, d, r, 3); q = [base[i * 4:i * 4 + 4] for i in range(4)]
+        def nerv(c, a): return [(c - a / 2, 0), (c - a / 2 + .024, p), (c + a / 2 - .024, p), (c + a / 2, 0)]
+        pts = list(q[2])
+        for c in (-.93, -.66, .66, .93): pts += [(u, -y2 - v) for u, v in nerv(c, .11)]
+        pts += q[3]
+        for c in (-.50, .50): pts += [(x2 + v, u) for u, v in nerv(c, .12)]
+        pts += q[0][:1]
         return [(x, y, z) for x, y in pts]
-    def cerrar(o):
-        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return o
-    cu = K.loft([aro_nervado(W0 - .07, D0 - .07, .125, .240, 0), aro_nervado(W0, D0, .16, Z0, 0), aro_nervado(interp(W0, W1, .305), interp(D0, D1, .305), .161, .305, 0),
-            aro_nervado(interp(W0, W1, .375), interp(D0, D1, .375), .162, .375, .030), aro_nervado(interp(W0, W1, 1.103), interp(D0, D1, 1.103), .17, 1.115, .034)],
-           plast, nombre='cuba', suave=45, tapas=False)
-    desplegar(K, cu, 68, (2, 23, 36, 57))
-    def aro(w, d, r, z): return [(x, y, z) for x, y in rrect(w, d, r, 4)]
-    K.loft([aro(W1, D1, .17, 1.103), aro(2.74, 1.94, .20, 1.116), aro(2.74, 1.94, .20, 1.168), aro(2.70, 1.90, .185, 1.184), aro(2.60, 1.80, .15, 1.196)],
-           plast, nombre='reborde', suave=45, tapas=False)
+    def anillo(z, p, r=.16): return media(interp(W0, W1, z), interp(D0, D1, z), r, z, p)
+    cu = K.loft([media(W0 - .08, D0 - .08, .12, .235, 0), anillo(Z0 + .005, 0), anillo(.335, 0), anillo(.385, .030), anillo(1.115, .034, .17)],
+                plast, nombre='cuba', suave=45, cerrado=False, tapas=False)
+    # UV en dos fajas continuas: frente y costado
+    me = cu.data; uvl = me.uv_layers.new(name='UVMap'); n = len(me.vertices) // 5; co = [v.co.copy() for v in me.vertices]; arr = co[-n:]; L = [0]
+    for i in range(1, n): L.append(L[-1] + (arr[i] - arr[i - 1]).length)
+    corte = 4 + 16 + 1
+    for pol in me.polygons:
+        q = min(me.loops[li].vertex_index % n for li in pol.loop_indices); sec = int(q >= corte)
+        for li in pol.loop_indices:
+            v = me.loops[li].vertex_index; uvl.data[li].uv = (L[v % n] - (L[corte] if sec else 0), co[v].z + sec * 1.0)
+    K.P[cu.name]['uvok'] = True
+    K.copias(cu, [((0, 0, 0), 180)])
+    def octo(A):                               # 8 puntos de una sección: dos por esquina (frente-izq, frente-der, atrás-der, atrás-izq)
+        der = [A[0], A[2], A[21], A[23], A[32]]
+        return der[:4] + [(-x, -y, z) for x, y, z in der[:4]]
+    def girar(o): return (-o[0], -o[1], o[2])
+    abajo, arriba = octo(media(W0 - .08, D0 - .08, .12, .235, 0)), octo(anillo(1.115, .034, .17))
+    lados = [(-1, -1, 0), (0, -1, 0), (1, -1, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (-1, 1, 0), (-1, 0, 0)]
+    for i in range(8):
+        j = (i + 1) % 8; G.append(('q', [abajo[i], abajo[j], arriba[j], arriba[i]], lados[i]))
+    G.append(('p', abajo, (0, 0, -1)))
 
-    # fondo y tapa interior planos: cierran el volumen para que la sombra no tenga agujeros
-    for nom, w, d, r, z in (('fondo', W0 - .07, D0 - .07, .125, .240), ('cierre', 2.60, 1.80, .15, 1.196)):
-        pts = rrect(w, d, r, 4)
-        if nom == 'fondo': pts = pts[::-1]
-        K.pieza([(x, y, z) for x, y in pts], [tuple(range(len(pts)))], negro, nombre=nom, uv=.12)
+    # reborde: media vuelta repetida, sección con canto y labio inferior
+    def borde(w, d, r, z):
+        base = rrect(w, d, r, 3); q = [base[i * 4:i * 4 + 4] for i in range(4)]
+        return [(x, y, z) for x, y in q[2] + q[3] + q[0][:1]]
+    rb = K.loft([borde(W1, D1, .17, 1.100), borde(2.74, 1.94, .20, 1.112), borde(2.74, 1.94, .20, 1.176), borde(2.66, 1.86, .17, 1.194)],
+                plast, nombre='reborde', suave=50, cerrado=False, tapas=False)
+    faja_uv(K, rb, 4)
+    K.copias(rb, [((0, 0, 0), 180)])
+    def octr(w, d, r, z):
+        A = borde(w, d, r, z); der = [A[0], A[3], A[4], A[7]]
+        return der + [(-x, -y, z_) for x, y, z_ in der]
+    r0, r1, r2 = octr(W1, D1, .17, 1.100), octr(2.74, 1.94, .20, 1.112), octr(2.66, 1.86, .17, 1.194)
+    for i in range(8):
+        j = (i + 1) % 8; G.append(('q', [r0[i], r0[j], r1[j], r1[i]], (0, 0, -1))); G.append(('q', [r1[i], r1[j], r2[j], r2[i]], lados[i]))
 
-    # ---------- etiquetas (pegadas a la pared inclinada) ----------
-    z = .70
-    K.cartel(etiqueta(), .88, .594, (0, -yc(z) - .011, z), (AY, 0, 0), rug=.35, uv=2.3, nombre='etiqueta')
-    K.cartel(etiqueta(), .88, .594, (0, yc(z) + .011, z), (AY, 0, 180), rug=.35, uv=.7, nombre='etiqueta_atras')
-    av = aviso_lateral(); z = .56
-    for s in (1, -1):
-        K.cartel(av, .60, .30, (s * (xc(z) + .011), 0, z), (AX, 0, 90 * s), rug=.35, uv=1.6, nombre='aviso')
-    rf = K.cartel(reflectivo(), .34, .040, (1.01, -.979, 1.143), rug=.25, uv=1.2, nombre='reflectivo', detalle=1)
-    K.espejo(rf, 'X')
+    # piso de la cuba (solo de cerca y medio)
+    A = media(W0 - .08, D0 - .08, .12, .235, 0)[:-1]; pts = (A + [(-x, -y, z) for x, y, z in A])[::-1]   # mismo contorno que la cuba: sin rendijas
+    K.pieza(pts, [tuple(range(len(pts)))], negro, nombre='fondo', uv=.1)
 
-    # ---------- tapa abombada ----------
-    PERFIL = [(-.950, 1.192), (-.952, 1.252), (-.930, 1.280), (-.855, 1.308), (-.62, 1.402), (-.32, 1.485), (0, 1.526), (.22, 1.532),
-              (.47, 1.508), (.72, 1.440), (.895, 1.355), (.958, 1.300), (.962, 1.192)]
+    # ---------- etiquetas (pegadas a la pared inclinada; atrás y el otro costado comparten textura) ----------
+    z = .71
+    e = K.cartel(etiqueta(), 1.02, .68, (0, -yc(z) - .011, z), (AY, 0, 0), rug=.35, uv=2.6, nombre='etiqueta')
+    K.copias(e, [((0, 0, 0), 180)])
+    z = .57
+    av = K.cartel(aviso_lateral(), .62, .372, (xc(z) + .011, 0, z), (AX, 0, 90), rug=.35, uv=2.0, nombre='aviso')
+    K.copias(av, [((0, 0, 0), 180)])
+    for o in (e, av):                          # las etiquetas son láminas: se copian tal cual al nivel lejano
+        me = o.data; mw = o.matrix_world
+        pts = [tuple(mw @ v.co) for v in me.vertices]; nor = tuple(mw.to_3x3() @ Vector((0, -1, 0)))
+        G.append(('q', pts, nor)); G.append(('q', [girar(q) for q in pts], girar(nor)))
+    z = 1.045
+    rf = K.cartel(reflectivo(), .34, .052, (.90, -yc(z) - .044, z), (AY, 0, 0), rug=.25, uv=1.6, nombre='reflectivo', detalle=1)
+    K.espejo(rf, 'X'); K.espejo(rf, 'Y')
+
+    # ---------- tapa abombada (media, reflejada) ----------
+    PERFIL = [(-.950, 1.194), (-.954, 1.250), (-.925, 1.284), (-.855, 1.308), (-.62, 1.402), (-.32, 1.485), (0, 1.526), (.22, 1.532),
+              (.47, 1.508), (.72, 1.440), (.895, 1.355), (.956, 1.296), (.962, 1.194)]
     def seccion(x, f, ins, nerv=0):
         return [(x, y * (1 - ins / .96), (1.255 + (z - 1.255) * f if z > 1.255 else z) + (nerv if 3 <= i <= 10 else 0)) for i, (y, z) in enumerate(PERFIL)]
-    est = [(1.400, .40, .060, 0), (1.388, .66, .028, 0), (1.358, .87, .008, 0), (1.29, .98, 0, 0),
-           (.885, 1, 0, 0), (.860, 1, 0, .018), (.740, 1, 0, .018), (.715, 1, 0, 0), (.085, 1, 0, 0), (.060, 1, 0, .018)]
-    aros = [seccion(-x, f, i, n) for x, f, i, n in est] + [seccion(x, f, i, n) for x, f, i, n in est[::-1]]
-    t = cerrar(K.loft(aros, tapa, nombre='tapa', suave=42, uv=.95))
-    # la cara de abajo de la tapa casi no se ve: una sola chapa plana con muy poca textura
-    bm = bmesh.new(); bm.from_mesh(t.data); bm.normal_update(); abajo = [f for f in bm.faces if f.normal.z < -.95]
-    bmesh.ops.delete(bm, geom=abajo, context='FACES'); bm.to_mesh(t.data); bm.free()
+    est = [(0, 1, 0, .018), (.055, 1, 0, .018), (.085, 1, 0, 0), (.715, 1, 0, 0), (.745, 1, 0, .018), (.855, 1, 0, .018), (.885, 1, 0, 0),
+           (1.29, .98, 0, 0), (1.362, .85, .010, 0), (1.400, .45, .055, 0)]
+    aros = [seccion(x, f, i, n) for x, f, i, n in est]
+    t = K.loft(aros, tapa, nombre='tapa', suave=42, tapas=False)
+    m = len(PERFIL)
+    bm = bmesh.new(); bm.from_mesh(t.data); bm.verts.ensure_lookup_table()
+    bm.faces.new([bm.verts[(len(aros) - 1) * m + i] for i in range(m)])
+    bm.faces.ensure_lookup_table(); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -.9], context='FACES_ONLY'); bm.to_mesh(t.data); bm.free()
+    me = t.data; uvl = me.uv_layers.new(name='UVMap'); Lp = [0]
+    for i in range(1, m): Lp.append(Lp[-1] + (Vector(aros[3][i]) - Vector(aros[3][i - 1])).length)
+    for pol in me.polygons:
+        tapa_fin = len(pol.vertices) > 4
+        for li in pol.loop_indices:
+            v = me.loops[li].vertex_index; c = me.vertices[v].co
+            uvl.data[li].uv = (c.y + 1.0, c.z + 2.6) if tapa_fin else (est[v // m][0] + (.02 if v % m > 20 else 0), Lp[v % m])
+    K.P[t.name]['uvok'] = True
+    K.espejo(t, 'X')
+    I = (0, 1, 3, 5, 7, 9, 11, 12); ST = [(-1.4, 9), (-1.29, 7), (-.085, 2), (.085, 2), (1.29, 7), (1.4, 9)]
+    filas = [[((-1 if x < 0 else 1) * aros[k][i][0], aros[k][i][1], aros[k][i][2]) for i in I] for x, k in ST]
+    for f0, f1 in zip(filas, filas[1:]):
+        for i in range(len(I) - 1):
+            G.append(('q', [f0[i], f0[i + 1], f1[i + 1], f1[i]], (0, (PERFIL[I[i]][0] + PERFIL[I[i + 1]][0]) * .5, .5)))
+    G.append(('p', filas[0], (-1, 0, 0))); G.append(('p', filas[-1], (1, 0, 0)))
     bajo = [a[-1] for a in aros] + [a[0] for a in aros[::-1]]
-    K.pieza(bajo, [tuple(range(len(bajo)))], negro, nombre='bajo_tapa', uv=.12)
+    b = K.pieza(bajo, [tuple(range(len(bajo)))], negro, nombre='bajo_tapa', uv=.1, detalle=0)
+    normales_afuera(b)
+    if b.data.polygons[0].normal.z > 0: b.data.flip_normals()
+    K.espejo(b, 'X')
 
     # ---------- barra de manija al frente y bisagras atrás ----------
-    pts = curvar([(-.74, -.935, 1.228), (-.74, -.982, 1.228), (.74, -.982, 1.228), (.74, -.935, 1.228)], .032, 2)
-    K.cano(pts, .018, galva, seg=6, nombre='manija', detalle=1, uv=.6)
-    o = K.caja((.085, .030, .070), (.74, -.955, 1.228), negro, r=.008, n=1, nombre='soporte', detalle=0, uv=.6); K.espejo(o)
-    o = K.cil(.026, .24, (.56, .974, 1.188), negro, eje='X', seg=8, b=.005, nombre='bisagra', detalle=0, uv=.6); K.espejo(o)
+    pts = curvar([(-.74, -.935, 1.232), (-.74, -.980, 1.232), (.74, -.980, 1.232), (.74, -.935, 1.232)], .032, 2)
+    K.cano(pts, .020, galva, seg=6, nombre='manija', detalle=1, uv=.6)
+    o = K.caja((.085, .030, .075), (.74, -.958, 1.232), negro, r=0, nombre='soporte', detalle=0, uv=.6); K.espejo(o)
+    o = K.cil(.028, .26, (.55, .972, 1.190), negro, eje='X', seg=8, b=.005, nombre='bisagra', detalle=0, uv=.6); K.espejo(o)
 
     # ---------- muñones de izaje en los costados ----------
     z = .88; x = xc(z)
-    o = K.caja((.028, .28, .27), (x + .004, 0, z), galva, r=.007, n=1, rot=(0, AX, 0), nombre='placa', uv=.8); K.espejo(o)
+    o = K.caja((.028, .28, .27), (x + .004, 0, z), galva, r=.007, n=1, rot=(0, AX, 0), nombre='placa', uv=.8, detalle=1); K.espejo(o)
     o = K.cil(.040, 1.385 - x, (x + .006, 0, z), galva, eje='X', seg=8, b=0, nombre='perno', detalle=1, uv=.7); K.espejo(o)
     o = K.cil(.066, .022, (1.378, 0, z), galva, eje='X', seg=10, b=.006, nombre='cabeza', detalle=0, uv=.7); K.espejo(o)
     for dy in (-.095, .095):
@@ -161,15 +243,32 @@ def modelo(K):
             xx = xc(z + dz) + .004 + .014
             o = K.cil(.016, .006, (xx - .002, dy, z + dz), K.metal('hierro'), eje='X', seg=8, b=.002, nombre='bulon', uv=.4); K.solo_relieve(o); K.espejo(o)
 
-    # ---------- ruedas giratorias ----------
-    X, Y = 1.00, .60
-    perfil = [(.052, -.038), (.085, -.038), (.100, -.018), (.100, .018), (.085, .038), (.052, .038)]
-    o = K.torno(perfil, (X, Y, .10), goma, seg=12, rot=(0, 90, 0), nombre='rueda', uv=.6, suave=50); K.espejo(o, 'X'); K.espejo(o, 'Y')
-    o = K.cil(.046, .094, (X - .047, Y, .10), galva, eje='X', seg=8, b=0, nombre='maza', detalle=0, uv=.6); K.espejo(o, 'X'); K.espejo(o, 'Y')
-    for dx in (-.052, .044):
-        o = K.extruir([(Y - .065, .218), (Y - .030, .085), (Y, .068), (Y + .030, .085), (Y + .065, .218)], .008, (X + dx, 0, 0), galva, eje='X', r=0,
-                      nombre='horquilla', detalle=1, uv=.5); K.espejo(o, 'X'); K.espejo(o, 'Y')
-    o = K.caja((.150, .150, .034), (X, Y, .229), galva, r=.008, n=1, nombre='base_rueda', detalle=0, uv=.6); K.espejo(o, 'X'); K.espejo(o, 'Y')
+    # ---------- ruedas giratorias: cubierta de goma con maza gris, horquilla y plato ----------
+    X, Y, R = RX, RY, RR
+    perfil = [(.052, -.042), (.096, -.042), (R, -.022), (R, .022), (.096, .042), (.052, .042)]
+    o = K.torno(perfil, (X, Y, R), goma, seg=10, rot=(0, 90, 0), nombre='rueda', uv=.6, suave=50); K.espejo(o, 'X'); K.espejo(o, 'Y')
+    o = K.cil(.058, .090, (X - .045, Y, R), galva, eje='X', seg=8, b=0, nombre='maza', detalle=0, uv=.8); K.espejo(o, 'X'); K.espejo(o, 'Y')
+    for dx in (-.060, .048):
+        o = K.extruir([(Y - .080, .238), (Y - .036, .100), (Y, .084), (Y + .036, .100), (Y + .080, .238)], .012, (X + dx, 0, 0), galva, eje='X', r=0,
+                      nombre='horquilla', detalle=1, uv=.6); K.espejo(o, 'X'); K.espejo(o, 'Y')
+    o = K.caja((.180, .190, .012), (X, Y, .236), galva, r=0, nombre='plato', detalle=0, uv=.6); K.espejo(o, 'X'); K.espejo(o, 'Y')
+
+    for sx in (-1, 1):                         # ruedas de 6 lados en el nivel lejano
+        for sy in (-1, 1):
+            A0, A1 = ([(sx * X + dx, sy * Y + R * sin(radians(a)), R - R * cos(radians(a))) for a in (0, 72, 108, 180, 252, 288)] for dx in (-.022, .022))
+            G.append(('p', A0, (-1, 0, 0))); G.append(('p', A1, (1, 0, 0)))
+            for i, a in enumerate((36, 90, 144, 216, 270, 324)):
+                j = (i + 1) % 6; G.append(('q', [A0[i], A0[j], A1[j], A1[i]], (0, sin(radians(a)), -cos(radians(a)))))
+    nivel_lejano(G)
+
+    # ---------- detalle horneado: cartelas bajo el reborde y tapón de desagüe ----------
+    z = 1.065
+    for u in (-.80, .80):
+        o = K.caja((.030, .006, .085), (u, -yc(z) - .001, z), plast, r=.002, n=1, rot=(AY, 0, 0), nombre='cartela', uv=.3); K.solo_relieve(o); K.espejo(o, 'X'); K.espejo(o, 'Y')
+    for u in (-.27, .27):
+        o = K.caja((.006, .030, .085), (xc(z) + .001, u, z), plast, r=.002, n=1, rot=(0, AX, 0), nombre='cartela_lat', uv=.3); K.solo_relieve(o); K.espejo(o, 'X'); K.espejo(o, 'Y')
+    z = .36
+    o = K.cil(.045, .012, (xc(z) - .004, -.62, z), negro, eje='X', seg=8, b=.003, nombre='tapon', uv=.4, detalle=0); K.copias(o, [((0, 0, 0), 180)])
 
     K.vista('frente', (0, -5.2, 1.1), (0, 0, .75), 34)
     K.vista('perfil', (5.2, 0, 1.0), (0, 0, .75), 30)
