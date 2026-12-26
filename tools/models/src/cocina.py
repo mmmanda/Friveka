@@ -28,14 +28,14 @@ def plancha():
             for rr, col in ((.100, (196, 199, 202)), (.094, (140, 143, 148)), (.084, (158, 161, 166)), (.062, (112, 114, 119)), (.054, (70, 72, 76))):
                 q = rr * E; d.ellipse([cx - q, cy - q, cx + q, cy + q], fill=col)
     # sombra de las rejas (de lejos, cuando las rejas ya no se dibujan, es lo que las representa)
-    s_ = Image.new('L', im.size, 0); g = ImageDraw.Draw(s_); w = int(.011 * E)
+    s_ = Image.new('L', im.size, 0); g = ImageDraw.Draw(s_); w = int(.016 * E)
     for sx in (-1, 1):
         a, b = P(sx * .138 - .124, .226), P(sx * .138 + .124, -.246)
-        g.rounded_rectangle([a, b], int(.030 * E), outline=150, width=w)
-        g.line([P(sx * .015, -.005), P(sx * .261, -.005)], fill=150, width=w)
+        g.rounded_rectangle([a, b], int(.030 * E), outline=215, width=int(w * 1.3))
+        g.line([P(sx * .015, -.005), P(sx * .261, -.005)], fill=210, width=w)
         for y in QY:
             for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                g.line([P(sx * QX + dx * .022, y + dy * .022), P(sx * QX + dx * .122, y + dy * (.122 if dy * (y - .0) > 0 else .112))], fill=150, width=w)
+                g.line([P(sx * QX + dx * .022, y + dy * .022), P(sx * QX + dx * .122, y + dy * (.122 if dy * (y - .0) > 0 else .112))], fill=210, width=w)
     im.paste((34, 35, 39), (0, 0), s_.filter(ImageFilter.GaussianBlur(3)))
     return im.filter(ImageFilter.GaussianBlur(1.2))
 
@@ -108,6 +108,7 @@ def modelo(K):
     gris = K.plastico(0x9ea3a9, brillo=.45)
     negro = K.plastico(0x2a2c30, brillo=.45)
     alu = K.metal('aluminio', eje='Z', brillo=.3)
+    asombra = K.liso(0x6b6f75, .5)
     acero = K.liso(0xb6babe, .32, metal=.55)
     hierro = K.material('fundido', lambda N: dict(color=N.mezcla(N.mat('MULTIPLY', N.borde(.003), .5), lin(0x222326), lin(0x6a6d72)), rug=.5, metal=.25, relieve=N.ruido(180, 2), prof=.0005))
     K.fuerza_ao = .7; K.ao = .09
@@ -130,13 +131,14 @@ def modelo(K):
     sin_cara(marco, (0, 1, 0))
     K.cartel(visor(), .428, .268, (0, -.2753, .435), nombre='visor', uv=1.15, rug=.08)
     # manija: barra arqueada de aluminio, igual familia que la de la heladera
-    seccion = [(.0125 * cos(2 * pi * (i + .5) / 8), .0100 * sin(2 * pi * (i + .5) / 8)) for i in range(8)]
-    X, Z, Y = .232, .655, -.2902
+    seccion = [(.0150 * cos(2 * pi * (i + .5) / 8), .0125 * sin(2 * pi * (i + .5) / 8)) for i in range(8)]
+    X, Z, Y = .232, .655, -.2895
     camino = curvar([(-X, -.268, Z), (-X + .020, Y, Z), (X - .020, Y, Z), (X, -.268, Z)], .03, 1)
-    K.cano(camino, .01, alu, perfil=seccion, tapas=False, arriba=(0, 0, 1), nombre='manija', detalle=1, uv=1.0, suave=60)
+    K.cano(camino, .01, alu, perfil=seccion, tapas=False, arriba=(0, 0, 1), nombre='manija', detalle=3, uv=1.0, suave=60)
     ros = K.extruir(rrect(.036, .034, .014, 1), .006, (-X, -.2752, Z), gris, eje='Y', r=0, nombre='roseta', detalle=0, uv=.6)
     sin_cara(ros, (0, 1, 0)); K.espejo(ros)
 
+    K.pieza([(-.226, -.2832, .628), (.226, -.2832, .628), (.226, -.2832, .676), (-.226, -.2832, .676)], [(0, 1, 2, 3)], asombra, nombre='sombra_manija', detalle=3, uv=.5)
     # juntas en sombra entre cajón, puerta y tablero (tapan el frente del gabinete, que se hornea sin resolución)
     sombra = K.liso(0x55585d, .7)
     for z0, z1 in ((.213, .221), (.705, .717)):
@@ -146,7 +148,7 @@ def modelo(K):
     K.caja((.596, .028, .130), (0, -.254, .781), acero, r=.006, n=1, nombre='tablero', uv=.3, suave=50)
     K.cartel(tablero(), .580, .118, (0, -.2686, .781), nombre='tablero_frente', uv=1.5, rug=.34, metal=.3)
     zk = .781 + .004
-    perilla = K.torno([(.0218, 0), (.0168, .009), (.0142, .027)], (XK[0], -.2688, zk), negro, seg=9, rot=(90, 0, 0), nombre='perilla', detalle=1, uv=1.1, suave=40)
+    perilla = K.torno([(.0222, 0), (.0172, .010), (.0142, .027)], (XK[0], -.2688, zk), negro, seg=10, rot=(90, 0, 0), nombre='perilla', detalle=1, uv=1.1, suave=40)
     sin_cara(perilla, (0, 0, -1))
     agarre = K.caja((.0085, .006, .031), (XK[0], -.297, zk), negro, r=0, nombre='agarre', detalle=0, uv=1.0)
     sin_cara(agarre, (0, 1, 0))
@@ -189,7 +191,7 @@ def modelo(K):
         y_lejos = YR0 + .008 if y < ym else YR1 - .008
         for p0 in ((XR0 + .008, y), (XR1 - .008, y), (cx, y_lejos), (cx, ym)):
             d = Vector((cx - p0[0], y - p0[1])); d.normalize()
-            barra(p0, (cx - d.x * .020, y - d.y * .020), zc, ZR - .006, .010, 'una', 0)
+            barra(p0, (cx - d.x * .020, y - d.y * .020), zc, ZR - .006, .010, 'una', 1)
     for x in (XR0 + .012, XR1 - .012):
         for y in (YR0 + .012, YR1 - .012):
             pie = K.caja((.012, .012, zc - ZT - .001), (x, y, ZT), hierro, r=0, base=True, nombre='pie_reja', detalle=0, uv=.6)
@@ -202,16 +204,16 @@ def modelo(K):
 
     # ---------- pava de aluminio sobre la hornalla de atrás ----------
     px, py = -QX, QY[1]; al = K.liso(0xd4d7da, .27, metal=.72)
-    K.torno([(.068, 0), (.080, .012), (.077, .034), (.060, .052), (.034, .059), (.030, .065), (0, .068)], (px, py, ZR), al, seg=12, nombre='pava', uv=1.0, suave=50)
-    pom = K.torno([(.008, 0), (.012, .011), (.008, .018)], (px, py, ZR + .066), negro, seg=6, nombre='pomo', detalle=1, uv=1.0)
+    K.torno([(.056, 0), (.068, .008), (.074, .026), (.068, .044), (.052, .058), (.034, .067), (.014, .074), (0, .075)], (px, py, ZR), al, seg=12, nombre='pava', uv=1.0, suave=50)
+    pom = K.torno([(.007, 0), (.010, .008), (.007, .014)], (px, py, ZR + .068), negro, seg=6, nombre='pomo', detalle=1, uv=1.0)
     sin_cara(pom, (0, 0, -1))
     # pico hacia el frente-izquierda, curvado
     u = Vector((-.80, -.60, 0))
-    pico = [(px + u.x * r_, py + u.y * r_, ZR + z) for r_, z in ((.070, .022), (.092, .032), (.106, .048), (.117, .066))]
+    pico = [(px + u.x * r_, py + u.y * r_, ZR + z) for r_, z in ((.068, .020), (.088, .030), (.102, .046), (.112, .064))]
     K.cano(pico, .0125, al, r2=.0065, seg=6, tapas=False, nombre='pico', uv=1.0, suave=60)
     # asa en arco sobre la tapa, con empuñadura negra
-    def asa_p(t): return (px + u.x * .058 * cos(t), py + u.y * .058 * cos(t), ZR + .048 + .044 * sin(t) ** .6 if sin(t) > 0 else ZR + .048)
-    arco = [asa_p(pi * i / 6) for i in range(7)]; arco[-1] = (arco[-1][0], arco[-1][1], ZR + .048)
+    def asa_p(t): return (px + u.x * .062 * cos(t), py + u.y * .062 * cos(t), ZR + .060 + .036 * sin(t) ** .6 if sin(t) > 0 else ZR + .060)
+    arco = [asa_p(pi * i / 6) for i in range(7)]; arco[-1] = (arco[-1][0], arco[-1][1], ZR + .060)
     K.cano(arco, .0042, al, seg=4, tapas=False, nombre='asa', detalle=1, uv=1.0)
     K.cano(arco[1:6], .0072, negro, seg=6, tapas=False, nombre='empunadura', detalle=1, uv=1.0)
 
