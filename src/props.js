@@ -1,3 +1,4 @@
+import { Grupo, existe } from './models.js';
 import * as THREE from 'three';
 import { makeBalls } from './balls.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
@@ -176,11 +177,16 @@ export function buildProps(data, ox, oz, quality = 1) {
   // postes
   const mkI = (geo, mat, list, fn, shadow = true, color = false) => { if (!list.length) return null; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((p, k) => { fn(p, k); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); if (color) im.setColorAt(k, p.c || tc); }); im.castShadow = shadow; im.frustumCulled = false; out.add(im); return im; };
   const mkIC = (geo, mat, list, fn, shadow = true, color = false) => { const cells = new Map(); for (const p of list) { const x = Array.isArray(p) ? p[0] : p.x, z = Array.isArray(p) ? p[1] : p.z, k = Math.floor(x / 250) + ',' + Math.floor(z / 250); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(p); } for (const l of cells.values()) { const im = mkI(geo, mat, l, fn, shadow, color); if (im) { im.frustumCulled = true; im.computeBoundingSphere(); im.userData.chunk = true; } } };
-  const byT = [[], [], []]; trees.forEach(t => byT[Math.floor(Math.abs(Math.sin(t[0] * 1.7 + t[1] * 2.3)) * 3) % 3].push(t));
-  byT.forEach((l, i) => mkIC(treeGeos[i], propMat, l, (p) => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, p[0] * 7.1, 0); const s = 0.75 + 0.6 * ((Math.abs(p[0] * 13.7 + p[1] * 3.1) % 10) / 10); dummy.scale.set(s, s * (0.9 + (Math.abs(p[0]) % 3) * 0.1), s); }, true, true)); 
+  // árboles y faroles: modelos nuevos (instancias con niveles de detalle); si no cargaron, geometría vieja
+  const nuevos = existe('farol') && existe('arbol_bajo'); let gr = null;
+  if (nuevos) { gr = new Grupo({ max: 700, cap: trees.length + lamps.length + 8 }); const AR = ['arbol_frondoso', 'arbol_pino', 'arbol_bajo']; const hs = (a, b) => (Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1);
+    for (const t of trees) { const k = Math.floor(Math.abs(Math.sin(t[0] * 1.7 + t[1] * 2.3)) * 3) % 3; gr.add(AR[k], t[0] + ox, 0, t[1] + oz, hs(t[0], t[1]) * 6.28, null, 0.85 + 0.3 * hs(t[1], t[0])); }
+    for (const l of lamps) gr.add('farol', l[0] + ox, 0, l[1] + oz, l[2]); out.userData.quitar = () => gr.quitar(); }
+  const byT = [[], [], []]; if (!nuevos) trees.forEach(t => byT[Math.floor(Math.abs(Math.sin(t[0] * 1.7 + t[1] * 2.3)) * 3) % 3].push(t));
+  byT.forEach((l, i) => mkIC(treeGeos[i], propMat, l, (p) => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, p[0] * 7.1, 0); const s = 0.75 + 0.6 * ((Math.abs(p[0] * 13.7 + p[1] * 3.1) % 10) / 10); dummy.scale.set(s, s * (0.9 + (Math.abs(p[0]) % 3) * 0.1), s); }, true, true));
   // colores de copas (tinte por instancia)
   out.children.forEach(im => { if (im.instanceColor) for (let k = 0; k < im.count; k++) { tc.setHSL(0.27 + hash01(k, im.count) * 0.07, 0.38 + hash01(im.count, k) * 0.12, 0.5 + hash01(k * 3, 7) * 0.15); im.setColorAt(k, tc); } });
-  mkIC(lampGeo, propMat, lamps, p => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, p[2], 0); dummy.scale.set(1, 1, 1); });
+  if (!nuevos) mkIC(lampGeo, propMat, lamps, p => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, p[2], 0); dummy.scale.set(1, 1, 1); });
   mkIC(poleGeo, propMat, poles2, p => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, p[2], 1); });
   mkIC(poleGeo, propMat, sigPoles, p => { dummy.position.set(p[0] + ox, 0, p[1] + oz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1.2, p[2], 1.2); });
   // cabezales de semáforo

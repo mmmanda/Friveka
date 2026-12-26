@@ -31,6 +31,7 @@ const camera = new THREE.PerspectiveCamera(70, 1, 0.3, 40000);
 scene.add(camera);
 
 import { initGfx } from './gfx.js';
+import { iniciarModelos, actualizarModelos } from './models.js';
 import { T, buildTile, inPoly } from './city.js';
 import { loadInteriors, staffUpdate, staffNear, specAt, tillAt, allSpecs } from './ix/index.js';
 import { initEcon, tickEcon, speedMul, pay, earn, ask, addCar, E as ECO, fmtMoney, mails, markMailsSeen, unreadMails, applyBrand, applyBrandWeb, resetAll, brandState, applyUber, applyUberNow, uberDriverOk, addInfraction, saveEco } from './econ.js';
@@ -45,6 +46,7 @@ import { createHome } from './home.js';
 import { buildWelcome } from './welcome.js';
 import { buildProps, updateSignals, makeCar, CAR_LEN, sigClock, LIGHTS, stOf } from './props.js';
 const { sky, sun, ground, SUN_DIR, skyMat } = initGfx(scene, renderer, COARSE);
+try { await iniciarModelos(scene, renderer); } catch (e) { console.warn('modelos nuevos no disponibles', e); }
 
 // ---- carga de teselas ----
 const tiles = new Map(); let manifest = null; const queue = []; const pending = new Set();
@@ -54,8 +56,8 @@ function wantTiles(px, pz, R) {
   for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
     const k = i + '_' + j; if (!manifest.tiles[k] || tiles.has(k) || pending.has(k)) continue; pending.add(k); queue.push([i, j, k]);
   }
-  for (const t of tiles.values()) { const near = Math.abs(t.i - ci) <= 1 && Math.abs(t.j - cj) <= 1; if (near && !t.props) { t.props = buildProps(t.data, t.i * T, t.j * T, Q.props); scene.add(t.props); } else if (!near && t.props) { scene.remove(t.props); t.props.traverse(o => o.dispose?.()); t.props = null; } }
-  for (const [k, t] of tiles) { if (Math.abs(t.i - ci) > R + 1 || Math.abs(t.j - cj) > R + 1) { if (t.props) { scene.remove(t.props); } scene.remove(t.grp); t.grp.traverse(o => o.geometry && o.geometry.dispose()); tiles.delete(k); } }
+  for (const t of tiles.values()) { const near = Math.abs(t.i - ci) <= 1 && Math.abs(t.j - cj) <= 1; if (near && !t.props) { t.props = buildProps(t.data, t.i * T, t.j * T, Q.props); scene.add(t.props); } else if (!near && t.props) { scene.remove(t.props); t.props.userData.quitar?.(); t.props.traverse(o => o.dispose?.()); t.props = null; } }
+  for (const [k, t] of tiles) { if (Math.abs(t.i - ci) > R + 1 || Math.abs(t.j - cj) > R + 1) { if (t.props) { scene.remove(t.props); t.props.userData.quitar?.(); } scene.remove(t.grp); t.grp.traverse(o => o.geometry && o.geometry.dispose()); tiles.delete(k); } }
 }
 async function pump() {
   if (!queue.length) return; const [i, j, k] = queue.shift();
@@ -520,6 +522,7 @@ function loop() {
   if (!intro && !hideUI && frame % 6 === 0) { if (!(vr && vr.isOn())) drawCompass(); $('mode').textContent = drive ? 'Conduciendo' : player.fly ? `Volando · ${flySpeed | 0} m/s` : player.swim ? (player.y < 0.05 ? 'Buceando' : 'Nadando') : player.crouch ? 'Agachado' : player.running ? 'Corriendo' : player.moving ? 'Caminando' : 'Quieto'; if (DEBUG) $('coords').textContent = `x ${player.x | 0}  z ${player.z | 0}  alt ${player.y.toFixed(0)} m`; if (frame % 12 === 0) updatePlace(); }
   if (!hideUI && !(vr && vr.isOn()) && (drive ? frame % 3 === 0 && (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 1 || Math.abs(player.yaw - lastMini[2]) > 0.02) : (Math.hypot(player.x - lastMini[0], player.z - lastMini[1]) > 8 || Math.abs(player.yaw - lastMini[2]) > 0.05))) { drawMini(); lastMini = [player.x, player.z, player.yaw]; }
   if (frame % 6 === 0) { updateStats(player, frame); const hp = !drive && !intro ? APT.prompt() : ''; const hit = !drive && !player.fly && !intro && !APT.inside ? (carsNear(player.x, player.z, 4.5) || (UB.canBoard() ? { uber: true } : null)) : null; $('prompt').classList.toggle('hidden', !hit && !hp); if (hit) $('prompt').textContent = touchMode ? 'Subir' : 'E · subir al auto'; else if (hp) $('prompt').textContent = touchMode ? hp.replace('E · ', '') : hp; $('bCar').classList.toggle('on', !!hit || !!hp || !!drive); $('bCarT').textContent = drive ? 'Bajar' : (!hit && hp) ? (/salir/.test(hp) ? 'Salir' : /entrar/.test(hp) ? 'Entrar' : 'Usar') : 'Subir'; updateCtx({ near: !!hit || !!hp, drive: !!drive }); }
+  actualizarModelos(camera);
   renderer.render(scene, camera);
 }
 $('go').disabled = true;
