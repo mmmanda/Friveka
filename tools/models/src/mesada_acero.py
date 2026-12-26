@@ -28,10 +28,11 @@ def modelo(K):
             p0 = (q[0] + u.x * r, q[1] + u.y * r); p2 = (q[0] + v.x * r, q[1] + v.y * r); p1 = (q[0] + (u.x + v.x) * r * .3, q[1] + (u.y + v.y) * r * .3)
             out += [p0, p1, p2]
         return out
-    perfil = redondear(perfil, (1, 2), .003)
+    perfil = redondear(perfil, (0, 1, 2, 3), .003)
     K.extruir(perfil, 2.0, (-1.0, 0, 0), inox, eje='X', r=0, nombre='tapa', uv=1.0)
     sp = [(.392, .822), (.400, .822), (.400, .896), (.398, .900), (.392, .900)]
-    K.extruir(sp, 2.0, (-1.0, 0, 0), inox, eje='X', r=0, nombre='salpicadero', uv=.45)
+    sp = redondear(sp, (2, 3), .0025)
+    K.extruir(sp, 2.0, (-1.0, 0, 0), inox, eje='X', r=0, nombre='salpicadero', uv=1.0)
 
     # ---------- bastidor interior (ángulos) ----------
     def L(pts, nom, eje='X', h=1.84, en=(-.92, 0, 0)):
@@ -47,13 +48,14 @@ def modelo(K):
     K.cil(.0075, .060, (X0, Y0, .012), galv, seg=6, b=0, nombre='varilla', detalle=0)
     K.cil(.013, .011, (X0, Y0, .048), galv, seg=6, b=0, nombre='tuerca', detalle=0)
     K.torno([(0, 0), (.028, 0), (.029, .006), (.013, .015)], (X0, Y0, 0), goma, seg=8, nombre='pie', detalle=0)
-    pl = K.caja((.072, .072, .006), (X0, Y0, .812), inox, r=.0015, n=1, nombre='placa', detalle=0)
+    pl = K.caja((.072, .072, .006), (X0, Y0, .812), inox, r=0, nombre='placa', detalle=0)
     # ---------- travesaños de caño ----------
     t1 = K.cil(.0125, 1.88, (-.94, Y0, .185), inox, eje='X', seg=6, b=0, nombre='trav_x', detalle=1)
     t2 = K.cil(.0125, .68, (X0, -.34, .185), inox, eje='Y', seg=6, b=0, nombre='trav_y', detalle=1)
     # ---------- estante inferior con labios doblados ----------
     e = .002
     est = [(-.360, .236), (-.358, .236), (-.358, .202), (.358, .202), (.358, .236), (.360, .236), (.360, .200), (-.360, .200)]
+    est = redondear(est, (6, 7), .003)
     K.extruir(est, 1.83, (-.915, 0, 0), inox, eje='X', r=0, nombre='estante')
 
     # copias: patas (todas las piezas de la pata comparten textura)
@@ -65,8 +67,7 @@ def modelo(K):
 
     # ---------- remaches/tornillos del salpicadero (relieve horneado) ----------
     for x in (-.75, -.25, .25, .75):
-        r = K.cil(.012, .0065, (x, .3855, .862), galv, eje='Y', seg=8, b=0, nombre='tornillo', detalle=0)
-        K.solo_relieve(r)
+        K.cil(.016, .006, (x, .386, .862), galv, eje='Y', seg=6, b=0, nombre='tornillo', detalle=1)
 
     K.vista('pie', (1.12, -.62, .16), (X0, Y0, .06), 32)
     K.vista('esquina', (1.2, -.75, .95), (.95, -.38, .8), 32)
