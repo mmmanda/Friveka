@@ -16,15 +16,18 @@ TVY = .030                    # cara frontal del televisor
 F_B = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 
 
-def veta(K, c, eje, tono=0):
+def veta(K, c, eje, tono=0, varillas=False):
     def f(N):
         a = lin(c); E = {'X': (1.3, 10, 10), 'Y': (10, 1.3, 10), 'Z': (10, 10, 1.3)}[eje]; v = N.coord(E)
         g = N.ruido(1.0, 2, .5, .9, v); an = N.mat('FRACT', N.mat('MULTIPLY', g, 8))
         col = N.rampa(an, [(0, mezcla(a, (0, 0, 0), .10)), (.45, mezcla(a, (1, .84, .6), .08)), (.72, a), (.86, mezcla(a, (0, 0, 0), .28)), (1, mezcla(a, (0, 0, 0), .10))])
         col = N.mezcla(N.rango(N.ruido(.45, 3, .6, .5, v), .35, .68, 0, .45), col, mezcla(a, (0, 0, 0), .3))
         col = N.mezcla(N.mat('MULTIPLY', N.borde(.004), .45), col, mezcla(a, (1, .9, .72), .45))
+        if varillas:  # surcos entre varillas (paso 48,9 mm): de lejos el panel liso conserva el ritmo del frente
+            P = N.xyz(N.pos()); fr = N.mat('FRACT', N.mat('MULTIPLY', N.mat('ADD', P[0], -.284), 1 / .0489))
+            col = N.mezcla(N.mat('MULTIPLY', N.mat('LESS_THAN', fr, .09), .8), col, mezcla(a, (0, 0, 0), .35))
         return dict(color=col, rug=N.rango(g, .3, .7, .36, .5), relieve=an, prof=.00025)
-    return K.material('veta' + K._id(c, eje, tono), f)
+    return K.material('veta' + K._id(c, eje, tono, varillas), f)
 
 
 def caja_plana(K, x0, x1, y0, y1, z0, z1, mat, sin=(), **kw):
@@ -165,7 +168,7 @@ def modelo(K):
     pu = K.pieza(V, F, mad_p, nombre='puerta', suave=50, uv=1.05, detalle=1); K.espejo(pu)
     # panel liso detrás de las varillas: de lejos reemplaza a la puerta varillada
     yp = ybase + .0027
-    pp = K.pieza([(px0, yp, pz0), (px1, yp, pz0), (px1, yp, pz1), (px0, yp, pz1)], [(0, 1, 2, 3)], veta(K, 0xc89156, 'Z', 3), nombre='puerta_lisa', uv=.9, detalle=2); K.espejo(pp)
+    pp = K.pieza([(px0, yp, pz0), (px1, yp, pz0), (px1, yp, pz1), (px0, yp, pz1)], [(0, 1, 2, 3)], veta(K, 0xc48e58, 'Z', 3, True), nombre='puerta_lisa', uv=.9, detalle=2); K.espejo(pp)
     # tirador vertical de latón
     zm = (pz0 + pz1) / 2; xt = px0 + marg / 2 + .001
     barra = curvar([(xt, yc, zm - .075), (xt, yc - .0115, zm - .075), (xt, yc - .0115, zm + .075), (xt, yc, zm + .075)], .008, 1)
@@ -186,13 +189,13 @@ def modelo(K):
     K.extruir(rrect(TVW, TVH, .007, 2, 0, zc), .020, (0, TVY, 0), negro, eje='Y', r=.0022, n=1, nombre='tv_marco', uv=.42, detalle=1)
     caja_plana(K, -TVW / 2 + .002, TVW / 2 - .002, TVY + .001, TVY + .0195, TVZ + .002, TVZ + TVH - .002, negro, sin=('abajo', 'atras'), nombre='tv_marco_lej', uv=.4)
     # joroba trasera con la electrónica
-    def rr(w, h, z, y): return [(x, y, zz) for x, zz in rrect(w, h, .05, 2, 0, z)]
+    def rr(w, h, z, y): return [(x, y, zz) for x, zz in rrect(w, h, .05, 2, 0, z)][::-1]
     def dorso(N):
-        a_ = lin(0xd0d4da); P = N.xyz(N.pos())
-        ran = N.mat('LESS_THAN', N.mat('FRACT', N.mat('MULTIPLY', P[2], 45)), .35)
+        a_ = lin(0xa4a8b0); P = N.xyz(N.pos())
+        ran = N.mat('LESS_THAN', N.mat('FRACT', N.mat('MULTIPLY', P[2], 45)), .3)
         zona = N.mat('MULTIPLY', N.mat('GREATER_THAN', P[2], TVZ + .24), N.mat('LESS_THAN', N.mat('ABSOLUTE', P[0]), .28))
         ran = N.mat('MULTIPLY', ran, zona)
-        return dict(color=N.mezcla(ran, a_, (0.006, 0.006, 0.008)), rug=.42)
+        return dict(color=N.mezcla(ran, a_, (0.05, 0.05, 0.058)), rug=.42)
     grafito_d = K.material('dorso_tv', dorso)
     K.loft([rr(.80, .34, TVZ + .21, TVY + .019), rr(.72, .28, TVZ + .20, TVY + .046)], grafito_d, tapas=True, nombre='tv_dorso', suave=30, uv=.6, detalle=1)
     # panel trasero gris (el dorso real del televisor no es negro)
@@ -263,7 +266,7 @@ def modelo(K):
     ang = -17; ancho, alto = .026, .162
     xp = x + alto * sin(radians(-ang)) + .001
     a.libro(6, ancho, .132, alto, Matrix.Translation((xp + ancho / 2 * cos(radians(ang)), yl, EST + ancho / 2 * sin(radians(-ang)))) @ Matrix.Rotation(radians(ang), 4, 'Y'))
-    a.pieza('libros_nicho', suave=30, uv=2.3, detalle=3)
+    a.pieza('libros_nicho', suave=30, uv=2.3, detalle=1)
     # dos libros acostados sobre la tapa
     b = Lote()
     acostado = Matrix.Rotation(radians(-90), 4, 'Y')
@@ -305,8 +308,9 @@ def modelo(K):
         P0 = Vector(base); w = largo * .42
         def p(t_, s, h): return P0 + dirv * (largo * t_) + lado * (w * s) + arr * (largo * h)
         if fino:
-            V = [p(.07, 0, .02), p(-.02, .66, .08), p(.26, .90, .13), p(.62, .72, .09), p(1.06, 0, -.15), p(.62, -.72, .09), p(.26, -.90, .13), p(-.02, -.66, .08), p(.42, 0, .17)]
-            F = [(8, i, (i + 1) % 8) for i in range(8)]
+            V = [p(.07, 0, .02), p(-.02, .55, .07), p(.12, .86, .11), p(.40, .93, .13), p(.70, .62, .07), p(.88, .30, -.02), p(1.06, 0, -.15),
+                 p(.88, -.30, -.02), p(.70, -.62, .07), p(.40, -.93, .13), p(.12, -.86, .11), p(-.02, -.55, .07), p(.42, 0, .17)]
+            F = [(12, i, (i + 1) % 12) for i in range(12)]
         else:
             V = [p(.07, 0, .02), p(-.02, .66, .08), p(.44, .98, .11), p(1.06, 0, -.15), p(.44, -.98, .11), p(-.02, -.66, .08)]
             F = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)]
@@ -323,8 +327,8 @@ def modelo(K):
     K.pieza(V, F, verdes[0], nombre='follaje', suave=75, uv=.7)
     # corona de hojas sobre la maceta y dos guías que caen por el frente y el costado
     hojas_ = []
-    for k in range(13):
-        az = k * 2.399 + r.uniform(-.2, .2); nivel = k / 13
+    for k in range(11):
+        az = k * 2.399 + r.uniform(-.2, .2); nivel = k / 11
         rad = .050 * (1 - nivel * .7); z = HT + .126 + nivel * .088 + r.uniform(-.008, .008)
         base = (gx + rad * cos(az), gy + rad * sin(az), z)
         largo = r.uniform(.064, .084) * (1 - nivel * .12); inc = radians(r.uniform(-12, 22) + nivel * 30)

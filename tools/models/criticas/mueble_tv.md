@@ -1,11 +1,9 @@
-# Crítica mueble_tv (antes → después)
-Silueta 8→8 · Proporciones/medidas 9→9 · Uniones 8→8 · Cantos 8→8 · Materiales 8→8 · Textura 8→8 · Sombreado 7→8 (dorso) · Nivel medio 8→8 · Nivel lejano 5→7 (352→262 tris, meta 190) · Uso 9→9 · Estilo 8→8 · Optimización 6→7.
+# Crítica mueble_tv (2.ª vuelta)
+Silueta 8 · Proporciones 9 · Uniones 8 · Cantos 8 · Materiales 8 · Textura 8 · Sombreado 7→8 · Medio 8 · Lejano 7→8 (262→192 tris, meta 190) · Uso 9 · Estilo 8 · Optimización 7→8. Sin ERROR; 1600/658/192.
 
-Mejoras aplicadas (de más a menos visible):
-1. Dorso del TV: antes casi negro; ahora panel trasero gris (`tv_trasera`) y joroba más clara.
-2. Hojas del potus: corona con hojas de 8 triángulos/cara (arco central) en vez de 4: menos facetadas; 13 hojas en vez de 17.
-3. Lejano: puerta varillada solo hasta nivel medio (`detalle=1`); de lejos un panel liso con veta (`puerta_lisa`).
-4. Lejano: marco redondeado del TV solo cerca/medio; de lejos una caja plana negra (`tv_marco_lej`).
-5. `tierra` y `libros_tapa` con `detalle=1`.
-6. Menos tallos (1 de cada 4 hojas) para no pasar el presupuesto cercano (1581 ≤ 1600).
-Pendiente: lejano sigue en 262 > 190 (libros, consola, maceta); joroba del dorso todavía oscura por la oclusión horneada; hojas aún algo angulosas de cerca.
+Aplicado:
+1. Dorso del TV: la joroba salía negra por normales invertidas (aros rrect en sentido contrario); se invirtió el orden y se aclaró el material (gris medio con rejilla de ventilación).
+2. Lejano: `libros_nicho` pasa a detalle=1 (los libros se ven cerca y medio; de lejos el nicho queda como hueco).
+3. Potus: hojas con contorno de 12 puntos (lóbulos redondeados) en lugar de 8; 11 hojas en la corona para no pasar el presupuesto.
+4. Puerta lejana: `puerta_lisa` lleva surcos horneados entre varillas (paso 48,9 mm), ya no es plana.
+Débil: de lejos el nicho sin libros; hojas del potus siguen low-poly de muy cerca.
