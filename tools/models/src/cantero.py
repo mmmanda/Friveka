@@ -55,6 +55,20 @@ def modelo(K):
         col = N.mezcla(N.rango(d, .18, .62), N.mezcla(N.rango(m, .3, .7), lin(0x6aa84a), lin(0x4a8c3c)), lin(0x2a5e2c))
         return dict(color=col, rug=.75, relieve=d, prof=.012)
     nucleo = K.material('nucleo_mata', nuc)
+    def nucf(base_a, base_b, fl, dens, esc):
+        def f(N):
+            d = N.celdas(17, 'F1'); m = N.ruido(5, 3, .6)
+            col = N.mezcla(N.rango(d, .18, .62), N.mezcla(N.rango(m, .3, .7), lin(base_a), lin(base_b)), lin(0x4a8c3c))
+            if fl is not None:
+                c2 = N.celdas(esc, 'F1')
+                col = N.mezcla(N.rango(c2, dens, dens + .06, 1, 0), col, lin(fl))
+            return dict(color=col, rug=.75, relieve=d, prof=.012)
+        return f
+    nu_lau = K.material('nucleo_laurel', nucf(0x8cc860, 0x5ea848, None, 0, 0))
+    nu_arb = K.material('nucleo_arbusto', nucf(0xd0e860, 0x9cd060, None, 0, 0))
+    nu_ger_r = K.material('nucleo_ger_r', nucf(0xb4e070, 0x86c05c, 0xff7aa8, .3, 8))
+    nu_ger_o = K.material('nucleo_ger_o', nucf(0xb4e070, 0x86c05c, 0xff5a48, .3, 8))
+    nu_mar = K.material('nucleo_mar', nucf(0xb8e478, 0x8cc860, 0xffffff, .3, 8))
 
     def unit(v): return Vector(v).normalized()
     def hojas(V, F, base, d, L, W, roll, pw=.42):
@@ -87,7 +101,7 @@ def modelo(K):
         o = K.pieza(V, F, mat, nombre=nombre, suave=80, detalle=det, uv=.3)
         K.follaje(o, (cx, cy, zb + h * .2), .9)
         return o
-    def mata(cx, cy, rx, ry, h, N, L, W, mat, nombre='mata', zb=ALTO + .01, sesgo=1.1, nu=True, lobulos=.16, det=3, dd=None, pw=.42, seg=8, ani=3):
+    def mata(cx, cy, rx, ry, h, N, L, W, mat, nombre='mata', zb=ALTO + .01, sesgo=1.1, nu=True, lobulos=.16, det=3, dd=None, pw=.42, seg=8, ani=3, nu_mat=None):
         V, F = [], []
         ax, ay, az = max(.02, rx - L * .6), max(.02, ry - L * .6), max(.02, h - L * .7)
         a1, a2, a3 = rng.uniform(0, 6.3), rng.uniform(0, 6.3), rng.uniform(0, 6.3)
@@ -102,7 +116,7 @@ def modelo(K):
             hojas(V, F, p, d, L * rng.uniform(.8, 1.2), W * rng.uniform(.85, 1.15), rng.uniform(-.7, .7), pw)
         o = K.pieza(V, F, mat, nombre=nombre, suave=70, detalle=det, uv=.4)
         K.follaje(o, (cx, cy, zb + h * .25), .8)
-        if nu: domo(cx, cy, ax * .86, ay * .86, az * .86 + .02, zb, nucleo, seg=seg, ani=ani, lob=lobulos, det=3 if dd is None else dd)
+        if nu: domo(cx, cy, ax * .86, ay * .86, az * .86 + .02, zb, nu_mat or nucleo, seg=seg, ani=ani, lob=lobulos, det=3 if dd is None else dd)
         return o
 
     flr_rosa = K.plastico(0xd9477a, brillo=.5); flr_roja = K.plastico(0xc8302e, brillo=.5)
@@ -127,16 +141,16 @@ def modelo(K):
         if centro: K.pieza(V2, F2, centro, nombre=nombre + '_c', suave=70, detalle=0, uv=.3)
 
     # laurel alto al centro (llega a 1,20 m)
-    mata(.05, .12, .62, .56, .70, 105, .31, .18, hv2, nombre='laurel', sesgo=1.1, lobulos=.12, det=1, seg=10, ani=4)
+    mata(.05, .12, .62, .56, .70, 105, .31, .18, hv2, nu_mat=nu_lau, nombre='laurel', sesgo=1.1, lobulos=.12, det=1, seg=10, ani=4)
     # arbustos de hoja chica en las cuatro esquinas
     for (x, y, rx, ry, h) in ((-.68, -.66, .36, .34, .40), (.70, -.64, .34, .34, .33), (-.66, .70, .36, .34, .46), (.68, .70, .34, .34, .38)):
-        mata(x, y, rx, ry, h, 40, .18, .125, hv3, nombre='arbusto', det=0, seg=8, ani=3)
+        mata(x, y, rx, ry, h, 40, .18, .125, hv3, nu_mat=nu_arb, nombre='arbusto', det=0, seg=8, ani=3)
     # geranios al frente y a los costados (hoja redonda)
     for (x, y, rx, ry, h, fm) in ((-.40, -.80, .30, .17, .24, flr_rosa), (.38, -.80, .30, .17, .22, flr_roja), (-.82, .02, .17, .30, .26, flr_roja), (.84, .0, .17, .30, .24, flr_rosa)):
-        mata(x, y, rx, ry, h, 24, .16, .14, hv1, nombre='geranio', det=0, pw=.55, dd=1, seg=7, ani=2)
+        mata(x, y, rx, ry, h, 24, .16, .14, hv1, nu_mat=(nu_ger_r if fm is flr_rosa else nu_ger_o), nombre='geranio', det=0, pw=.55, dd=1, seg=7, ani=2)
         flores(x, y, rx * 1.02, ry * 1.02, h * 1.0, 11, .065, fm, nombre='geranio_fl')
     # margaritas entre el laurel y el fondo
-    mata(-.12, .82, .45, .15, .30, 20, .14, .09, hv1, nombre='margarita', det=0, dd=1, seg=7, ani=2)
+    mata(-.12, .82, .45, .15, .30, 20, .14, .09, hv1, nu_mat=nu_mar, nombre='margarita', det=0, dd=1, seg=7, ani=2)
     flores(-.12, .82, .46, .16, .30, 11, .07, flr_blanca, centro=flr_cen, nombre='margarita_fl')
 
     K.vista('frente', (.0, -3.6, 1.6), (0, 0, .6), 32)

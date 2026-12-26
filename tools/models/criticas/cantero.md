@@ -12,3 +12,6 @@ Aplicado (de lo más visible a lo menos):
 8) Más hojas y más chicas en laurel y arbustos, hoja redonda en geranios; sesgo hacia abajo para tapar la cúpula.
 9) Flores y hojas con uv menor (se ven siempre chicas); vistas de detalle nuevas: esquina baja (ladrillo+goterón).
 Débil: de lejos (nivel 2) las matas siguen siendo cúpulas lisas (límite de 240 tri); las hojas aún son algo angulosas de cerca y el ladrillo, con 512 px compartidos, sigue algo suave a menos de 1,5 m.
+
+## 2.ª pasada (lejano)
+Los núcleos de mata tenían un solo material oscuro y el AO horneado (hojas encima) los volvía casi negros de lejos. Ahora cada mata tiene su material de núcleo (laurel verde medio, arbustos amarillo-verdoso claro, geranios/margaritas verde vivo, con motas de flor) y mucho más claros para compensar el AO. Resultado: de lejos se distinguen laurel central oscuro vs arbustos claros. Probado y descartado: teñir de rosa/rojo los núcleos de geranio (el AO los vuelve marrones). Lejano 7→8 por identidad de matas; tris sin cambio (2581/861/239).

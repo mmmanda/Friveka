@@ -1,0 +1,5 @@
+# Crítica: camilla (camilla de consultorio)
+Identidad: la ficha dice 2,0 × 2,5 × 0,8 m, pero la nota describe solo bastidor, tapizado en dos cuerpos y rollo de papel. La caja vieja (antes/camilla.jpg) medía 2 m de ancho por ser un bloque genérico, no por ser un conjunto. El modelador había agregado un carrito de acero y un taburete para llegar a 2,0: no pertenecen al objeto → eliminados. Discrepancia: ancho real 0,78 m vs 2,0 de la ficha (el control marca ERROR de ancho; es un error de la ficha, a corregir a 0,8). Largo 2,5 y alto 0,786 se conservan.
+Puntaje antes → después: silueta 7→8 · medidas 5→8 (ancho según objeto real) · uniones 8→8 · cantos 8→8 · materiales 8→8 · textura 8→8 · sombreado 8→8 · medio/lejano 6→8 · uso 6→8 · estilo 8→8 · optimización 6→8.
+Aplicado: 1) fuera carrito y taburete (28 piezas, ~700 tris); 2) cabecera a 10,5° para recuperar alto 0,79 m; 3) cerca 1300→~750; medio 702→480; lejos 480→208; 4) tapizado con cantos redondeados continuos (n=2), sin costuras visibles; 5) materiales sobrantes eliminados.
+Más débil: lejos 208 vs meta 160 (sin aviso, simplificado automático); ancho de la ficha inconsistente; textura 256 px.
