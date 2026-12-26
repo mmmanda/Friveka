@@ -1,4 +1,4 @@
-# Crítica pizarron
-Puntajes antes → después: modelo 8→8 · textura 6→8 · silueta/uso 8→8 · medidas 9→9 · medio/lejos 7→7 · optimización 6→6.
-Cambios: texto de tiza más grueso, claro y menos borroso (trazo 1–2 px, blur 2,2→1,2), subrayado más firme, uv de la pizarra 3→5 (más nitidez).
-Puntos débiles: nivel 2 con 158 tris (meta 90) por el marco/bandeja biselados; textura usada 22 % (pizarra de 5 m ocupa la mayor parte); marco liso sin juntas de inglete; tizas/borrador apenas visibles de lejos.
+# Crítica pizarron (2.ª vuelta)
+Antes → después: medio/lejos 7→8 · optimización 6→7 · modelo 8→8 · textura 8→8 · medidas 9→9 · uso 8→8.
+Aplicado: marco rehecho en 4 listones con juntas de inglete a 45° (veta horizontal arriba/abajo, vertical en laterales); sin biseles en marco/bandeja → niveles 246/86/86 tris (antes 362/206/158; meta 500/220/90, lejos ahora dentro de meta); uv de madera .45→.5.
+Débil: textura usada 23 % (el atlas reserva un bloque grande liso; la pizarra de 5 m ocupa una franja); cantos del marco ahora vivos (sin bisel); tizas/borrador casi invisibles de lejos.

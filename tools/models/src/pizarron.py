@@ -76,14 +76,20 @@ def modelo(K):
 
     # --- marco: anillo de madera con canto redondeado, profundidad hasta la pared ---
     xi, zi0, zi1 = W / 2 - MA, RB, H - MA
-    ext = [(W / 2, H), (-W / 2, H), (-W / 2, 0), (W / 2, 0)]; hue = [(-xi, zi0), (-xi, zi1), (xi, zi1), (xi, zi0)]
-    hue = [(xi, zi1), (-xi, zi1), (-xi, zi0), (xi, zi0)]
-    marco = K.extruir(ext, YP - YF, (0, YF, 0), mad, eje='Y', r=.0035, n=1, huecos=[hue[::-1]], nombre='marco', uv=.45)
+    # cuatro listones con juntas de inglete (45°)
+    X0, Z1 = W / 2, H
+    pieza = {
+        'sup': ([(-X0, Z1), (X0, Z1), (xi, zi1), (-xi, zi1)], 'X'),
+        'inf': ([(-X0, 0), (-xi, zi0), (xi, zi0), (X0, 0)], 'X'),
+        'izq': ([(-X0, 0), (-X0, Z1), (-xi, zi1), (-xi, zi0)], 'Z'),
+        'der': ([(X0, 0), (xi, zi0), (xi, zi1), (X0, Z1)], 'Z')}
+    for nm, (poli, ve) in pieza.items():
+        K.extruir(poli, YP - YF, (0, YF, 0), mad if ve == 'X' else madv, eje='Y', r=0, n=1, nombre='marco_' + nm, uv=.5)
     # filete interior (labio) que sostiene la chapa de la pizarra
     # --- bandeja: perfil en U con labio delantero redondeado ---
     perfil = [(YP - .002, 0), (YT + .006, 0), (YT, .006), (YT, .033), (YT + .0075, .0375), (YT + .0135, .033), (YT + .0135, ZP), (YF - .004, ZP), (YF - .004, .060), (YP - .002, .060)]
     # (y, z) -> extruir eje X con poli=(y,z)
-    K.extruir(perfil, W, (-W / 2, 0, 0), madv, eje='X', r=.002, n=1, nombre='bandeja', uv=.4)
+    K.extruir(perfil, W, (-W / 2, 0, 0), madv, eje='X', r=0, n=1, nombre='bandeja', uv=.5)
 
     # --- soportes metálicos de la bandeja (escuadras chicas bajo la tapa, visibles de lado) y tornillos horneados ---
     tornillos = []
