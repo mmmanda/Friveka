@@ -162,7 +162,10 @@ def modelo(K):
     V = [(x, y, z) for z in (pz0, pz1) for x, y in perfil]
     F = [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)]
     # sin tapas: la puerta nace en el piso del cuerpo y muere contra la tapa del rack
-    pu = K.pieza(V, F, mad_p, nombre='puerta', suave=50, uv=1.05); K.espejo(pu)
+    pu = K.pieza(V, F, mad_p, nombre='puerta', suave=50, uv=1.05, detalle=1); K.espejo(pu)
+    # panel liso detrás de las varillas: de lejos reemplaza a la puerta varillada
+    yp = ybase + .0027
+    pp = K.pieza([(px0, yp, pz0), (px1, yp, pz0), (px1, yp, pz1), (px0, yp, pz1)], [(0, 1, 2, 3)], veta(K, 0xc89156, 'Z', 3), nombre='puerta_lisa', uv=.9, detalle=2); K.espejo(pp)
     # tirador vertical de latón
     zm = (pz0 + pz1) / 2; xt = px0 + marg / 2 + .001
     barra = curvar([(xt, yc, zm - .075), (xt, yc - .0115, zm - .075), (xt, yc - .0115, zm + .075), (xt, yc, zm + .075)], .008, 1)
@@ -180,17 +183,22 @@ def modelo(K):
 
     # ================= televisor =================
     zc = TVZ + TVH / 2
-    K.extruir(rrect(TVW, TVH, .007, 2, 0, zc), .020, (0, TVY, 0), negro, eje='Y', r=.0022, n=1, nombre='tv_marco', uv=.42)
+    K.extruir(rrect(TVW, TVH, .007, 2, 0, zc), .020, (0, TVY, 0), negro, eje='Y', r=.0022, n=1, nombre='tv_marco', uv=.42, detalle=1)
+    caja_plana(K, -TVW / 2 + .002, TVW / 2 - .002, TVY + .001, TVY + .0195, TVZ + .002, TVZ + TVH - .002, negro, sin=('abajo', 'atras'), nombre='tv_marco_lej', uv=.4)
     # joroba trasera con la electrónica
     def rr(w, h, z, y): return [(x, y, zz) for x, zz in rrect(w, h, .05, 2, 0, z)]
     def dorso(N):
-        a_ = lin(0x767b83); P = N.xyz(N.pos())
+        a_ = lin(0xd0d4da); P = N.xyz(N.pos())
         ran = N.mat('LESS_THAN', N.mat('FRACT', N.mat('MULTIPLY', P[2], 45)), .35)
         zona = N.mat('MULTIPLY', N.mat('GREATER_THAN', P[2], TVZ + .24), N.mat('LESS_THAN', N.mat('ABSOLUTE', P[0]), .28))
         ran = N.mat('MULTIPLY', ran, zona)
         return dict(color=N.mezcla(ran, a_, (0.006, 0.006, 0.008)), rug=.42)
     grafito_d = K.material('dorso_tv', dorso)
     K.loft([rr(.80, .34, TVZ + .21, TVY + .019), rr(.72, .28, TVZ + .20, TVY + .046)], grafito_d, tapas=True, nombre='tv_dorso', suave=30, uv=.6, detalle=1)
+    # panel trasero gris (el dorso real del televisor no es negro)
+    zr, yr = TVZ + TVH / 2, TVY + .0205
+    pt = K.liso(0x7a7f88, rug=.5)
+    K.pieza([(x, yr, z) for x, z in rrect(TVW - .016, TVH - .016, .006, 2, 0, zr)][::-1], [tuple(range(len(rrect(TVW - .016, TVH - .016, .006, 2, 0, zr))))], pt, nombre='tv_trasera', detalle=1, uv=.5)
     # pantalla encendida
     pw, ph = .949, .949 * 9 / 16
     zp = TVZ + TVH - .0085 - ph / 2
@@ -262,7 +270,7 @@ def modelo(K):
     for i, gr, largo, fondo, z, giro in ((7, .034, .200, .140, HT, 8), (1, .026, .175, .125, HT + .034, -5)):
         M = Matrix.Translation((-.635, -.040, z)) @ Matrix.Rotation(radians(giro), 4, 'Z') @ Matrix.Translation((largo / 2, -fondo / 2, gr / 2)) @ acostado
         b.libro(i, gr, fondo, largo, M)
-    b.pieza('libros_tapa', suave=30, uv=1.8)
+    b.pieza('libros_tapa', suave=30, uv=1.8, detalle=1)
 
     # ---------- control remoto ----------
     rm = Image.new('RGB', (100, 340), (38, 40, 44)); d = ImageDraw.Draw(rm)
@@ -284,20 +292,24 @@ def modelo(K):
         return dict(color=col, rug=.14)
     ceram = K.material('loza', loza)
     K.torno([(.044, 0), (.052, .004), (.068, .105), (.070, .118), (.063, .118), (.060, .100)], (gx, gy, HT), ceram, seg=9, nombre='maceta', uv=.8)
-    t = K.torno([(.061, .103), (0, .110)], (gx, gy, HT), K.tierra(), seg=9, nombre='tierra', uv=.5)
+    t = K.torno([(.061, .103), (0, .110)], (gx, gy, HT), K.tierra(), seg=9, nombre='tierra', uv=.5, detalle=1)
     bm = bmesh.new(); bm.from_mesh(t.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if len(f.verts) > 4], context='FACES_ONLY'); bm.to_mesh(t.data); bm.free()
     verdes = [K.hoja(0x3f7a34, 0x6a9a3a), K.hoja(0x55903a, 0xa8b84a)]
     tallo = K.liso(0x4c7a2e, rug=.7)
 
-    def hoja(base, az, inc, largo, mat, nombre, det=3):
+    def hoja(base, az, inc, largo, mat, nombre, det=3, fino=False):
         """hoja acorazonada de 4 triángulos con las orejuelas, pliegue y punta caída; doble cara"""
         dirv = Vector((cos(az) * cos(inc), sin(az) * cos(inc), sin(inc)))
         lado = dirv.cross(Vector((0, 0, 1))).normalized(); arr = lado.cross(dirv).normalized()
         if arr.z < 0: arr = -arr
         P0 = Vector(base); w = largo * .42
         def p(t_, s, h): return P0 + dirv * (largo * t_) + lado * (w * s) + arr * (largo * h)
-        V = [p(.07, 0, .02), p(-.02, .66, .08), p(.44, .98, .11), p(1.06, 0, -.15), p(.44, -.98, .11), p(-.02, -.66, .08)]
-        F = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)]
+        if fino:
+            V = [p(.07, 0, .02), p(-.02, .66, .08), p(.26, .90, .13), p(.62, .72, .09), p(1.06, 0, -.15), p(.62, -.72, .09), p(.26, -.90, .13), p(-.02, -.66, .08), p(.42, 0, .17)]
+            F = [(8, i, (i + 1) % 8) for i in range(8)]
+        else:
+            V = [p(.07, 0, .02), p(-.02, .66, .08), p(.44, .98, .11), p(1.06, 0, -.15), p(.44, -.98, .11), p(-.02, -.66, .08)]
+            F = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)]
         nv_ = len(V); V2 = V + [v - arr * .0006 for v in V]; F2 = F + [tuple(nv_ + i for i in f[::-1]) for f in F]
         return K.pieza(V2, F2, mat, nombre=nombre, suave=75, detalle=det, uv=.75)
 
@@ -311,13 +323,13 @@ def modelo(K):
     K.pieza(V, F, verdes[0], nombre='follaje', suave=75, uv=.7)
     # corona de hojas sobre la maceta y dos guías que caen por el frente y el costado
     hojas_ = []
-    for k in range(17):
-        az = k * 2.399 + r.uniform(-.2, .2); nivel = k / 17
+    for k in range(13):
+        az = k * 2.399 + r.uniform(-.2, .2); nivel = k / 13
         rad = .050 * (1 - nivel * .7); z = HT + .126 + nivel * .088 + r.uniform(-.008, .008)
         base = (gx + rad * cos(az), gy + rad * sin(az), z)
         largo = r.uniform(.064, .084) * (1 - nivel * .12); inc = radians(r.uniform(-12, 22) + nivel * 30)
-        hojas_.append(hoja(base, az, inc, largo, verdes[k % 2], f'hoja{k}', 1))
-        if k % 3 == 0:
+        hojas_.append(hoja(base, az, inc, largo, verdes[k % 2], f'hoja{k}', 1, True))
+        if k % 4 == 0:
             K.cano([(gx, gy, HT + .105), (base[0], base[1], base[2])], .0022, tallo, seg=3, tapas=False, nombre=f'tallo{k}', detalle=0, uv=.3)
     guia = [(gx - .030, gy - .045, HT + .112), (gx - .058, gy - .085, HT + .128), (gx - .082, gy - .128, HT + .085), (gx - .095, gy - .160, HT + .030), (gx - .120, gy - .168, HT + .010)]
     K.cano(suave(guia, 3), .0024, tallo, seg=3, tapas=False, nombre='guia', detalle=1, uv=.3)
