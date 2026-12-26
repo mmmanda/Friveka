@@ -82,3 +82,4 @@ Ejemplo de referencia terminado: `src/silla.py`.
 - `N.xyz()` lleva un desplazamiento aleatorio por pieza: para pintar por posición usar `N.pos()`.
 - En el nivel lejano, PRUNE borra piezas chicas aunque sean detalle=3 (p. ej. ruedas): revisar que nada quede flotando.
 - `pack_islands(rotate=True, CONVEX)` de hacer.py puede estirar islas UV ~4,5:1 de forma caótica; en frentes usar `uvf` para compensar.
+- `rrect(..., n=0)` da ZeroDivisionError: usar n=1.
