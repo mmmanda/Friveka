@@ -5,6 +5,7 @@ from kit import *
 from PIL import Image, ImageDraw, ImageFilter
 import bpy
 from mathutils import Matrix, Vector
+from math import degrees, acos
 import auto_sedan as A
 from auto_sedan import _interp, _sm, _cano, _malla, Lugares, desplazado, APARTE2, LEJANO
 
@@ -56,7 +57,8 @@ def seccion(x):
     return p
 A.seccion = seccion
 
-ARCO_ANG = (0, 16, 33, 52, 68, 82, 98, 112, 128, 147, 164, 180)   # caen justo en las estaciones de la piel
+ARCO_C = (1, .96, .90, .82, .70, .50, .25, 0)     # cosenos de las estaciones del pasarrueda: más juntas en las esquinas cuadradas
+ARCO_ANG = tuple(degrees(acos(c)) for c in ARCO_C) + tuple(180 - degrees(acos(c)) for c in ARCO_C[-2::-1])   # caen justo en las estaciones de la piel
 def arcos(K, piel, M):
     """protecciones de plástico negro de los pasarruedas, anchas y de hombros cuadrados, apoyadas en la piel"""
     for c, nom in ((XR, 'arco_del'), (-XR, 'arco_tras')):
@@ -65,10 +67,11 @@ def arcos(K, piel, M):
             co = cos(radians(g)); x = c + R*co; hz = alto_arco(co)
             i = min(range(len(piel.X)), key=lambda k: abs(piel.X[k] - x))
             e = piel.v(i, 3)
-            def en(rr, sale):
+            zb = piel.v(i, 5)[2]                      # tope de la banda negra de la piel en esta estación
+            def en(rr, sale, k=1.0):
                 xx, zz = c + rr*co, A.ZR + rr*hz
-                return (xx, max(piel.lado(xx, zz)[1], e[1] - .006) + sale, zz)
-            aros.append([(e[0], e[1] - .040, e[2]), (e[0], e[1] + .016, e[2]), en(R + .062, .017), en(R + .074, -.004)])
+                return (xx, max(piel.lado(xx, zz)[1], e[1] - .006) + sale, zz + k*max(0., zb + .006 - (A.ZR + (R + .074)*hz)))
+            aros.append([(e[0], e[1] - .040, e[2]), (e[0], e[1] + .016, e[2]), en(R + .062, .017, .75), en(R + .074, .0025)])
         def pata(q): return [(px, py, max(.262, PISO(px) + .002)) for px, py, pz in q]
         aros = [pata(aros[0])] + aros + [pata(aros[-1])]
         V = [p for q in aros for p in q]; F, Z, U = [], [], []; L = 0.
@@ -76,19 +79,19 @@ def arcos(K, piel, M):
         for i in range(len(angs) - 1):
             dl = radians(angs[i+1] - angs[i])*R
             for j, (v0, v1) in enumerate(((0, .05), (.05, .11), (.11, .13))):
-                F.append((i*4 + j, i*4 + j + 1, i*4 + j + 5, i*4 + j + 4)); Z.append('bajo' if j == 0 else 'zocalo')
+                F.append((i*4 + j, i*4 + j + 1, i*4 + j + 5, i*4 + j + 4)); Z.append('zocalo')
                 U.append([(L, v0), (L, v1), (L + dl, v1), (L + dl, v0)])
             L += dl
         p0, p1, p3 = (Vector(V[i]) for i in (F[1][0], F[1][1], F[1][3]))
-        if (p1 - p0).cross(p3 - p0).y < 0: F = [f[::-1] for f in F]; U = [u[::-1] for u in U]
-        o = _malla(K, nom, M, V, F, Z, 10**9, uvs=U, detalle=1, uv=.6, suave=50); K.espejo(o, 'Y')
+        if (p1 - p0).cross(p3 - p0).y > 0: F = [f[::-1] for f in F]; U = [u[::-1] for u in U]
+        o = _malla(K, nom, M, V, F, Z, 10**9, uvs=U, detalle=1, uv=1.1, suave=50); K.espejo(o, 'Y')
 A.arcos = arcos
 
 # ---------- piel ----------
 def _estaciones():
     X = [-L2,-2.435,-2.41,-2.385,-2.31,-2.22,-2.12,-2.00,-1.84,-1.64,-1.42,-1.20,-1.09,-.98,-.74,-.40,-.07,.05,.28,.52,.80,.97,1.12,1.90,2.12,2.34,2.40,2.435,L2]
     for c in (XR, -XR):
-        for a in (0,16,33,52,68,82): X += [c + R*cos(radians(a)), c - R*cos(radians(a))]
+        for cc in ARCO_C: X += [c + R*cc, c - R*cc]
         X += [c + R + .045, c - R - .045]
     fijas = (-2.385,-2.22,-2.00,-1.09,-.98,-.07,.05,.28,.97,1.12)   # bordes de vidrios
     out = []
@@ -211,6 +214,12 @@ def aleron(K, piel, M):
 def vidriado(K, piel, M):
     idx = lambda a, b: [i for i, x in enumerate(piel.X) if a - .011 <= x <= b + .011]
     ii = idx(-2.00, .97)
+    def ralo(I, paso=.075):
+        fijas = (-2.00, -1.09, -.98, -.07, .05, .97); out = [I[0]]
+        for i in I[1:-1]:
+            if any(abs(piel.X[i] - f) < .012 for f in fijas) or piel.X[i] - piel.X[out[-1]] >= paso: out.append(i)
+        return out + [I[-1]]
+    ii = ralo(ii)
     _cano(K, [piel.v(i, 10, .003) for i in ii], .011, M['cromo'], 'moldura_cintura', seg=3, detalle=0)
     _cano(K, [piel.v(ii[0], 10, .002)] + [piel.v(i, 12, .002) for i in ii] + [piel.v(ii[-1], 10, .002)], .012, M['negro'], 'marco_vent', seg=3, detalle=0)
     for x0, x1 in ((.28, 1.12), (-2.385, -2.22)):
@@ -313,9 +322,11 @@ def img_parrilla():
     return im.resize((512, 256), Image.LANCZOS)
 
 def img_parrilla_lejos():
-    """sin la trama fina, que de lejos se vuelve ruido: fondo oscuro, ala y marco cromados"""
-    im = Image.new('RGB', (128, 64), (22, 24, 28)); d = ImageDraw.Draw(im)
-    d.rectangle((0, 17, 127, 25), fill=(196, 202, 212)); d.rectangle((0, 0, 127, 63), outline=(160, 166, 176), width=5)
+    """sin la trama fina, que de lejos se vuelve ruido: fondo oscuro, ala cromada ancha y marco; contraste fuerte"""
+    im = Image.new('RGB', (256, 128), (12, 13, 16)); d = ImageDraw.Draw(im)
+    for y in (46, 74, 100): d.line((14, y, 241, y), fill=(52, 55, 62), width=5)
+    d.rectangle((0, 34, 255, 54), fill=(206, 212, 222)); d.rectangle((0, 34, 255, 39), fill=(250, 252, 255)); d.rectangle((0, 54, 255, 59), fill=(6, 6, 7))
+    d.rectangle((0, 0, 255, 127), outline=(176, 182, 192), width=9)
     return im
 
 def img_toma():
@@ -429,7 +440,8 @@ A.puntas = puntas
 def lejano(K, piel, M, patente):
     """nivel lejano dibujado a mano: la misma piel con pocas secciones; luces, patentes, barras y espejos simples"""
     D = APARTE2; T = Matrix.Translation(-D); Sy = Matrix.Diagonal((1, -1, 1, 1))
-    X = [-L2, -2.33, -XR - R, -XR - R*.7, -XR + R*.7, -XR + R, -.07, .05, .28, XR - R, XR - R*.7, XR + R*.7, XR + R, 2.34, L2]
+    X = [-L2, -2.385, -2.22, -2.00, -XR - R, -XR - R*.85, -XR - R*.70, -XR + R*.70, -XR + R*.85, -XR + R, -.07, .05, .28,
+         XR - R, XR - R*.85, XR - R*.70, XR + R*.70, XR + R*.85, XR + R, 2.34, L2]
     IDS = [0, 2, 5, 7, 9, 12, 15]; REP = [1, 3, 5, 7, 10, 13]
     S = [seccion(x) for x in X]; N = len(IDS); n = len(X)
     for x, q in zip(X, S):   # banda negra más ancha alrededor del arco, como las protecciones
@@ -449,18 +461,18 @@ def lejano(K, piel, M, patente):
     K.M[mats['vidrio']]['d']['tinte'] = K.M[M['pintura']]['d']['tinte']
     o = _malla(K, 'lejos', mats, V, caras, zonas, primera_tapa, suave=50, uv=.8, detalle=LEJANO)
     K.P[o.name]['cop'] = Lugares([T, Sy @ T])
-    def lamina(img, a0, a1, zi, zs, frente, nombre, sale=.03, doble=True, **kw):
+    def lamina(img, a0, a1, zi, zs, frente, nombre, sale=.03, doble=True, uvk=.34, **kw):
         TT = (0, .5, 1) if doble is False else (0, .33, .67, 1); m = len(TT)
         VV = (0, 1)
         V = [tuple(Vector(piel.punta(a0 + (a1 - a0)*t, zi(t) + (zs(t) - zi(t))*v, frente, sale)) + D) for v in VV for t in TT]
         F = [(i, i+1, m + i+1, m + i) for i in range(m - 1)]; uv = [(t, v) for v in VV for t in TT]
         if not frente: F = [f[::-1] for f in F]; uv = [(1 - t, v) for t, v in uv]
         C = [[uv[i] for i in f] for f in F]
-        o = K.pieza(V, F, K.lamina(img, **kw), nombre=nombre, cartel=C, uvs=[[(u*.5, v*.14) for u, v in c] for c in C], uv=.34, detalle=LEJANO, suave=60)
+        o = K.pieza(V, F, K.lamina(img, **kw), nombre=nombre, cartel=C, uvs=[[(u*.5, v*.14) for u, v in c] for c in C], uv=uvk, detalle=LEJANO, suave=60)
         K.P[o.name]['cop'] = Lugares([T, Sy @ T] if doble else [T])
     lamina(img_faro(), *FARO, True, 'faro_l', sale=.035, rug=.05, luz=.14)
     lamina(img_piloto(), *PILOTO, False, 'piloto_l', sale=.045, rug=.07, luz=.18)
-    lamina(img_parrilla_lejos(), *PARRILLA, True, 'parrilla_l', doble=False, rug=.25, metal=.35)
+    lamina(img_parrilla_lejos(), *PARRILLA, True, 'parrilla_l', doble=False, rug=.25, metal=.35, uvk=1.0)
     for frente, z in ((True, Z_PAT_D), (False, Z_PAT_T)):
         s = 1 if frente else -1; xc = piel.punta(0, z, frente)[0] + .05*s; C = [[(0, 0), (1, 0), (1, 1), (0, 1)]]
         o = K.pieza([tuple(Vector(q) + D) for q in ((xc, -.21*s, z - .07), (xc, .21*s, z - .07), (xc, .21*s, z + .07), (xc, -.21*s, z + .07))], [(0, 1, 2, 3)], K.lamina(A.img_patente(patente), rug=.4), nombre='patente_l', cartel=C, uvs=[[(u*.4, v*.13) for u, v in C[0]]], uv=.45, detalle=LEJANO)
@@ -477,6 +489,80 @@ def lejano(K, piel, M, patente):
     pts = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
     bloque(pts, [(4, 6, 7, 5), (1, 5, 7, 3), (0, 2, 6, 4)], mats['pintura'], 'espejo_l')
 A.lejano = lejano
+
+# ---------- ruedas: rayos con más texeles y rueda lejana sin tapa interior ----------
+def ruedas(K):
+    XR_, YR_, ZR_ = A.XR, A.YR, A.ZR; RL_ = A.RL; R_ = A.R if hasattr(A, 'R') else .34
+    bi = A.img_llanta(); ruta = os.path.join(K.out, 'llanta.png'); bi.save(ruta); im = bpy.data.images.load(ruta)
+    def rueda(N):
+        x, y, z = N.xyz(N.pos()); dx = N.mat('SUBTRACT', x, XR_); dz = N.mat('SUBTRACT', z, ZR_)
+        r = N.mat('SQRT', N.mat('ADD', N.mat('MULTIPLY', dx, dx), N.mat('MULTIPLY', dz, dz)))
+        uvw = N.vec(N.mat('ADD', N.mat('DIVIDE', dx, 2*RL_), .5), N.mat('ADD', N.mat('DIVIDE', dz, 2*RL_), .5), 0.0)
+        cara = N.imagen(im, uvw, 'EXTEND')[0]
+        es_llanta = N.mat('MULTIPLY', N.rango(r, .2325, .2355, 1, 0), N.rango(y, YR_, YR_ + .02))
+        goma = N.mezcla(N.rango(N.ruido(14, 3), .35, .7, 0, .3), lin(0x1b1c1e), lin(0x2a2b2e))
+        def aro(rc, a): return N.rango(N.mat('ABSOLUTE', N.mat('SUBTRACT', r, rc)), a * .5, a, 1, 0)
+        banda = N.mat('MULTIPLY', aro(.283, .017), N.rango(y, YR_ + .05, YR_ + .06))
+        goma = N.mezcla(N.mat('MULTIPLY', banda, .5), goma, lin(0x3a3b3f))
+        hend = N.mat('MAXIMUM', aro(.262, .006), aro(.308, .006), lim=True); goma = N.mezcla(N.mat('MULTIPLY', hend, N.rango(y, YR_ + .05, YR_ + .06)), goma, (.002, .002, .002))
+        col = N.mezcla(es_llanta, goma, cara)
+        surco = N.mat('MULTIPLY', N.rango(N.mat('ABSOLUTE', N.mat('SINE', N.mat('MULTIPLY', N.mat('SUBTRACT', y, YR_), 105.0))), .0, .28, 1, 0), N.rango(r, .334, .338))
+        col = N.mezcla(surco, col, (.002, .002, .002))
+        rel = N.mat('SUBTRACT', N.mat('ADD', 1.0, N.mat('MULTIPLY', banda, .5)), N.mat('ADD', surco, hend))
+        return dict(color=col, rug=N.rango(es_llanta, 0, 1, .82, .3), metal=N.mat('MULTIPLY', es_llanta, .55), relieve=rel, prof=.006)
+    goma = K.material('rueda', rueda); base = []
+    def t(perfil, mat, seg, nombre, det=A.CERCA, uv=1.0, sv=50):
+        o = K.torno(perfil, (XR_, YR_, ZR_), mat, seg, rot=(-90, 0, 0), nombre=nombre, detalle=det, uv=uv, suave=sv); base.append(o); return o
+    t([(.25,-.095),(R_,-.064),(R_,.064),(.322,.106),(.239,.096),(.226,.108),(.212,.101),(.204,.048),(0,.048)], goma, 28, 'rueda', sv=75, uv=.9)
+    llanta = K.material('llanta', lambda N: dict(color=lin(0xe6e8ec), rug=.26, metal=.6))
+    def cubo(N):
+        x, y, z = N.xyz(N.pos()); dx = N.mat('SUBTRACT', x, XR_); dz = N.mat('SUBTRACT', z, ZR_)
+        r = N.mat('SQRT', N.mat('ADD', N.mat('MULTIPLY', dx, dx), N.mat('MULTIPLY', dz, dz)))
+        ang = N.mat('ARCTAN2', dx, dz); paso = 2*pi/5
+        k = N.mat('SUBTRACT', N.mat('FRACT', N.mat('ADD', N.mat('DIVIDE', ang, paso), .0)), .5)
+        u = N.mat('MULTIPLY', N.mat('MULTIPLY', k, paso), .046); v = N.mat('SUBTRACT', r, .046)
+        d = N.mat('SQRT', N.mat('ADD', N.mat('MULTIPLY', u, u), N.mat('MULTIPLY', v, v)))
+        tuerca = N.rango(d, .009, .012, 1, 0); tapa = N.rango(r, .024, .027, 1, 0); filete = N.rango(N.mat('ABSOLUTE', N.mat('SUBTRACT', r, .0245)), .002, .004, 1, 0)
+        col = N.mezcla(tuerca, lin(0xd9dce1), lin(0x26282c)); col = N.mezcla(tapa, col, lin(0x1d2a48)); col = N.mezcla(filete, col, lin(0xf2f4f6))
+        return dict(color=col, rug=.24, metal=.6)
+    t([(.070,.046),(.062,.095),(.028,.101),(.0,.104)], K.material('cubo', cubo), 12, 'cubo', uv=1.2)
+    for o in base: K.P[o.name]['cop'] += A._copias_rueda()[1:]
+    def pol(rr, a, y): return (XR_ + rr*cos(a), y, ZR_ + rr*sin(a))
+    a = pi/2 + 2*pi*2/5
+    q = [(.048, a + .62), (.213, a + .345), (.213, a + .07), (.058, a + .05)]; m = sum(b for _, b in q)/4
+    V = [pol(rr, b, YR_ + .046) for rr, b in q] + [pol(rr, m + (b - m)*.66, YR_ + (.094 if rr < .1 else .086)) for rr, b in q]
+    F = [(4, 5, 6, 7)] + [(i, (i+1) % 4, (i+1) % 4 + 4, i + 4) for i in range(4)]
+    c3 = sum((Vector(v) for v in V), Vector()) / 8
+    for ic, f in enumerate(F):
+        p0, p1, p2 = (Vector(V[i]) for i in f[:3]); cf = sum((Vector(V[i]) for i in f), Vector()) / 4
+        if (p1 - p0).cross(p2 - p0).dot(cf - c3) < 0: F[ic] = f[::-1]
+    plano = lambda i: Vector((V[i][0], V[i][2]))
+    U = []
+    for f in F:
+        if set(f) == {4, 5, 6, 7}: U.append([tuple(plano(i)) for i in f]); continue
+        arr = [i for i in f if i >= 4]; u_ = (plano(arr[1]) - plano(arr[0])).normalized(); nv = Vector((-u_.y, u_.x))
+        if nv.dot(plano(arr[0]) - sum((plano(i) for i in (4, 5, 6, 7)), Vector((0, 0)))/4) < 0: nv = -nv
+        U.append([tuple(plano(i)) if i >= 4 else tuple(plano(i + 4) + nv*.042) for i in f])
+    o = K.pieza(V, F, llanta, nombre='rayo', uvs=U, detalle=A.CERCA, uv=RAYO_UV, suave=25)
+    C = Matrix.Translation((XR_, 0, ZR_)); Ci = C.inverted()
+    Mx = C @ Matrix.Rotation(-(a - pi/2), 4, 'Y') @ Matrix.Diagonal((-1, 1, 1, 1)) @ Matrix.Rotation(a - pi/2, 4, 'Y') @ Ci
+    cinco = [C @ Matrix.Rotation(2*pi*k/5, 4, 'Y') @ Ci @ S for k in range(5) for S in (Matrix.Identity(4), Mx)]
+    K.P[o.name]['cop'] += [W @ G for W in A._copias_rueda() for G in cinco][1:]
+    for D, det, seg, perfil, uv, nom in (
+            (A.APARTE1, A.MEDIO, 16, [(.27,-.10),(R_,-.064),(R_,.064),(.318,.108),(.234,.100),(0,.086)], .5, 'rueda_media'),
+            (A.APARTE2, A.LEJANO, RUEDA_LEJOS_SEG, [(R_,-.085),(R_,.082),(.245,.108),(0,.09)], .34, 'rueda_lejana')):
+        o = K.torno(perfil, Vector((XR_, YR_, ZR_)) + D, desplazado(K, goma, D), seg, rot=(-90, 0, 0), nombre=nom, detalle=det, uv=uv, suave=50)
+        if nom == 'rueda_lejana': quitar_tapa(o)
+        K.P[o.name]['cop'] = Lugares(W @ Matrix.Translation(-D) for W in A._copias_rueda())
+A.ruedas = ruedas
+RAYO_UV = 1.9; RUEDA_LEJOS_SEG = 10
+
+def quitar_tapa(o):
+    """borra la tapa interior (mira a -Y, pegada al pasarrueda)"""
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table()
+    mal = [f for f in bm.faces if f.normal.y < -.98 and len(f.verts) >= 3]
+    bmesh.ops.delete(bm, geom=mal, context='FACES'); bm.to_mesh(o.data); bm.free()
 
 def modelo(K):
     A.auto(K, patente='AF 915 QT')
