@@ -19,12 +19,12 @@ def modelo(K):
         for a_, b_ in cont(d): V.append((a_, b_, zb + h)); U.append((a_ * EX + .5, b_ * EX + .35))
     cp = [tuple(range(ns))] + [(i * ns + q, (i + 1) * ns + q, (i + 1) * ns + (q + 1) % ns, i * ns + (q + 1) % ns) for i in range(len(perfil) - 1) for q in range(ns)]
     cp.append(tuple((len(perfil) - 1) * ns + q for q in range(ns))[::-1])
-    UF = [[U[i] for i in f] for f in cp]; UF[-1] = [(u + 2.2, v) for u, v in UF[-1]]   # cara de abajo: isla aparte
+    UF = [[U[i] for i in f] for f in cp]; UF[-1] = [(2.2 + (u - .5) * .35, (v - .35) * .35) for u, v in UF[-1]]   # cara de abajo: isla aparte
     K.pieza(V, cp, tapa, uvs=UF, suave=50, nombre='tapa', uv=1.3)
 
     # patas torneadas: levemente cónicas, hombro redondeado abajo
     pf = [(.0235, .006), (.0275, .0105), (.0350, .22), (.0390, zb + .002)]
-    pata = K.torno(pf, (XL, YL, 0), clara, seg=10, nombre='pata', uv=2.6)
+    pata = K.torno(pf, (XL, YL, 0), clara, seg=10, nombre='pata', uv=3.2)
     K.copias(pata, [((-2 * XL, 0, 0), 0), ((0, -2 * YL, 0), 0), ((-2 * XL, -2 * YL, 0), 0)])
     # regatón de goma
     r1 = K.cil(.0245, .0064, (XL, YL, 0), goma, 'Z', 8, b=0, nombre='regaton', uv=.5, detalle=0)
