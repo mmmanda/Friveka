@@ -319,12 +319,12 @@ DORSOS = {cajas_cereal: dorso_cereal, cajas_gall: dorso_gall, cajas_te: dorso_te
 # ====================================================== geometría ======================================================
 C = .0016                      # canto doblado del cartón
 KS, KT_ = .65, .75
-KD = .6                        # densidad de textura del dorso respecto del frente (solo las cajas de atrás)             # densidad de textura de costados y tapa respecto del frente
+KD = .65                        # densidad de textura del dorso respecto del frente (solo las cajas de atrás)             # densidad de textura de costados y tapa respecto del frente
 
 class Envase:
     """una caja: desplegado (costado izq · frente · costado der, tapa arriba del frente) + material + mallas"""
-    def __init__(s, K, nom, ft, diseno, w, h, d, ventana=None):
-        s.K = K; s.nom = nom; s.w, s.h, s.d = w, h, d; s.D = d - C; s.ventana = ventana
+    def __init__(s, K, nom, ft, diseno, w, h, d, ventana=None, uvf=1.):
+        s.uvf = uvf; s.K = K; s.nom = nom; s.w, s.h, s.d = w, h, d; s.D = d - C; s.ventana = ventana
         f, lado, tapa, liso = diseno(ft, w * 1000, h * 1000, d * 1000); dors = DORSOS[diseno](ft, w * 1000, h * 1000, d * 1000)
         s.W, s.H = w + 2 * s.D, 2 * h + s.D       # desplegado: tapa y frente arriba, el dorso abajo del frente
         net = Image.new('RGB', (int(round(s.W * E)), int(round(s.H * E))), liso); ex = Image.new('RGB', net.size, (0, 128, 0))
@@ -368,7 +368,7 @@ class Envase:
 
     def frente(s, x, yf, z):
         """caja entera (canto doblado alrededor del frente), con el frente en y = yf"""
-        w, h, d = s.w, s.h, s.d; B = ({}, [], [], [], []); y0, y1, y2 = -d / 2, -d / 2 + C, d / 2; a, c = w / 2, w / 2 - C; hc = h - C
+        w, h, d = s.w, s.h, s.d; B = ({}, [], [], [], []); y0, y1, y2 = -d / 2, -d / 2 + C, d / 2; a, c = w / 2, w / 2 - C
         def panel(q, pan, ref):
             uvm, net = [], []
             for X, Y, Z in q:
@@ -376,21 +376,15 @@ class Envase:
                 if pan == 'f': n_ = (u, v); m = n_
                 elif pan == 't': n_ = (u, h + b); m = (u, h + b * KT_)
                 elif pan == 'd': n_ = (w + b, Z); m = (w + b * KS, Z)
-                else: n_ = (-b, Z); m = (-b * KS, Z)
+                elif pan == 'i': n_ = (-b, Z); m = (-b * KS, Z)
+                else: n_ = (.001, h + s.D * .9); m = (.7 + u * .06, Z * .06)
                 uvm.append(m); net.append(n_)
             s._cara(B, q, uvm, net, ref)
-        F4 = [(-c, y0, C), (c, y0, C), (c, y0, hc), (-c, y0, hc)]                 # borde plano del frente
-        R6 = [(-a, y1, 0), (a, y1, 0), (a, y1, hc), (c, y1, h), (-c, y1, h), (-a, y1, hc)]   # contorno donde dobla el cartón (con el canto de arriba biselado)
-        K4 = [(-a, y2, 0), (a, y2, 0), (a, y2, hc), (-a, y2, hc)]
-        R4 = [R6[0], R6[1], R6[2], R6[5]]
-        for i, ref in enumerate(((0, -1, -1), (1, -1, 0), None, (-1, -1, 0))):
-            j = (i + 1) % 4
-            if i == 2: panel([F4[2], F4[3], R6[4], R6[3]], 'f', (0, -1, 1))                  # faja de arriba
-            else: panel([F4[i], F4[j], R4[j], R4[i]], 'f', ref)
-        panel([F4[2], R6[3], R6[2]], 'f', (1, -1, 1)); panel([F4[3], R6[5], R6[4]], 'f', (-1, -1, 1))   # esquinas de arriba
-        panel([R6[4], R6[3], (c, y2, h), (-c, y2, h)], 't', (0, 0, 1))                    # tapa
-        panel([R6[3], R6[2], K4[2], (c, y2, h)], 't', (1, 0, 1)); panel([R6[5], R6[4], (-c, y2, h), K4[3]], 't', (-1, 0, 1))    # cantos biselados tapa–costado
-        panel([R6[1], K4[1], K4[2], R6[2]], 'd', (1, 0, 0)); panel([R6[0], R6[5], K4[3], K4[0]], 'i', (-1, 0, 0))
+        F4 = [(-c, y0, C), (c, y0, C), (c, y0, h - C), (-c, y0, h - C)]           # borde plano del frente
+        R4 = [(-a, y1, 0), (a, y1, 0), (a, y1, h), (-a, y1, h)]                   # contorno donde dobla el cartón
+        K4 = [(-a, y2, 0), (a, y2, 0), (a, y2, h), (-a, y2, h)]
+        for i, ref in enumerate(((0, -1, -1), (1, -1, 0), (0, -1, 1), (-1, -1, 0))): j = (i + 1) % 4; panel([F4[i], F4[j], R4[j], R4[i]], 'f', ref)
+        panel([R4[3], R4[2], K4[2], K4[3]], 't', (0, 0, 1)); panel([R4[1], K4[1], K4[2], R4[2]], 'd', (1, 0, 0)); panel([R4[0], R4[3], K4[3], K4[0]], 'i', (-1, 0, 0))
         if s.ventana:
             x0, v0, x1, v1, r = (q_ / 1000 for q_ in s.ventana)
             aro = lambda g, y: [(px_ - a, y, pz_) for px_, pz_ in rrect(x1 - x0 - 2 * g, v1 - v0 - 2 * g, r - g, 3, (x0 + x1) / 2, h - (v0 + v1) / 2)]
@@ -399,7 +393,7 @@ class Envase:
             for i in range(n): j = (i + 1) % n; panel([fuera[i], fuera[j], dentro[j], dentro[i]], 'f', (0, -1, 0))
             panel(dentro, 'f', (0, -1, 0))
         else: panel(F4, 'f', (0, -1, 0))
-        return s.K.pieza(B[1], B[2], s.mat, (x, yf + d / 2, z), nombre=s.nom, suave=50, uvs=B[3], cartel=B[4])
+        return s.K.pieza(B[1], B[2], s.mat, (x, yf + d / 2, z), nombre=s.nom, suave=50, uvs=B[3], cartel=B[4], uv=s.uvf)
 
     def atras(s, x, yf, z, det=1):
         """una caja de atrás (sin detalle: tapa, costados, frente y fondo); se repite con K.copias y comparte textura"""
@@ -407,15 +401,17 @@ class Envase:
         def cara(q, uvm, net, ref): s._cara(B, q, uvm, net, ref)
         b = lambda Y: (Y - y0) / d * D
         tapa = lambda T: cara(T, [((p[0] + a) * .5, b(p[1]) * .5) for p in T], [(p[0] + a, s.h + b(p[1])) for p in T], (0, 0, 1))
-        tapa([(-c, y0, h), (c, y0, h), (c, y2, h), (-c, y2, h)]); tapa([(c, y0, h), (a, y0, hc), (a, y2, hc), (c, y2, h)]); tapa([(-a, y0, hc), (-c, y0, h), (-c, y2, h), (-a, y2, hc)])
+        tapa([(-c, y0, h), (c, y0, h), (c, y2, h), (-c, y2, h)])
         for sx in (-1, 1):
             q = [(sx * a, y0, 0), (sx * a, y2, 0), (sx * a, y2, hc), (sx * a, y0, hc)]
             cara(q, [(1 + sx * .2 + b(p[1]) * .3, p[2] * .3) for p in q], [(w + b(p[1]) if sx > 0 else -b(p[1]), p[2]) for p in q], (sx, 0, 0))
-        q = [(-a, y0, 0), (a, y0, 0), (a, y0, hc), (c, y0, h), (-c, y0, h), (-a, y0, hc)]       # frente (casi siempre tapado)
+            q = [(sx * a, y0, hc), (sx * a, y2, hc), (sx * c, y2, h), (sx * c, y0, h)]      # canto biselado, continuo con el costado
+            cara(q, [(1 + sx * .2 + b(p[1]) * .3, p[2] * .3) for p in q], [(w + b(p[1]) if sx > 0 else -b(p[1]), p[2]) for p in q], (sx, 0, 1))
+        q = [(-a, y0, 0), (a, y0, 0), (a, y0, h), (-a, y0, h)]       # frente (casi siempre tapado)
         cara(q, [(1.8 + p[0] * .1, p[2] * .1) for p in q], [(p[0] + a, p[2]) for p in q], (0, -1, 0))
-        q = [(-a, y2, 0), (a, y2, 0), (a, y2, hc), (c, y2, h), (-c, y2, h), (-a, y2, hc)]       # dorso: lo que se ve desde atrás de la góndola
+        q = [(-a, y2, 0), (a, y2, 0), (a, y2, h), (-a, y2, h)]       # dorso: lo que se ve desde atrás de la góndola
         cara(q, [(3 - p[0] * KD, p[2] * KD) for p in q], [(a - p[0], p[2] - s.h) for p in q], (0, 1, 0))
-        return s.K.pieza(B[1], B[2], s.mat, (x, yf + d / 2, z), nombre=s.nom + '_atras', suave=50, uvs=B[3], cartel=B[4], detalle=det, uv=.42)
+        return s.K.pieza(B[1], B[2], s.mat, (x, yf + d / 2, z), nombre=s.nom + '_atras', suave=50, uvs=B[3], cartel=B[4], detalle=det, uv=.5)
 
 def donde(orig, nuevo, rz=0):
     """(desplazamiento, giro) para K.copias: lleva la caja centrada en orig a nuevo, girada rz sobre sí misma"""
@@ -429,7 +425,7 @@ def modelo(K):
         if not os.path.exists(ft[nom]): fn(ft[nom])
     YF = -.145
     cer = Envase(K, 'cereal', ft, cajas_cereal, .205, .330, .072)
-    gal = Envase(K, 'gall', ft, cajas_gall, .148, .215, .070)
+    gal = Envase(K, 'gall', ft, cajas_gall, .148, .215, .070, uvf=1.12)
     te = Envase(K, 'te', ft, cajas_te, .135, .085, .070)
     fid = Envase(K, 'fideos', ft, cajas_fideos, .125, .245, .062, ventana=VENT)
 
