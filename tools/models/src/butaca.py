@@ -23,7 +23,13 @@ def acolchado(K, mat, w, t, L, canales, bulto, R, rc=.03, nombre='acol', coron=.
     return K.loft(aros, mat, nombre=nombre, suave=80, **kw)
 
 def modelo(K):
-    tela = K.tela(0xb2232a, trama=420, arrugas=.3)
+    def ftela(N):
+        a = lin(0xb2232a); v = N.coord(); w1 = N.onda(26, 'X', .5, 1, v); w2 = N.onda(26, 'Z', .5, 1, v); w3 = N.onda(26, 'Y', .5, 1, v)
+        w = N.mat('MULTIPLY', N.mat('ADD', N.mat('ADD', w1, w2), w3), .333); m = N.ruido(38, 3, .5); ar = N.ruido(7, 2, .5)
+        col = N.mezcla(N.rango(w, .25, .75, .16, 0), a, mezcla(a, (0, 0, 0), .5)); col = N.mezcla(N.rango(m, .3, .7, 0, .07), col, mezcla(a, (1, 1, 1), .2))
+        return dict(color=col, rug=.9, relieve=N.mat('ADD', N.mat('MULTIPLY', w, .3), N.mat('MULTIPLY', ar, .25)), prof=.0016)
+    tela = K.material('telabutaca', ftela)
+    hilo = K.liso(0x3e0a0e, rug=.9)
     negro = K.pintura(0x1f2124, brillo=.35, desgaste=.5)
     plast = K.plastico(0x1f2124, brillo=.4)
 
@@ -44,6 +50,7 @@ def modelo(K):
     # ---------- estructura bajo el asiento y trasera ----------
     K.caja((.84, .40, .14), (0, -.02, .35), negro, r=.008, n=1, nombre='bastidor', detalle=1)
     K.caja((.90, .03, .46), (0, .42, .30), tela, r=.008, n=1, nombre='faldon', detalle=1)
+    K.caja((.80, .07, .20), (0, .245, .47), tela, r=0, rot=(-9, 0, 0), nombre='relleno')
     for s in (-1, 1):
         K.cil(.016, .05, (s * .425, -.02, .44), negro, eje='X', seg=10, nombre='bisagra', detalle=1)
 
@@ -51,9 +58,9 @@ def modelo(K):
     acolchado(K, tela, .86, .10, .58, 1, .020, .04, rc=.04, nombre='asiento', coron=.35, angs=(0, 40, 75, 90), ca=3, en=(0, -.40, .484), rot=(-90 + 2.5, 0, 0), uv=1.2)
 
     # ---------- respaldo inclinado con tres paños ----------
-    acolchado(K, tela, .86, .13, .625, 3, .030, .045, rc=.04, nombre='respaldo', coron=.15, ca=3, angs=(0, 30, 60, 90), en=(0, .30, .578), rot=(-9, 0, 0), uv=1.3)
+    acolchado(K, tela, .86, .13, .625, 3, .036, .045, rc=.04, nombre='respaldo', coron=.15, ca=3, angs=(0, 30, 60, 90), en=(0, .30, .578), rot=(-9, 0, 0), uv=1.3)
     for x in (-.1433, .1433):   # costuras hundidas entre paños, sobre el valle del respaldo
-        c = K.caja((.008, .007, .46), (x, .2833, .8944), negro, r=0, rot=(-9, 0, 0), nombre='costura', detalle=0); K.solo_relieve(c)
+        c = K.caja((.012, .009, .48), (x, .2833, .8944), hilo, r=0, rot=(-9, 0, 0), nombre='costura', detalle=0); K.solo_relieve(c)
     im = Image.new('RGB', (256, 128), (205, 165, 80)); d = ImageDraw.Draw(im); f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 78)
     d.rectangle((6, 6, 249, 121), outline=(110, 80, 30), width=6); d.text((128, 64), 'F 12', fill=(60, 40, 15), font=f, anchor='mm')
     K.cartel(im, .08, .04, (0, .442, 1.02), rot=(-9, 0, 180), nombre='chapita', detalle=0)
