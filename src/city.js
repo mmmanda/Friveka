@@ -76,9 +76,9 @@ function roadGrid(roads) {
   let rid = 0; for (const [cls, w, , flat] of roads) { rid++; if (cls === 'river' || cls === 'footway' || cls === 'path' || cls === 'track') continue;
     for (let i = 0; i < flat.length - 2; i += 2) { const ax = flat[i], az = flat[i + 1], bx = flat[i + 2], bz = flat[i + 3], L = Math.hypot(bx - ax, bz - az) || 1; const s = { id: rid, ax, az, bx, bz, hw: w / 2, tx: (bx - ax) / L, tz: (bz - az) / L };
       const r = w / 2 + 4; for (let gx = Math.floor((Math.min(ax, bx) - r) / G); gx <= Math.floor((Math.max(ax, bx) + r) / G); gx++) for (let gy = Math.floor((Math.min(az, bz) - r) / G); gy <= Math.floor((Math.max(az, bz) + r) / G); gy++) { const k = gx + ',' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(s); } } }
-  return { G, grid };
+  return { G, grid, cw: [] };
 }
-function blockedAt(rg, x, z, tx, tz, id, par) { // x,z: punto de la vereda/línea; bloquea si cae dentro de la calzada de OTRA calle
+function blockedAt(rg, x, z, tx, tz, id, par) { if (!par && rg.cw.length) for (const c of rg.cw) { const ex = x - c.x, ez = z - c.z; if (ex * ex + ez * ez > c.r2) continue; const a = ex * c.dx + ez * c.dz, b = ex * -c.dz + ez * c.dx; if (Math.abs(a) < c.hl && Math.abs(b) < c.hw) return true; }  // x,z: punto de la vereda/línea; bloquea si cae dentro de la calzada de OTRA calle
   const list = rg.grid.get(Math.floor(x / rg.G) + ',' + Math.floor(z / rg.G)); if (!list) return false;
   for (const s of list) { if (s.id === id) continue; const parl = !par && Math.abs(tx * s.tx + tz * s.tz) > 0.8; const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz; const u = L ? ((x - s.ax) * dx + (z - s.az) * dz) / L : 0; if (u < 0 || u > 1) continue; if (Math.hypot(x - s.ax - u * dx, z - s.az - u * dz) < s.hw + (par ? -0.2 : parl ? -0.3 : 0.35)) return true; }
   return false;
@@ -145,6 +145,9 @@ export function buildTile(data) {
   // calles
   const byRoad = {}, walks = [], curbs = [], lineWs = [], lineYs = [];
   const rg = roadGrid(data.r);
+  // pasos peatonales (mismas posiciones que props.js): las veredas se cortan para que no los tapen
+  for (const [x, z, st] of (data.x || [])) { const [s1, s2] = st, d1 = [s1[1], s1[2]], d2 = [s2[1], s2[2]], w1 = s1[4], w2 = s2[4], sin = Math.abs(d1[0] * d2[1] - d1[1] * d2[0]); if (sin < 0.3 || Math.min(w1, w2) < 6) continue;
+    for (const [d, wOther, w] of [[d1, w2, w1], [d2, w1, w2]]) for (const a of [1, -1]) { const t = (wOther / 2) / sin + 3.2, cx = x + a * d[0] * t, cz = z + a * d[1] * t, m = Math.floor((w - 1.4) / 1.2 / 2), hl = 1.6 + 0.9, hw = m * 1.2 + 0.3 + 0.9; if (!onRoadRG(rg, cx, cz)) continue; rg.cw.push({ x: cx, z: cz, dx: d[0], dz: d[1], hl, hw, r2: (hl + hw) ** 2 }); } }
   let rid = 0; for (const [cls, w, name, flat] of data.r) { rid++;
     if (/^Estacionamiento/i.test(name || '')) { // playa de estacionamiento: asfalto ancho con cocheras marcadas, sin veredas
       (byRoad.service ||= []).push(ribbon(flat, 17, 0.09)); (byRoad[cls] ||= []).push(ribbon(flat, w, 0.1));

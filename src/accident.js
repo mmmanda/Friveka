@@ -27,7 +27,7 @@ export function createAccident(G) {
   A.pending = null;
   // ---- estados ----
   function faint(rep) {
-    if (A.state) return; A.state = 'down'; A.t = 0; A.rep = rep; A.amb = null; G.forceExit(); G.AU.sfx.crash(1);
+    if (A.state) return; A.state = 'down'; A.t = 0; A.rep = rep; A.amb = null; G.forceExit(); A.pos = [G.player.x, G.player.z]; G.AU.sfx.crash(1);
     ov.style.opacity = '0.9'; ov.style.transition = 'opacity 1.2s'; G.toast('😵 ¡Quedaste desmayado!');
   }
   function spawnAmb() {
@@ -47,7 +47,7 @@ export function createAccident(G) {
   A.update = (dt) => {
     A.cool = Math.max(0, A.cool - dt);
     if (A.state === 'down') {
-      A.t += dt; G.player.pitch = 1.2; G.player.y = Math.min(G.player.y, 0.5); const left = A.T - A.t;
+      A.t += dt; if (A.pos) { G.player.x = A.pos[0]; G.player.z = A.pos[1]; } G.player.pitch = 1.2; G.player.y = Math.min(G.player.y, 0.5); const left = A.T - A.t;
       ov.innerHTML = `<div>😵 Estás inconsciente…</div><div style="font-size:16px;opacity:.85;margin-top:10px">🚑 Ambulancia en camino · ${fmtT(left)}</div>`;
       if (!A.amb && left <= 0) { spawnAmb(); G.AU.sfx.alert(); G.toast('🚑 Llegó la ambulancia…'); ov.style.opacity = '0.55'; }
       if (A.amb) { const a = A.amb, dx = G.player.x - a.x, dz = G.player.z - a.z, d = Math.hypot(dx, dz); a.t += dt; a.h = Math.atan2(-dz, dx); const v = Math.min(30, 8 + d * 0.5); if (d > 4) { a.x += dx / d * v * dt; a.z += dz / d * v * dt; } else { A.state = 'carry'; A.t = 0; ov.style.transition = 'opacity .6s'; ov.style.opacity = '1'; }

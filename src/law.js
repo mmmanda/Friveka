@@ -33,11 +33,12 @@ export function createLaw(G) {
   L.clear = (msg) => { L.wanted = false; L.strikes = 0; for (const c of L.cars) G.scene.remove(c.mesh); L.cars.length = 0; G.siren(0); G.hud(''); if (msg) G.toast(msg); };
   L.check = (dt, car, p) => { // p: {x,z,v (m/s con signo),h}
     L.cool = Math.max(0, L.cool - dt); if (G.mode() !== 'manual') return; const q = roadQuery(G.tiles, G.T, p.x, p.z); if (!q || q.park) return; const kmh = Math.abs(p.v) * 3.6, tm = L.tm;
-    const hx = Math.cos(p.h), hz = -Math.sin(p.h), dot = hx * q.dx + hz * q.dz, onRoad = q.e < 0.4;
+    const rta = /^Ruta /i.test(q.name || ''); // rutas: dos manos, sin veredas; los bordes y las curvas del trazado se toleran más
+    const hx = Math.cos(p.h), hz = -Math.sin(p.h), dot = hx * q.dx + hz * q.dz, onRoad = q.e < (rta ? 1.2 : 0.4);
     const lim = speedLimit(q.cls, q.name); tm.sp = onRoad && kmh > lim * 1.12 + 3 ? tm.sp + dt : Math.max(0, tm.sp - dt); if (tm.sp > 1.6) { L.infraction(`Exceso de velocidad (máx. ${lim} km/h)`); tm.sp = 0; }
-    tm.ww = onRoad && q.n === 1 && q.ow !== 0 && dot * q.ow < -0.8 && kmh > 8 && p.v > 0 ? tm.ww + dt : 0; if (tm.ww > 1) { L.infraction('Circular a contramano'); tm.ww = 0; }
-    tm.off = q.e > 0.4 && kmh > 8 ? tm.off + dt : 0; if (tm.off > 1.2) { L.infraction('Circular fuera de la calzada'); tm.off = 0; }
-    if (onRoad && q.n === 1 && q.ow === 0 && Math.abs(dot) > 0.7 && kmh > 8 && p.v > 0) { const rx = -hz, rz = hx, lat = (p.x - q.cx) * rx + (p.z - q.cz) * rz; if (lat < -0.4) { tm.ln += dt; const lim2 = q.w >= 10 ? 1.2 : 5; if (tm.ln > lim2) { L.infraction(q.w >= 10 ? 'Invadir el carril contrario' : 'Rebase indebido'); tm.ln = 0; } } else tm.ln = Math.max(0, tm.ln - dt); } else tm.ln = 0;
+    tm.ww = !rta && onRoad && q.n === 1 && q.ow !== 0 && dot * q.ow < -0.8 && kmh > 8 && p.v > 0 ? tm.ww + dt : 0; if (tm.ww > 1) { L.infraction('Circular a contramano'); tm.ww = 0; }
+    tm.off = q.e > (rta ? 2.5 : 0.4) && kmh > 8 ? tm.off + dt : 0; if (tm.off > 1.2) { L.infraction('Circular fuera de la calzada'); tm.off = 0; }
+    if (!rta && onRoad && q.n === 1 && q.ow === 0 && Math.abs(dot) > 0.7 && kmh > 8 && p.v > 0) { const rx = -hz, rz = hx, lat = (p.x - q.cx) * rx + (p.z - q.cz) * rz; if (lat < -0.4) { tm.ln += dt; const lim2 = q.w >= 10 ? 1.2 : 5; if (tm.ln > lim2) { L.infraction(q.w >= 10 ? 'Invadir el carril contrario' : 'Rebase indebido'); tm.ln = 0; } } else tm.ln = Math.max(0, tm.ln - dt); } else tm.ln = 0;
   };
   L.update = (dt, tx, tz, tv, inCar) => {
     if (!L.wanted && L.strikes > 0) { L.strikeT -= dt; if (L.strikeT <= 0) L.strikes = 0; }

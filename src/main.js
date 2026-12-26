@@ -109,7 +109,7 @@ function strangerCar(hit) { const c = hit.c;
 function spawnOwn(k, col, x, z, h) { const g = makeCar(k, col); scene.add(g); const car = { x, z, h, k, col, mesh: g, v: 0, len: CAR_LEN[k], cond: 100, own: true }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); return car; }
 function toggleCar() { if (!started || intro) return; if (!drive && APT.interact()) return; if (drive && drive.passenger) { if (Math.abs(drive.car.v) > 1) { toast('🚖 Esperá a que el auto frene para bajarte.'); return; } UB.passengerExit(); exitCar(); $('speedo').classList.add('hidden'); return; } if (!drive && boardUber()) return; if (drive) exitCar(); else if (S.banUntil > Date.now()) { const r = Math.ceil((S.banUntil - Date.now()) / 1000); toast(`🚫 Estás inhabilitado para usar autos: faltan ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`); } else { const hit = carsNear(player.x, player.z, window.FRIVEKA_VR ? 14 : 4.5); if (hit && hit.mine && hit.c.broken) toast('🔧 Ese auto está roto por el desgaste.'); else if (hit && hit.mine) enterCar(hit); else if (hit) strangerCar(hit); else toast(window.FRIVEKA_VR ? 'No hay autos cerca (menos de 14 m). Acercate y apretá B.' : 'No hay autos cerca. Acercate a uno y tocá Subir (E).'); } }
 function carHit(c, x, z) { const fx = Math.cos(c.h), fz = -Math.sin(c.h), sx = Math.sin(c.h), sz = Math.cos(c.h), L = c.len * 0.95;
-  for (const [a, b] of [[0, 0], [L, 0], [-L, 0], [L, 0.85], [L, -0.85], [-L, 0.85], [-L, -0.85]]) { const px = x + fx * a + sx * b, pz = z + fz * a + sz * b; if (blocked(px, pz, 0)) return true; if (waterAt(px, pz)) { hitObj = null; return true; } }
+  for (const [a, b] of [[0, 0], [L, 0], [-L, 0], [L, 0.85], [L, -0.85], [-L, 0.85], [-L, -0.85]]) { const px = x + fx * a + sx * b, pz = z + fz * a + sz * b; if (blocked(px, pz, 0)) return true; if (waterHit(px, pz)) { hitObj = null; return true; } }
   return false; }
 let turnAcc = 0, turnT = 0; const blinkRecent = { '-1': 0, '1': 0 };
 let blink = 0, blinkH = 0, blinkT = 0, blinkOn = false, shakeT = 0, shakeA = 0, lawMsgT = 0, crashCd = 0;
@@ -145,7 +145,9 @@ function driveStep(dt) { const c = drive.car; lawMsgT -= dt; crashCd -= dt;
     if (!q) return ['Solo se puede circular por la calle', 99];
     if (q.park && q.e < 6) return null; // estacionamiento: se puede circular y estacionar en toda la playa
     if (q.n >= 2) return null; // cruces y calzadas anchas: sin restricciones
-    if (q.e > 1.5) return ['No se puede subir a la vereda (modo automático)', q.e];
+    const rta = /^Ruta /i.test(q.name || '');
+    if (q.e > (rta ? 3 : 1.5)) return ['No se puede subir a la vereda (modo automático)', q.e];
+    if (rta) return null; // rutas: dos manos y sin carriles marcados en el trazado
     const dot = (Math.cos(c.h) * q.dx - Math.sin(c.h) * q.dz) * Math.sign(v || 1);
     if (q.e < 0.4 && q.ow !== 0 && dot * q.ow < -0.8 && Math.abs(v) > 0.5) return ['Calle de sentido único: no se puede ir a contramano', 1];
     if (q.e < 0.4 && q.ow === 0 && q.w >= 10 && v > 0.5 && Math.abs(dot) > 0.7) { const lat = laneLat(q, x, z, c.h); if (lat < -1.2) return ['Mantenete en tu carril (modo automático)', -lat]; }
@@ -175,7 +177,7 @@ function driveCam(dt) { const c = drive.car; let dh = c.h - drive.camH; dh -= Ma
 // ---- jugador ----
 const player = { x: 300, y: 1.7, z: 200, yaw: 0.6, pitch: 0, fly: false, flyH: 120, vy: 0 };
 let flySpeed = 90; const keys = {}; let intro = true; let hideUI = false;
-const law = createLaw({ tiles, T, scene, makeCar, blocked: (x, z, f) => blocked(x, z, f, true), waterAt, toast, sfx: AU.sfx, siren: AU.siren, hud: t => { const e = $('wanted'); e.textContent = t; e.classList.toggle('hidden', !t); }, mode: () => S.law, onBust });
+const law = createLaw({ tiles, T, scene, makeCar, blocked: (x, z, f) => blocked(x, z, f, true), waterAt: waterHit, toast, sfx: AU.sfx, siren: AU.siren, hud: t => { const e = $('wanted'); e.textContent = t; e.classList.toggle('hidden', !t); }, mode: () => S.law, onBust });
 function onBust() { law.clear(); AU.sfx.bust(); if (drive && drive.passenger) { try { UB.passengerExit(); } catch (e) { drive = null; document.body.classList.remove('driving'); } } else if (drive) exitCar(); S.banUntil = Date.now() + 180000; save(); toast('🚔 ¡Te atraparon! No podés usar autos durante 3 minutos'); }
 const PLACES = [];
 const HOME = [{ n: 'Capital (centro)', x: 965, z: 320, yaw: 0.6 }];
@@ -203,6 +205,9 @@ function tp(p) { player.x = p.x; player.z = p.z; player.yaw = p.yaw ?? player.ya
 canvas.addEventListener('click', () => { if (!touchMode && started && !intro && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
 addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { player.yaw -= e.movementX * 0.0022; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.0022)); } });
 function waterAt(x, z) { return waterBed(x, z) !== 0; }
+// puente: sobre una calle de autos el agua no frena ni hunde (rutas que cruzan lagos y arroyos)
+function onBridge(x, z) { const q = roadQuery(tiles, T, x, z); return !!q && !q.park && q.e < 0.3; }
+function waterHit(x, z) { return waterAt(x, z) && !onBridge(x, z); }
 function waterBed(x, z) {
   const ci = Math.floor(x / T), cj = Math.floor(z / T); const t = tiles.get(ci + '_' + cj); if (!t) return 0;
   if (!t.water) { t.water = []; for (const a of t.data.a) if (a[1] === 'water') t.water.push(a[2]); t.rivers = t.data.r.filter(r => r[0] === 'river'); }
@@ -489,7 +494,7 @@ function loop() {
   } else if (drive) { if (drive.passenger) { player.x = drive.car.x; player.z = drive.car.z; player.y = 1.7; const sp = $('speedo'); sp.classList.remove('hidden'); sp.textContent = Math.round(Math.abs(drive.car.v) * 3.6) + ' km/h · Uber'; } else driveStep(dt); } else {
     let fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
     fw = Math.max(-1, Math.min(1, fw)); st = Math.max(-1, Math.min(1, st)); if (ACC.down()) { fw = 0; st = 0; keys.Space = false; }
-    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const bed = player.fly ? 0 : waterBed(player.x, player.z), wat = bed !== 0; if (wat && !player.swim) { AU.sfx.splash(); } player.swim = wat; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (wat ? (run ? 4.2 : 2.6) : crouch ? 2.2 : run ? 14 : 5.5) * speedMul();
+    const run = keys.ShiftLeft || keys.ShiftRight || runBtn; const crouch = !player.fly && (keys.KeyC || downBtn); player.crouch = crouch; const bed = player.fly ? 0 : waterBed(player.x, player.z), wat = bed !== 0 && !onBridge(player.x, player.z); if (wat && !player.swim) { AU.sfx.splash(); } player.swim = wat; const sp = player.fly ? flySpeed * (run ? 4 : 1) : (wat ? (run ? 4.2 : 2.6) : crouch ? 2.2 : run ? 14 : 5.5) * speedMul();
     player.running = !player.fly && run && (fw || st) && !crouch && !wat; player.moving = !!(fw || st);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const L = Math.hypot(dx, dz) || 1;
     if (fw || st) { if (player.fly || wat) { const cp = Math.cos(player.pitch), uw3 = wat && player.y < 0.9; const k3 = uw3 ? cp : player.fly ? cp : 1; const fx = -sy * k3 * fw, fz = -cy * k3 * fw, fy = Math.sin(player.pitch) * fw; const mx = (fx + cy * st) * sp * dt, mz = (fz - sy * st) * sp * dt; if (player.fly) { player.x += mx; player.z += mz; player.y += fy * sp * dt; } else { const feet = player.y - 1.7; walkMove(mx, mz, feet); if (uw3 || fy > 0.2) player.vyIn = fy * sp; } } else { const feet = player.y - 1.7; const mx = dx / L * sp * dt, mz = dz / L * sp * dt; walkMove(mx, mz, feet); } }
@@ -534,7 +539,7 @@ loadManifest().then(async () => {
   wantTiles(965, 320, 2); while (queue.length || pending.size) { await pump(); await new Promise(r => setTimeout(r, 0)); }
   $('load').textContent = `${tiles.size} sectores cargados`; $('goTxt').textContent = 'Explorar'; $('go').disabled = false; updatePlace();
 });
-const ACC = createAccident({ tiles, T, scene, makeCar, player, law, roadQuery, speedLimit, toast, pay, earn, ask, fmtMoney, addInfraction, ECO, AU, nearestStreet, frame: 0, getDrive: () => drive, intro: () => intro, forceExit: () => { if (drive) { if (drive.passenger) { drive = null; document.body.classList.remove('driving'); } else exitCar(); } } });
+const ACC = createAccident({ tiles, T, scene, makeCar, player, law, roadQuery, speedLimit, toast, pay, earn, ask, fmtMoney, addInfraction, ECO, AU, nearestStreet, frame: 0, getDrive: () => drive, intro: () => intro, forceExit: () => { if (drive) { if (drive.car) { drive.car.v = 0; if (drive.car.steer !== undefined) drive.car.steer = 0; } if (drive.passenger) { drive = null; document.body.classList.remove('driving'); } else exitCar(); } } });
 window.__acc = ACC;
 const APT = createHome({ tiles, T, scene, player, toast, ECO, started: () => started && !intro, save: () => saveEco() }); window.__home = APT;
 // tutorial inicial (una sola vez)
