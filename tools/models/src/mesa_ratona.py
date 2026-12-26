@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 HT = .385                       # cara superior de la tapa
 GT = .036                       # grueso de la tapa
 C_MAD = 0x6b4a2f
+MX, MY = .20, -.06             # posición del mate
 
 
 def veta(K, eje, tablas=False, contera=False):
@@ -19,15 +20,23 @@ def veta(K, eje, tablas=False, contera=False):
             q = N.n('VectorMath', operation='ADD'); N.put(q.inputs[0], v); N.put(q.inputs[1], N.vec(N.mat('MULTIPLY', t, 31), N.mat('MULTIPLY', t, 57), 0)); v = q.outputs[0]
         g = N.ruido(1.0, 2, .5, 1.1, v); an = N.mat('FRACT', N.mat('MULTIPLY', g, 8))
         col = N.rampa(an, [(0, mezcla(a, (0, 0, 0), .10)), (.45, mezcla(a, (1, .78, .5), .10)), (.70, a), (.86, mezcla(a, (0, 0, 0), .34)), (1, mezcla(a, (0, 0, 0), .10))])
-        col = N.mezcla(N.rango(N.ruido(.5, 3, .6, .5, v), .35, .68, 0, .5), col, mezcla(a, (0, 0, 0), .32))
+        col = N.mezcla(N.rango(N.ruido(.5, 3, .6, .5, v), .35, .68, 0, .3), col, mezcla(a, (0, 0, 0), .28))
+        col = N.mezcla(N.rango(N.ruido(4.5, 3, .6, .3, v), .52, .68, 0, .45), col, mezcla(a, (0, 0, 0), .42))   # fibra fina
         if tablas:
             col = N.mezcla(N.rango(t, 0, 1, 0, .6), col, mezcla(a, (1, .76, .48), .16))
             junta = N.mat('LESS_THAN', N.mat('ABSOLUTE', N.mat('SUBTRACT', N.mat('FRACT', yb), .5)), .485)
             col = N.mezcla(N.mat('SUBTRACT', 1.0, junta), col, mezcla(a, (0, 0, 0), .5))
-        col = N.mezcla(N.mat('MULTIPLY', N.borde(.006), .35), col, mezcla(a, (1, .82, .58), .30))  # uso en los cantos
+        col = N.mezcla(N.mat('MULTIPLY', N.borde(.005), .22), col, mezcla(a, (1, .74, .46), .26))  # uso en los cantos
+        if not tablas and eje != 'X': col = N.mezcla(.4, col, a)
+        if tablas: col = N.mezcla(N.rango(P[2], HT - .022, HT - .012, .65, 0), col, mezcla(a, (0, 0, 0), .6))
+        if tablas:
+            rm = N.mat('SQRT', N.mat('ADD', N.mat('POWER', N.mat('SUBTRACT', P[0], MX), 2), N.mat('POWER', N.mat('SUBTRACT', P[1], MY), 2)))
+            col = N.mezcla(N.rango(rm, .03, .060, .55, 0), col, mezcla(a, (1, .76, .48), .2))
+            col = N.mezcla(N.rango(rm, .030, .037, 1, 0), col, tuple(min(1, v * 2.6) for v in a))   # tapado por el mate
         rug = N.rango(g, .3, .7, .34, .48); met = 0
         if contera:  # regatón de latón pintado en la misma pieza que la pata (así nunca queda flotando de lejos)
-            met = N.mat('LESS_THAN', P[2], .040); col = N.mezcla(met, col, lin(0xc79c4a)); rug = N.mat('ADD', rug, N.mat('MULTIPLY', met, -.14))
+            met = N.mat('LESS_THAN', P[2], .040); col = N.mezcla(met, col, lin(0xe0b65c)); rug = N.mat('ADD', rug, N.mat('MULTIPLY', met, -.14))
+        if tablas: rug = N.mat('ADD', rug, N.rango(P[2], HT - .022, HT - .012, .35, 0), lim=True)   # el rebaje de abajo, mate
         return dict(color=col, rug=rug, metal=met, relieve=an, prof=.0002)
     return K.material('nogal' + K._id(eje, tablas, contera), f)
 
@@ -53,21 +62,21 @@ def modelo(K):
     P0, P1 = Vector((.628, .334, 0)), Vector((.566, .286, HT - GT + .004))
     def eje(z): return P0.lerp(P1, z / P1.z)
     def anillo(z, r, m=7): c = eje(z); return [(c.x + r * cos(2 * pi * i / m), c.y + r * sin(2 * pi * i / m), z) for i in range(m)]
-    zs = ((0, .0145), (.040, .0176), (.315, .033), (P1.z, .030)); m = 6
+    zs = ((0, .0145), (.315, .033), (P1.z, .030)); m = 6
     V = [p for z, r in zs for p in anillo(z, r, m)]
     F = [(i * m + q, i * m + (q + 1) % m, (i + 1) * m + (q + 1) % m, (i + 1) * m + q) for i in range(len(zs) - 1) for q in range(m)]
-    U = []      # el regatón va en su propia isla de textura (borde nítido) sin separarse de la pata
+    U = []      # una isla por cara: esas costuras impiden que las patas se aplasten de lejos; el pie lleva más resolución
     for i in range(len(zs) - 1):
         for q in range(m):
-            e, du = (2.2, .5) if i == 0 else (1, 0); h = zs[i][0] * e; h1 = zs[i + 1][0] * e; w = .15 / m * e
-            U.append([(du + q * w, h), (du + (q + 1) * w, h), (du + (q + 1) * w, h1), (du + q * w, h1)])
-    pata = K.pieza(V, F, mpata, nombre='pata', suave=50, uv=.9, uvs=U)
+            h, h1, w = zs[i][0], zs[i + 1][0], .15 / m; u0 = q * (w + .012)
+            U.append([(u0, h), (u0 + w, h), (u0 + w, h1), (u0, h1)])
+    pata = K.pieza(V, F, mpata, nombre='pata', suave=75, uv=1.2, uvs=U)
     K.espejo(pata, 'X'); K.espejo(pata, 'Y')
 
     # ---------- faldón arqueado entre patas ----------
     zt, zc, ze = HT - GT + .002, .306, .276
     def faldon(med):
-        baja = [(-med, ze), (-med + .05, ze + .007), (-med + .12, zc)]
+        baja = [(-med, ze), (-med + .09, zc)]
         return [(-med, zt)] + baja + [(-x, z) for x, z in baja[::-1]] + [(med, zt)]
     za = .315; c = eje(za)
     def faja(med, mat, punto, nombre):   # solo caras visibles: exterior, interior y el arco de abajo
@@ -86,11 +95,20 @@ def modelo(K):
 
     # ---------- estante: dos travesaños de cabecera y seis varillas torneadas ----------
     ZE = .135; c = eje(ZE)
-    trav = K.cano([(-c.x, -c.y, ZE), (-c.x, c.y, ZE)], .019, my, seg=7, tapas=False, nombre='travesano', suave=75, uv=.9)
+    trav = K.cano([(-c.x, -c.y, ZE), (-c.x, c.y, ZE)], .019, my, seg=6, tapas=False, nombre='travesano', suave=75, uv=.9)
     K.copias(trav, [(2 * c.x, 0, 0)])
     xv = c.x - .008
-    var = K.cano([(-xv, -.245, ZE + .006), (0, -.245, ZE + .006), (xv, -.245, ZE + .006)], .0135, mx, seg=4, tapas=False, nombre='varilla', suave=100, uv=1.0, detalle=1)
-    K.copias(var, [(0, .098 * i, 0) for i in range(1, 6)])
+    def varilla(i0, resto, det):
+        o = K.cano([(-xv, -.245 + .098 * i0, ZE + .006), (xv, -.245 + .098 * i0, ZE + .006)], .0135, mx, seg=6, tapas=False, nombre='varilla%d' % i0, suave=75, uv=1.0, detalle=det)
+        K.copias(o, [(0, .098 * (i - i0), 0) for i in resto])
+        return o
+    def costuras(o):      # una isla por cara: el caño no se aplasta al simplificar
+        uv = o.data.uv_layers['UVMap']
+        for i, p in enumerate(o.data.polygons):
+            for li in p.loop_indices: uv.data[li].uv[0] += i * .012
+    costuras(trav)
+    costuras(varilla(0, (5,), 3))
+    varilla(1, (2, 3, 4), 1)
 
     # ---------- libro de tapa dura (tela terracota) con etiqueta ----------
     BX, BY, GIRO = -.27, -.035, -14
@@ -108,7 +126,7 @@ def modelo(K):
         lx = N.mat('ADD', N.mat('MULTIPLY', N.mat('SUBTRACT', P[0], BX), cos(radians(GIRO))), N.mat('MULTIPLY', N.mat('SUBTRACT', P[1], BY), sin(radians(GIRO))))
         es = N.mat('MULTIPLY', N.mat('MULTIPLY', N.mat('GREATER_THAN', z, .0052), N.mat('LESS_THAN', z, .0328)), N.mat('GREATER_THAN', lx, -W / 2 + .004))
         a = lin(0x9a3f2c); v = N.coord(); tr = N.mat('ADD', N.onda(20, 'X', .6, 1, v), N.onda(20, 'Y', .6, 1, v))
-        tela = N.mezcla(N.rango(tr, .4, 1.6, .2, 0), a, mezcla(a, (0, 0, 0), .5))
+        tela = N.mezcla(N.rango(tr, .4, 1.6, .09, 0), a, mezcla(a, (0, 0, 0), .5))
         tela = N.mezcla(N.mat('MULTIPLY', N.borde(.004), .35), tela, mezcla(a, (1, .9, .8), .3))
         lomo = N.mat('LESS_THAN', N.mat('ABSOLUTE', N.mat('SUBTRACT', lx, -W / 2 + .017)), .002)
         tela = N.mezcla(lomo, tela, mezcla(a, (0, 0, 0), .35))
@@ -123,33 +141,37 @@ def modelo(K):
         return [(-W / 2, -D / 2 + ins, z), (W / 2 - ins, -D / 2 + ins, z), (W / 2 - ins, D / 2 - ins, z), (-W / 2, D / 2 - ins, z)]
     aros = [nivel(z, i) for z, i in ((0, 0), (.005, 0), (.0051, .006), (.0329, .006), (.033, 0), (.038, 0))]
     V = [p for a in aros for p in a]
-    F = [(i * 4 + q, i * 4 + (q + 1) % 4, (i + 1) * 4 + (q + 1) % 4, (i + 1) * 4 + q) for i in range(len(aros) - 1) for q in range(4)] + [(20, 21, 22, 23), (3, 2, 1, 0)]
+    F = [(i * 4 + q, i * 4 + (q + 1) % 4, (i + 1) * 4 + (q + 1) % 4, (i + 1) * 4 + q) for i in range(len(aros) - 1) for q in range(4)] + [(20, 21, 22, 23)]
     U = []      # UV propia: la tapa de arriba (con el título) lleva mucha más resolución que los cantos
     for k_, f in enumerate(F):
-        if k_ >= len(F) - 2: e = 3.2 if k_ == len(F) - 2 else .25; U.append([(V[t][0] * e, V[t][1] * e + 2 * (k_ - len(F) + 2)) for t in f])
+        if k_ == len(F) - 1: U.append([(V[t][0] * 3.2, V[t][1] * 3.2 - 2) for t in f])
         else:
             a, b, c, d = (Vector(V[t]) for t in f); L = (b - a).length; H = (d - a).length
             U.append([(1 + k_ % 4 * .3, k_ // 4 * .05), (1 + k_ % 4 * .3 + L, k_ // 4 * .05), (1 + k_ % 4 * .3 + L, k_ // 4 * .05 + H), (1 + k_ % 4 * .3, k_ // 4 * .05 + H)])
     K.pieza(V, F, K.material('libro', libro), en=(BX, BY, HT), rot=(0, 0, GIRO), nombre='libro', suave=30, uv=2.1, uvs=U)
     # ---------- mate: calabaza forrada en cuero, virola y base de alpaca, yerba y bombilla ----------
-    MX, MY = .20, -.06
-    alpaca = K.metal('acero', c=0xd6d3ca, brillo=.24, eje='Z')
+    alpaca = K.metal('acero', c=0xe4dfd2, brillo=.3, eje='Z')
     en = (MX, MY, HT)
     def mate(N):    # una sola pieza torneada: base y virola de alpaca, calabaza forrada en cuero y yerba
         P = N.xyz(N.pos()); z = N.mat('SUBTRACT', P[2], HT); rad = N.mat('SQRT', N.mat('ADD', N.mat('POWER', N.mat('SUBTRACT', P[0], MX), 2), N.mat('POWER', N.mat('SUBTRACT', P[1], MY), 2)))
         yerba = N.mat('MULTIPLY', N.mat('LESS_THAN', rad, .0364), N.mat('GREATER_THAN', z, .09))
         metal = N.mat('ADD', N.mat('LESS_THAN', z, .0115), N.mat('GREATER_THAN', z, .0812), lim=True); metal = N.mat('MULTIPLY', metal, N.mat('SUBTRACT', 1.0, yerba))
-        cel = N.celdas(210, 'DISTANCE_TO_EDGE'); c = lin(0x4a2a18)
-        col = N.mezcla(N.rango(cel, 0, .12, .5, 0), c, mezcla(c, (0, 0, 0), .5))
-        cost = N.mat('LESS_THAN', N.mat('ABSOLUTE', N.mat('SUBTRACT', z, .074)), .0016)
-        col = N.mezcla(N.mat('MULTIPLY', cost, .7), col, lin(0x8a6440))
-        plata = lin(0xd6d3ca); guarda = N.mat('LESS_THAN', N.mat('ABSOLUTE', N.mat('SUBTRACT', z, .091)), .0022)
+        cel = N.celdas(210, 'DISTANCE_TO_EDGE'); c = lin(0x6e3f22)
+        col = N.mezcla(N.rango(cel, 0, .12, .4, 0), c, mezcla(c, (0, 0, 0), .5))
+        ang = N.mat('ARCTAN2', N.mat('SUBTRACT', P[1], MY), N.mat('SUBTRACT', P[0], MX))
+        gajo = N.mat('LESS_THAN', N.mat('ABSOLUTE', N.mat('SINE', N.mat('MULTIPLY', ang, 3))), .09)   # costuras verticales del forro
+        col = N.mezcla(N.mat('MULTIPLY', gajo, .55), col, mezcla(c, (0, 0, 0), .6))
+        cost = N.mat('LESS_THAN', N.mat('ABSOLUTE', N.mat('SUBTRACT', z, .073)), .0016)
+        col = N.mezcla(N.mat('MULTIPLY', cost, .7), col, lin(0xa87a4c))
+        plata = lin(0xe4dfd2); guarda = N.mat('LESS_THAN', N.mat('ABSOLUTE', N.mat('SUBTRACT', z, .091)), .0022)
         col = N.mezcla(metal, col, N.mezcla(guarda, plata, mezcla(plata, (0, 0, 0), .45)))
         r = N.ruido(150, 3, .7); v = N.rampa(r, [(.33, lin(0x3f4a1c)), (.50, lin(0x74822f)), (.66, lin(0xb1ae5e))])
         col = N.mezcla(yerba, col, v)
         return dict(color=col, rug=N.mat('ADD', N.rango(metal, 0, 1, .36, .24), N.mat('MULTIPLY', yerba, .55)), metal=metal, relieve=N.mat('MULTIPLY', yerba, r), prof=.003)
-    K.torno([(.033, 0), (.035, .009), (.031, .012), (.049, .032), (.0515, .058), (.0405, .081), (.0420, .098), (.0440, .103), (.0405, .106), (.0365, .095), (0, .102)],
-            en, K.material('mate', mate), seg=12, nombre='mate', suave=55, uv=1.7, detalle=1)
+    mt = K.torno([(.033, 0), (.035, .009), (.031, .012), (.046, .027), (.0520, .047), (.0495, .066), (.0405, .081), (.0420, .098), (.0440, .103), (.0405, .106), (.0365, .095), (0, .102)],
+                 en, K.material('mate', mate), seg=16, nombre='mate', suave=65, uv=1.7, detalle=1)
+    bm = bmesh.new(); bm.from_mesh(mt.data); bm.faces.ensure_lookup_table()      # fondo apoyado: no se ve
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if len(f.verts) == 16], context='FACES_ONLY'); bm.to_mesh(mt.data); bm.free()
     # bombilla: caño curvado que sale de la yerba y termina en boquilla aplanada dorada
     pts = [(MX + .004, MY, HT + .088), (MX + .040, MY - .004, HT + .122), (MX + .056, MY - .006, HT + .140), (MX + .078, MY - .008, HT + .1415)]
     pts = curvar(pts, .020, 2)
