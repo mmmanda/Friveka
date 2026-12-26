@@ -8,7 +8,12 @@ ZR = .110                     # borde superior del receptáculo
 
 def modelo(K):
     K.jaula = .002; K.fuerza_ao = .25; K.ao = .12
-    cromo = K.metal('cromo')
+    def fn_cromo(N):
+        o = N.xyz(N.pos()); m = N.mat
+        t = m('ADD', m('ADD', m('MULTIPLY', o[0], 17.), m('MULTIPLY', o[1], 23.)), m('MULTIPLY', o[2], 11.))
+        s_ = m('SINE', m('ADD', t, N.ruido(9, 2, .5)))
+        return dict(color=N.mezcla(N.rango(s_, -1, 1), lin(0x8a929a), lin(0xf4f6f8)), rug=N.rango(s_, -1, 1, .06, .16), metal=1)
+    cromo = K.material('cromo_ducha', fn_cromo)
     negro = K.liso(0x1d2023, rug=.5)
 
     # ---------- azulejos: una columna de 5 piezas repetida (textura compartida) ----------
@@ -71,11 +76,11 @@ def modelo(K):
          aro(-.450, .450, -.450, .450, .026, ZR - .016), aro(-.434, .434, -.434, .434, .020, ZR),
          aro(-.405, .388, -.374, .418, .070, ZR), aro(-.394, .377, -.363, .407, .068, ZR - .008), aro(-.378, .361, -.347, .391, .070, .062),
          aro(-.345, .330, -.315, .360, .085, .050), aro(-.050, .050, .050, .150, .048, .042)]
-    rec = K.loft(A, loza, tapas=False, nombre='receptaculo', suave=55, uv=1.3)
+    rec = K.loft(A, loza, tapas=False, nombre='receptaculo', suave=40, uv=1.3)
     V = A[-1]; K.pieza(V, [tuple(range(len(V)))], loza, nombre='fondo', uv=.8)
 
     # desagüe: rejilla cromada
-    K.torno([(.047, .0418), (.042, .0468), (0, .0470)], (0, .10, 0), cromo, seg=10, nombre='rejilla', suave=60, detalle=0, uv=1.2)
+    K.torno([(.047, .0418), (.042, .0468), (0, .0470)], (0, .10, 0), cromo, seg=8, nombre='rejilla', suave=60, detalle=0, uv=1.2)
     ran = []
     for k_ in range(8):
         a = 2 * pi * k_ / 8
@@ -86,7 +91,7 @@ def modelo(K):
     YM = -.405
     vid = K.vidrio(0xcfe8ee, .16)
     goma = K.goma(0x8a8f92)
-    perfil = K.liso(0xdfe2e6, rug=.16, metal=1)      # cromo liso: en perfiles largos el ruido del cromo se ve como manchas
+    perfil = K.metal('aluminio', c=0xe4e7ea, brillo=.2, eje='Z')      # cromo liso: en perfiles largos el ruido del cromo se ve como manchas
     def barra(tam, en, nom, mat=perfil, r=0, det=3, uv=.55):
         return K.caja(tam, en, mat, r=r, n=1, nombre=nom, detalle=det, uv=uv)
     ZT = 1.925
@@ -101,10 +106,10 @@ def modelo(K):
         for z, n_ in ((za + .011, 'zocalo'), (zb - .011, 'cabezal')):
             barra((xb - xa, .014, .022), ((xa + xb) / 2, y, z), n_ + '_' + nom, r=0, det=1, uv=.5)
         for x in (xa + .007, xb - .007):
-            barra((.014, .016, zb - za), (x, y, (za + zb) / 2), 'canto_' + nom, r=0, det=1, uv=.5)
+            barra((.014, .016, zb - za), (x, y, (za + zb) / 2), 'canto_' + nom, r=0, det=0, uv=.5)
     # tirador de la hoja corrediza: barral con dos apoyos
     xt, yt = .232, YM - .036
-    K.cano([(xt, yt, .93), (xt, yt, 1.23)], .0085, cromo, seg=6, nombre='tirador', detalle=1, uv=.6)
+    K.cano([(xt, yt, .93), (xt, yt, 1.23)], .0085, cromo, seg=8, nombre='tirador', detalle=1, uv=.6)
     for z in (.965, 1.195):
         K.cil(.0065, .024, (xt, yt, z), cromo, eje='Y', seg=4, b=0, nombre='apoyo_tirador', detalle=0, uv=.5)
 
@@ -113,22 +118,22 @@ def modelo(K):
     K.cano([(XG - .105, YG, ZG), (XG + .105, YG, ZG)], .019, cromo, seg=8, nombre='cuerpo_grifo', uv=.9, detalle=1)
     for sg, color in ((-1, 0xc4281f), (1, 0x1f62c4)):
         x = XG + sg * .105
-        K.cil(.033, .010, (x, PY - .010, ZG), cromo, eje='Y', seg=8, b=0, nombre='roseta', detalle=1, uv=.8)
-        K.cano([(x, PY - .008, ZG), (x, YG, ZG)], .015, cromo, seg=6, tapas=False, nombre='cuello', detalle=0, uv=.5)
+        K.cil(.033, .010, (x, PY - .010, ZG), cromo, eje='Y', seg=9, b=0, nombre='roseta', detalle=1, uv=.8)
+        K.cano([(x, PY - .008, ZG), (x, YG, ZG)], .015, cromo, seg=8, tapas=False, nombre='cuello', detalle=0, uv=.5)
         # volante: perfil torneado hacia el frente
         K.torno([(.020, 0), (.019, .016), (.030, .032), (.028, .050), (0, .055)],
                 (x, YG + .012, ZG), cromo, seg=9, rot=(90, 0, 0), nombre='volante', suave=50, detalle=1, uv=1.0)
-        K.cil(.0095, .0035, (x, YG - .044, ZG), K.liso(color, rug=.25), eje='Y', rot=(90, 0, 0), seg=5, b=0, nombre='indicador', detalle=0, uv=2)
+        K.cil(.0095, .0035, (x, YG - .044, ZG), K.liso(color, rug=.25), eje='Y', rot=(90, 0, 0), seg=4, b=0, nombre='indicador', detalle=0, uv=2)
     # transferencia en el centro
-    K.cil(.013, .030, (XG, YG - .014, ZG), cromo, eje='Y', rot=(90, 0, 0), seg=8, b=0, nombre='transferencia', detalle=0, uv=.8)
+    K.cil(.013, .030, (XG, YG - .014, ZG), cromo, eje='Y', rot=(90, 0, 0), seg=6, b=0, nombre='transferencia', detalle=0, uv=.8)
     K.cano([(XG, YG - .038, ZG), (XG, YG - .040, ZG - .040)], .0055, cromo, seg=6, nombre='palanquita', detalle=0, uv=.5)
 
     # barral vertical + brazo + flor
     YB = .390
     camino = curvar([(XG, YB, ZG + .015), (XG, YB, 2.062), (XG, .165, 2.062), (XG, .165, 2.030)], .055, 2)
-    K.cano(camino, .0125, cromo, seg=6, tapas=False, nombre='barral', uv=.7, detalle=2)
+    K.cano(camino, .0125, cromo, seg=8, tapas=False, nombre='barral', uv=.7, detalle=1)
     for z in (1.24, 1.90):
-        K.cano([(XG, PY, z), (XG, YB, z)], .009, cromo, seg=5, tapas=False, nombre='soporte', detalle=1, uv=.5)
+        K.cano([(XG, PY, z), (XG, YB, z)], .009, cromo, seg=4, tapas=False, nombre='soporte', detalle=0, uv=.5)
         K.cil(.022, .008, (XG, PY - .008, z), cromo, eje='Y', seg=5, b=0, nombre='florón', detalle=0, uv=.6)
     def fn_flor(N):
         o = N.xyz(N.pos()); m = N.mat; dx = m('SUBTRACT', o[0], XG); dy = m('SUBTRACT', o[1], .165)
@@ -139,7 +144,7 @@ def modelo(K):
         return dict(color=N.mezcla(p, lin(0xc3c7cb), lin(0x33373a)), rug=N.rango(p, 0, 1, .28, .7), metal=N.rango(p, 0, 1, 1, 0))
     cara = K.material('flor_cara', fn_flor)
     K.torno([(.096, 2.0105), (.102, 2.018), (.040, 2.031), (.015, 2.047)],
-            (XG, .165, 0), cromo, seg=14, nombre='flor', suave=35, uv=1.0, detalle=2)
+            (XG, .165, 0), cromo, seg=16, nombre='flor', suave=35, uv=1.0, detalle=1)
     fl = next(q['o'] for q in K.P.values() if q['o'].name == 'flor')
     fl.data.materials.append(K.M[cara]['m'])
     for f in fl.data.polygons:
@@ -147,18 +152,18 @@ def modelo(K):
 
     # corredera + duchador de mano
     ZS = 1.585
-    K.cil(.020, .052, (XG, YB, ZS - .026), cromo, seg=6, b=.003, nombre='corredera', detalle=1, uv=.8)
-    K.cano([(XG, YB - .012, ZS), (XG, YB - .050, ZS)], .010, cromo, seg=5, nombre='horquilla', detalle=0, uv=.5)
+    K.cil(.020, .052, (XG, YB, ZS - .026), cromo, seg=5, b=.003, nombre='corredera', detalle=1, uv=.8)
+    K.cano([(XG, YB - .012, ZS), (XG, YB - .050, ZS)], .010, cromo, seg=4, nombre='horquilla', detalle=0, uv=.5)
     p0, p1 = Vector((XG, .346, ZS - .070)), Vector((XG, .316, ZS + .075))
     eje = (p1 - p0).normalized()
-    K.cano([p0, p1], .0125, cromo, seg=6, r2=.0150, nombre='mango', detalle=1, uv=.8)
+    K.cano([p0, p1], .0125, cromo, seg=8, r2=.0150, nombre='mango', detalle=1, uv=.8)
     nrm = Vector((0, -.80, -.60)).normalized()
     cen = p1 + eje * .022
     rot = Vector((0, 0, 1)).rotation_difference(nrm).to_euler(); rot = tuple(math.degrees(a) for a in rot)
-    K.torno([(.012, -.026), (.043, -.002), (.043, .007), (.037, .010)], cen, cromo, seg=8, rot=rot, nombre='duchador', suave=50, detalle=1, uv=1.0)
+    K.torno([(.012, -.026), (.043, -.002), (.043, .007), (.037, .010)], cen, cromo, seg=9, rot=rot, nombre='duchador', suave=50, detalle=1, uv=1.0)
     picos = K.material('picos', lambda N: dict(color=N.mezcla(N.rango(N.celdas(130), .25, .4, 1, 0), lin(0xd8dbdd), lin(0x44484b)), rug=.35))
-    V = [(.037 * cos(2 * pi * i / 14), .037 * sin(2 * pi * i / 14), .0095) for i in range(10)]
-    K.pieza(V, [tuple(range(10))], picos, cen, rot, nombre='duchador_cara', uv=1.6, detalle=1)
+    V = [(.037 * cos(2 * pi * i / 12), .037 * sin(2 * pi * i / 12), .0095) for i in range(12)]
+    K.pieza(V, [tuple(range(12))], picos, cen, rot, nombre='duchador_cara', uv=1.6, detalle=1)
     # flexible metálico: de la grifería al mango
     def fn_malla(N):
         o = N.xyz(N.pos()); s = N.mat('SINE', N.mat('MULTIPLY', N.mat('ADD', o[2], o[0]), 2 * pi / .012))
@@ -187,7 +192,7 @@ def modelo(K):
         c = K.plastico(color, brillo=.25, textura=.1)
         K.torno([(r * .90, z), (r, z + .010), (r, z + h * .76), (r * .40, z + h * .92)],
                 (x, y, 0), c, seg=8, nombre='envase', suave=50, detalle=1, uv=.9)
-        K.cil(r * .48, h * .09, (x, y, z + h * .92), K.plastico(tapa, brillo=.3, textura=.1), seg=5, b=0, nombre='tapa_env', detalle=0, uv=.8)
+        K.cil(r * .48, h * .09, (x, y, z + h * .92), K.plastico(tapa, brillo=.3, textura=.1), seg=4, b=0, nombre='tapa_env', detalle=0, uv=.8)
         # etiqueta curva mirando al rincón opuesto
         n = 4; V = []; uvc = []; F_ = []          # mismos vértices angulares que el envase (cada 45°): no se cruzan
         for i in range(n + 1):
