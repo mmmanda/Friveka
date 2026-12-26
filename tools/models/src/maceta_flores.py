@@ -1,10 +1,10 @@
-# Maceta con flores: geranio de flor en umbela (flores con tinte) en la misma maceta de terracota torneada con plato.
+# Maceta con flores: geranio de flor en umbela (flores con tinte) en la misma maceta baja de cemento (sin plato).
 # Hojas redondeadas con borde lobulado y zona oscura, pecíolos desde la tierra, umbelas de flores de cinco pétalos en cúpula.
 from kit import *
 from PIL import Image, ImageDraw, ImageFilter
 from mathutils import noise
 
-ZT = .372   # nivel de la tierra
+ZT = .225   # nivel de la tierra
 
 def quitar_tapas(o, cuales):
     bm = bmesh.new(); bm.from_mesh(o.data)
@@ -17,25 +17,20 @@ def modelo(K):
 
     # ================= materiales =================
     def barro(N):
-        a = lin(0xb5643a); p = N.xyz(N.pos()); z = p[2]
-        m = N.ruido(7, 4, .62); g = N.ruido(60, 3, .65); pc = N.ruido(190, 1, .5)
-        col = N.mezcla(N.rango(m, .32, .7), mezcla(a, (0, 0, 0), .2), mezcla(a, (1, .78, .55), .16))
-        col = N.mezcla(N.rango(g, .45, .72, 0, .3), col, mezcla(a, (0, 0, 0), .4))
-        col = N.mezcla(N.rango(pc, .66, .74, 0, .55), col, mezcla(a, (1, .9, .75), .5))
-        # salitre blanquecino que sube desde la base y humedad bajo el reborde
-        sal = N.mat('MULTIPLY', N.rango(z, .045, .15, 1, 0), N.rango(N.ruido(19, 5, .7), .46, .66))
-        col = N.mezcla(N.mat('MULTIPLY', sal, .55), col, lin(0xdcc3ad))
-        col = N.mezcla(N.mat('MULTIPLY', N.mat('MULTIPLY', N.rango(z, .29, .334, 0, 1), N.rango(z, .336, .340, 1, 0)), .35), col, mezcla(a, (0, 0, 0), .5))
-        # dos líneas incisas en el cuerpo
-        inc = 0
-        for zz in (.262, .284):
-            d = N.mat('ABSOLUTE', N.mat('SUBTRACT', z, zz)); q = N.rango(d, .0018, .0042, 1, 0); inc = N.mat('ADD', inc, q)
-        col = N.mezcla(N.mat('MULTIPLY', inc, .6, lim=True), col, mezcla(a, (0, 0, 0), .5))
-        col = N.mezcla(N.mat('MULTIPLY', N.borde(.005), .45), col, mezcla(a, (1, .85, .65), .42))
-        torno = N.mat('SINE', N.mat('ADD', N.mat('MULTIPLY', z, 520), N.mat('MULTIPLY', m, 5)))
-        rel = N.mat('ADD', N.mat('ADD', N.mat('MULTIPLY', torno, .12), N.mat('MULTIPLY', g, .7)), N.mat('MULTIPLY', inc, -1.4))
-        return dict(color=col, rug=N.rango(m, .3, .7, .74, .9), relieve=rel, prof=.0016)
-    terracota = K.material('terracota', barro)
+        a = lin(0x9d9a93); z = N.xyz(N.pos())[2]
+        m = N.ruido(3, 6, .62); f_ = N.ruido(45, 4, .7); por = N.celdas(110); nu = N.ruido(11, 4, .6)
+        col = N.mezcla(N.rango(m, .3, .72, 0, .42), mezcla(a, (1, 1, 1), .2), mezcla(a, (0, 0, 0), .5))
+        col = N.mezcla(N.rango(nu, .4, .7, 0, .25), col, mezcla(a, (.55, .5, .4), .35))
+        col = N.mezcla(N.rango(por, 0, .16, .55, 0), col, mezcla(a, (0, 0, 0), .5))
+        # humedad oscura abajo y salpicado de tierra
+        hum = N.mat('MULTIPLY', N.rango(z, .0, .07, 1, 0), N.rango(N.ruido(14, 4, .6), .35, .65))
+        col = N.mezcla(N.mat('MULTIPLY', hum, .5), col, mezcla(a, (.2, .22, .15), .55))
+        # junta de molde (línea fina) bajo el reborde
+        d = N.mat('ABSOLUTE', N.mat('SUBTRACT', z, .205)); jn = N.rango(d, .0015, .0035, 1, 0)
+        col = N.mezcla(N.mat('MULTIPLY', jn, .5, lim=True), col, mezcla(a, (0, 0, 0), .5))
+        col = N.mezcla(N.mat('MULTIPLY', N.borde(.004), .4), col, mezcla(a, (1, 1, 1), .22))
+        return dict(color=col, rug=.9, relieve=N.mat('ADD', f_, N.mat('ADD', N.rango(por, 0, .2, -.7, 0), N.mat('MULTIPLY', jn, -1.2))), prof=.0016)
+    cemento = K.material('cemento', barro)
 
     def sustrato(N):
         a = lin(0x8a6445); g = N.ruido(30, 5, .72); c = N.celdas(62, sal='Color'); d = N.celdas(62)
@@ -80,25 +75,23 @@ def modelo(K):
     m_pet = K.material('petalo', lambda N: dict(color=N.imagen(i_p, N.uv(), 'EXTEND')[0], rug=.5, tinte=1, relieve=N.ruido(70, 2, .5), prof=.0004))
 
     # ================= maceta =================
-    plato = K.torno([(.166, 0), (.190, .004), (.203, .038), (.197, .045), (.17, .03), (.14, .029)], mat=terracota, seg=22, nombre='plato', suave=38, uv=.8, detalle=1)
-    quitar_tapas(plato, lambda z: True)
-    pote = K.torno([(.152, .020), (.161, .031), (.205, .335), (.227, .340), (.230, .394), (.220, .406), (.201, .406), (.192, .372)], mat=terracota, seg=26, nombre='maceta', suave=62, uv=1.15)
+    pote = K.torno([(.190, 0), (.200, .008), (.262, .232), (.278, .238), (.278, .262), (.268, .268), (.252, .268), (.246, ZT)], mat=cemento, seg=20, nombre='maceta', suave=62, uv=.8)
     quitar_tapas(pote, lambda z: True)
-    tierra = K.torno([(.192, ZT - .008), (.135, ZT + .004), (.065, ZT + .014), (0, ZT + .016)], mat=suelo, seg=14, nombre='tierra', suave=70, uv=.9, detalle=2)
+    tierra = K.torno([(.247, ZT - .008), (.18, ZT + .004), (.09, ZT + .014), (0, ZT + .016)], mat=suelo, seg=12, nombre='tierra', suave=70, uv=1.2, detalle=2)
     quitar_tapas(tierra, lambda z: z < ZT - .004)
     for v in tierra.data.vertices:
         rr = hypot(v.co.x, v.co.y)
-        if rr < .18: v.co.z += noise.noise(v.co * 23) * .012
+        if rr < .235: v.co.z += noise.noise(v.co * 23) * .012
     q = random.Random(8)
     for i in range(16):   # trozos de corteza y piedritas sobre la tierra
-        a = q.uniform(0, 2 * pi); rr = q.uniform(.06, .172); z = ZT + .016 - .016 * (rr / .19) ** 2
+        a = q.uniform(0, 2 * pi); rr = q.uniform(.06, .22); z = ZT + .016 - .016 * (rr / .25) ** 2
         p = K.esfera(q.uniform(.008, .015), (rr * cos(a), rr * sin(a), z - .003), K.liso((0x7a4f32, 0x97755a, 0x4a3122, 0xbdb4a4)[i % 4], rug=.95), seg=6, ani=4, esc=(1.5, .9, .5), nombre='piedrita', detalle=0, uv=.3)
         K.solo_relieve(p)
 
 
     # ================= hojas redondeadas =================
     def malla_hoja(R, M, nombre, det=3):
-        n = 12; rn = .30 * R; cx = rn; V, F, U, C = [], [], [], []
+        n = 18 if nombre == 'hoja_G' else 14; rn = .30 * R; cx = rn; V, F, U, C = [], [], [], []
         pts = []
         for i in range(n):
             th = _m.pi + 2 * _m.pi * i / n; r = rn if i == 0 else R * (1.0 if i % 2 == 0 else .88); pts.append((cx + r * _m.cos(th), r * _m.sin(th)))
@@ -120,6 +113,7 @@ def modelo(K):
         ('P', (.100, .060, .640), 20, 26, 10), ('P', (-.040, .105, .660), 105, 22, -10), ('P', (-.105, -.020, .630), 190, 28, 8), ('P', (.010, -.110, .650), 280, 26, -8),
         ('P', (.060, -.085, .735), 335, 20, 6), ('P', (-.070, .070, .745), 150, 18, -6),
     ]
+    HOJAS = [(t, (at[0], at[1], at[2] - (.11 if t == 'G' else .09)), *r) for t, at, *r in HOJAS]
     RL = {'G': .112, 'P': .082}
     def mundo(i):
         t, at, az, ca, gi = HOJAS[i]; M = pose(at, az, ca, gi); R = RL[t]; return [M @ Vector((x, y, 0)) for x, y in ((0, 0), (1.3 * R, 0), (R * .3, R), (R * .3, -R))]
@@ -150,11 +144,11 @@ def modelo(K):
     RD, RF = .050, .040
     def umbela():
         V, F, C = [], [], []; rr = random.Random(5)
-        dirs = [(0, 0)] + [(40, 60 * k + 10) for k in range(6)] + [(78, 72 * k + 40) for k in range(5)]
+        dirs = [(0, 0)] + [(42, 72 * k + 10) for k in range(5)] + [(80, 90 * k + 40) for k in range(4)]
         for ai, (pol, azi) in enumerate(dirs):
             p, a = radians(pol), radians(azi); nrm = Vector((sin(p) * cos(a), sin(p) * sin(a), cos(p))); ux = nrm.cross(Vector((0, 0, 1)) if abs(nrm.z) < .95 else Vector((1, 0, 0))).normalized(); uy = nrm.cross(ux)
             sp = rr.uniform(0, 6.28); cen = nrm * RD; f0 = len(V); V.append(tuple(cen - nrm * .008))
-            R = RF * (1.0 if ai == 0 else .92 if ai < 7 else .84)
+            R = RF * (1.0 if ai == 0 else .92 if ai < 6 else .84)
             for k in range(10):
                 th = sp + 2 * pi * k / 10; r = R if k % 2 == 0 else R * .6; z = 0 if k % 2 == 0 else -.003
                 V.append(tuple(cen + (ux * cos(th) + uy * sin(th)) * r + nrm * z))
@@ -171,7 +165,7 @@ def modelo(K):
         if tope(i) > .86: c = list(CABEZAS[i]); c[2] -= tope(i) - .86; CABEZAS[i] = tuple(c)
     A0 = pose_c(*CABEZAS[0])
     flor = K.pieza(UV_, UF_, m_pet, A0.translation, [a * 180 / pi for a in A0.to_euler()], nombre='umbela', suave=80, uvs=[[(p[0], p[1]) for p in u] for u in UC_], cartel=UC_, detalle=3, uv=1.0)
-    nucleo = K.esfera(RD * .84, A0.translation, m_pet, seg=7, ani=3, nombre='nucleo', rot=[a * 180 / pi for a in A0.to_euler()], detalle=3, uv=.5)
+    nucleo = K.esfera(RD * .84, A0.translation, m_pet, seg=6, ani=2, nombre='nucleo', rot=[a * 180 / pi for a in A0.to_euler()], detalle=3, uv=.5)
     D = [(pose_c(*c) @ A0.inverted()) for c in CABEZAS[1:]]
     for o in (flor, nucleo): K.copias(o, [(tuple(m.translation), tuple(a * 180 / pi for a in m.to_euler())) for m in D])
     q = random.Random(9)
@@ -179,9 +173,10 @@ def modelo(K):
         M = pose_c(*c); fin = M @ Vector((0, 0, .015)); axis = (M.to_3x3() @ Vector((0, 0, 1)))
         a0 = radians(c[1] + 180 + q.uniform(-30, 30)); ini = Vector((.035 * cos(a0), .035 * sin(a0), ZT)); alto = fin.z - ZT
         c1 = ini + Vector((0, 0, alto * .55)); c2 = fin - axis * .12
-        K.cano(bezier([ini, c1, c2, fin], 4), .0058, verde, seg=5, r2=.0042, tapas=False, nombre='pedunculo', suave=80, uv=.5, detalle=3)
+        K.cano(bezier([ini, c1, c2, fin], 4), .0058, verde, seg=4, r2=.0042, tapas=False, nombre='pedunculo', suave=80, uv=.5, detalle=1)
 
+    K.cano(bezier([Vector((0, 0, ZT)), Vector((0, 0, .45)), Vector((0, 0, .62)), Vector((0, 0, .80))], 3), .016, verde, seg=4, r2=.008, tapas=False, nombre='tallo_central', suave=80, uv=.4, detalle=3)
     K.vista('frente', (0, -2.4, .55), (0, 0, .5), 30)
-    K.vista('maceta', (.55, -.85, .62), (0, 0, .35), 34)
+    K.vista('maceta', (.55, -.85, .5), (0, 0, .25), 34)
     K.vista('flores', (.6, -.55, 1.2), (0, 0, .72), 34)
     K.vista('arriba', (.05, -.55, 2.0), (0, 0, .6), 32)
