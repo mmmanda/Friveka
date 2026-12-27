@@ -547,7 +547,10 @@ const APT = createHome({ heladera: openHeladera, rebuildTile, canvasBlur: k => {
 // tutorial inicial (una sola vez)
 const TUT = { i: 0, x0: 0, z0: 0, ok: (() => { try { return localStorage.getItem('friveka.tut') === '1' || !!localStorage.getItem('friveka.world.v1'); } catch (e) { return false; } })() };
 const FIRST = (() => { try { return !localStorage.getItem('friveka.world.v1') && !localStorage.getItem('friveka.home.in'); } catch (e) { return false; } })(); let firstT = 0;
-function tutTick() { if (FIRST && started && !intro && !TUT.asked && !drive) { firstT += 0.5; if (APT.home || firstT > 20) { TUT.asked = true; if (APT.home) { APT.enter(); try { localStorage.setItem('friveka.home.in', '1'); } catch (e) {} }
+function parkAtHome() { const h = APT.home; if (!h || TUT.parked || drive) return; const ox = h.ox + h.nx * 8, oz = h.oz + h.nz * 8, st = nearestStreet(ox, oz, 300); if (!st) return; TUT.parked = true;
+  const nx = -st.uz, nz = st.ux, sg = ((ox - st.fx) * nx + (oz - st.fz) * nz) >= 0 ? 1 : -1, cx = st.fx + nx * sg * 1.8, cz = st.fz + nz * sg * 1.8, ch = Math.atan2(-st.uz, st.ux), own = myCars.filter(c => c.own);
+  own.forEach((c, i) => { c.x = cx + st.ux * 6 * i; c.z = cz + st.uz * 6 * i; c.h = ch; c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = ch; }); }
+function tutTick() { if (FIRST && started) parkAtHome(); if (FIRST && started && !intro && !TUT.asked && !drive) { firstT += 0.5; if (APT.home || firstT > 20) { TUT.asked = true; if (APT.home) { APT.enter(); try { localStorage.setItem('friveka.home.in', '1'); } catch (e) {} }
       if (!TUT.ok) { let yes = false; try { yes = confirm('🎓 ¿Querés hacer el tutorial? (son 5 pasos cortos; podés saltearlo)'); } catch (e) {} if (!yes) { TUT.ok = true; try { localStorage.setItem('friveka.tut', '1'); } catch (e) {} } } } }
   if (TUT.ok || !started || intro || (FIRST && !TUT.asked)) { if (window.__tutText) window.__tutText = ''; return; }
   const steps = [() => touchMode ? '/5 · Movete con el joystick y mirá arrastrando' : '🎓 1/5 · Movete con WASD y mirá con el mouse', () => '/5 · Abrí el celular 📱', () => '/5 · Subite a tu auto 🚗', () => '/5 · Manejá un poco y bajate (3 infracciones = policía)', () => '/5 · Conseguí empleo (local o Chrome: friveka.ar)'];
@@ -570,7 +573,7 @@ $('go').onclick = () => { AU.init(); document.body.classList.remove('intro'); in
 $('modeBtn').onclick = () => setTouchMode(!touchMode);
 setTouchMode(touchMode); initUI();
 $('hud').classList.remove('hidden');
-window.__friveka = { startTrip, FIGHT, wheel, joy, getTrip: () => trip, dbgCar: (x, z, h) => { const g = makeCar(0, 0xb02020); scene.add(g); const car = { x, z, h, k: 0, mesh: g, v: 0, len: CAR_LEN[0], cond: 100 }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); enterCar({ mine: true, c: car }); return car; }, player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
+window.__friveka = { startTrip, FIGHT, wheel, joy, getTrip: () => trip, dbgCar: (x, z, h) => { const g = makeCar(0, 0xb02020); scene.add(g); const car = { x, z, h, k: 0, mesh: g, v: 0, len: CAR_LEN[0], cond: 100 }; g.position.set(x, 0, z); g.rotation.y = h; myCars.push(car); enterCar({ mine: true, c: car }); return car; }, myCars: () => myCars, player, tiles, scene, camera, renderer, startExplore: () => $('go').onclick(), setIntro: v => { intro = v; } };
 if (IS_VR) {
   touchMode = true; setTouchMode(true); loadDest();
   vr = initVR({ renderer, scene, camera, player, joy, setBtn: (k, v) => { if (k === 'up') upBtn = v; else if (k === 'down') downBtn = v; else if (k === 'run') runBtn = v; else if (k === 'acc') accBtn = v; else if (k === 'brk') brkBtn = v; },
