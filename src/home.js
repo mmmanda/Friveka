@@ -24,7 +24,7 @@ function mats() { if (MT) return MT; const std = (o) => new THREE.MeshStandardMa
   const conc = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#b9b4a8'; g.fillRect(0, 0, w, h); noise(g, w, h, 300, 0.12); });
   const steel = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#9ea4aa'; g.fillRect(0, 0, w, h); for (let i = 0; i < 64; i += 2) { g.fillStyle = `rgba(255,255,255,${0.05 + Math.random() * 0.1})`; g.fillRect(i, 0, 1, h); } });
   MT = { marble: std({ map: marble, roughness: 0.35 }), carpet: std({ map: carpet, roughness: 1 }), wood: std({ map: wood, roughness: 0.6 }), plaster: std({ map: plaster }), warm: std({ map: warm }), conc: std({ map: conc }), ceil: std({ color: 0xf4f1ea, roughness: 1 }),
-    steel: std({ map: steel, roughness: 0.4, metalness: 0.6 }), door: std({ color: 0x7a4a28, roughness: 0.6 }), frame: std({ color: 0x4a3020, roughness: 0.6 }), rail: std({ color: 0x2c2f33, roughness: 0.5, metalness: 0.4 }), brass: std({ color: 0xc9a24a, roughness: 0.35, metalness: 0.8 }),
+    stair: std({ color: 0xa8a49c, roughness: 0.85 }), steel: std({ map: steel, roughness: 0.4, metalness: 0.6 }), door: std({ color: 0x7a4a28, roughness: 0.6 }), frame: std({ color: 0x4a3020, roughness: 0.6 }), rail: std({ color: 0x2c2f33, roughness: 0.5, metalness: 0.4 }), brass: std({ color: 0xc9a24a, roughness: 0.35, metalness: 0.8 }),
     glass: new THREE.MeshStandardMaterial({ color: 0xa9d4ea, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.1, depthWrite: false }), lamp: new THREE.MeshBasicMaterial({ color: 0xfff6dc }), dark: std({ color: 0x23262a, roughness: 0.7 }) };
   for (const m of Object.values(MT)) m.side = THREE.FrontSide; return MT; }
 const labelTex = (txt, w, h, bg, fg, fs) => canvasTex(w, h, (g) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = `bold ${fs}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 2); }, false);
@@ -76,7 +76,7 @@ export function createHome(G) {
   const inStairs = (u, v) => u > 0 && u < 2.3 && v > L.vb + 0.1 && v < L.vb + 3.92;
   function build() { if (H.built || !H.home) return; H.built = true; frame(); plan(); const M = mats(); R = new THREE.Group(); R.position.set(O[0], 0, O[1]); R.rotation.y = th; G.scene.add(R);
     if (!H.mg && existe('cama')) H.mg = mg = new Grupo({ env: 1, max: 60, cap: 24 }); for (let f = 0; f < L.nf; f++) FG.push(buildFloor(f, M)); abF = 0; buildElevator(M); R.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 0.55)); lamp = new THREE.PointLight(0xfff0d8, 22, 14, 1.4); R.add(lamp); furnish(); marker(); showFloors(); }
-  function slab(mb, y, rect, holes) { for (const r of rectSub(rect, holes)) mb.box(r[0], r[1], y - 0.02, y, r[2], r[3], 2); }
+  function slab(mb, y, rect, holes) { const t = y < 0.01 ? y + 0.06 : y; for (const r of rectSub(rect, holes)) mb.box(r[0], r[1], y - 0.02, t, r[2], r[3], 2); }
   function buildFloor(f, M) { abF = f; const g = new THREE.Group(), y0 = f * FH, y1 = y0 + FH, hw = L.hw, mb = {}; const B = k => mb[k] || (mb[k] = new MB(M[k])); const ground = f === 0;
     // losas: cara de arriba con el material de cada zona, cuerpo blanco abajo (cielorraso del piso de abajo)
     const holes = ground ? [] : [[0, 2.3, L.vb + 0.1, L.vb + 3.92], [-2.5, -0.2, L.vb, L.vb + 2.4]]; const body = rectSub([-hw, hw, 0, L.D], holes); for (const r of body) B('ceil').box(r[0], r[1], y0 - 0.3, y0 - 0.02, r[2], r[3], 2);
@@ -94,10 +94,10 @@ export function createHome(G) {
     wallX('warm', TH / 2, -hw, hw, fh, tag); wallZ('plaster', -hw, 0, L.D); wallZ('plaster', hw, 0, L.D); wallX('plaster', L.D, -hw, hw, [], 'a');
     for (const w of wins) { const wy = y0 + w.sill; mb.glass = mb.glass || new MB(M.glass); mb.glass.box(w.c - w.w / 2 + 0.03, w.c + w.w / 2 - 0.03, wy + 0.03, wy + w.h - 0.03, TH / 2 - 0.01, TH / 2 + 0.01, 2); const fr = B('frame'), t = 0.05, z0 = TH / 2 - 0.05, z1 = TH / 2 + 0.05; fr.box(w.c - w.w / 2, w.c + w.w / 2, wy, wy + t, z0, z1); fr.box(w.c - w.w / 2, w.c + w.w / 2, wy + w.h - t, wy + w.h, z0, z1); fr.box(w.c - w.w / 2, w.c - w.w / 2 + t, wy, wy + w.h, z0, z1); fr.box(w.c + w.w / 2 - t, w.c + w.w / 2, wy, wy + w.h, z0, z1); fr.box(w.c - t / 2, w.c + t / 2, wy, wy + w.h, z0, z1); B('plaster').box(w.c - w.w / 2 - 0.1, w.c + w.w / 2 + 0.1, wy - 0.05, wy, 0, TH + 0.1); }
     // núcleo: ascensor y escaleras (iguales en todos los pisos)
-    const vb = L.vb; wallZ('conc', -2.5, vb, vb + 4.1); wallZ('conc', -0.1, vb, vb + 4.1); wallZ('conc', 2.4, vb, vb + 4.1); wallX('conc', vb + 2.4, -2.5, -0.2, []); wallX('conc', vb + 4.1, -0.2, 2.5, []);
-    B('rail').box(1.1, 1.2, y0, y0 + 1.05, vb + 0.1, vb + 2.62); abox(1.1, 1.2, vb + 0.1, vb + 2.62, 'a'); if (!first) { B('rail').box(0, 2.3, y0, y0 + 1.0, vb + 3.9, vb + 3.95); }
+    const vb = L.vb; wallZ('conc', -2.5, vb, vb + 4.1); wallZ('conc', -0.1, vb, vb + 4.1); wallZ('conc', 2.5, vb, vb + 4.1); wallX('conc', vb + 2.4, -2.5, -0.2, []); wallX('conc', vb + 4.1, -0.2, 2.5, []);
+    B('rail').box(1.1, 1.2, y0, y0 + 2.7, vb + 0.1, vb + 2.62); abox(1.1, 1.2, vb + 0.1, vb + 2.62, 'a'); if (!first) { B('rail').box(0, 2.3, y0, y0 + 1.0, vb + 3.9, vb + 3.95); }
     // fila de atrás: tabiques entre el núcleo y los departamentos del fondo
-    wallZ('plaster', 2.5, vb, L.D); wallZ('plaster', -2.5, vb + 4.1, L.D);
+    wallZ('plaster', 2.5, vb + 4.1, L.D); wallZ('plaster', -2.5, vb + 4.1, L.D);
     // pasillo
     const dh = q => ({ c: q.uc, w: 1.1, h: 2.15, sill: 0 });
     if (first) { // hall: sin pared adelante; solo los departamentos del fondo
@@ -112,6 +112,8 @@ export function createHome(G) {
     const lm = B('lamp'); for (let k = 0; k < 3; k++) lm.box(-hw + (k + 0.5) * L.W / 3 - 0.4, -hw + (k + 0.5) * L.W / 3 + 0.4, y1 - 0.06, y1, (first ? L.vb / 2 : L.Fd + CD / 2) - 0.12, (first ? L.vb / 2 : L.Fd + CD / 2) + 0.12);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: labelTex(first ? 'PB' : String(f), 128, 128, '#0f2a4a', '#ffd34d', 70) })); sg.position.set(-0.45, y0 + 2.5, vb - 0.12); sg.rotation.y = Math.PI; g.add(sg);
     const cb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.05), new THREE.MeshStandardMaterial({ color: 0xd8dde0, metalness: 0.5, roughness: 0.4, emissive: 0x201000 })); cb.position.set(-0.55, y0 + 1.2, vb - 0.1); g.add(cb);
+    if (f < L.nf - 1) { const s0 = vb + 0.1, sc = B('stair'), dz = 2.52 / 10; for (let i = 0; i < 10; i++) { const a = s0 + i * dz, b2 = a + dz; sc.box(0.02, 1.1, y0, y0 + (i + 0.5) * 0.17, a, b2, 1); sc.box(1.2, 2.28, y0 + 1.7 - 0.2, y0 + FH - (i + 0.5) * 0.17, a, b2, 1); }
+      sc.box(0.02, 2.28, y0 + 1.5, y0 + 1.7, s0 + 2.52, s0 + 3.82, 1); }
     for (const k in mb) { const m = mb[k].mesh(); if (m) g.add(m); }
     if (first) lobby(g, M, y0); // recepción y buzones
     // puertas del ascensor (por piso)
