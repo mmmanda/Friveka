@@ -18,9 +18,9 @@ def modelo(K):
             return dict(color=col, rug=N.mat('ADD', N.rango(cep, .3, .7, rug - .04, rug + .05), N.rango(man, .35, .7, -.02, .04)), metal=1)
         return K.material(f'inox{eje}{c}{rug}{cep_}', f)
     pie = (2, .22, 0, .35); fondo = (1, -.075, .035, .62)
-    aceroZ, aceroX = inox('Z', 0xdcdedf, .34, [pie, fondo]), inox('X', 0xd6d8da, .36, [fondo])
+    aceroZ, aceroX = inox('Z', 0xdcdad6, .33, [pie, fondo], .26), inox('X', 0xd6d4d0, .35, [fondo], .26)
     sh = [(0, .36, .5, .62), (2, 1.80, 2.05, .6), (2, .16, 0, .5)]
-    hojaZ, espejado = inox('Z', 0xd2d4d5, .27, sh), inox('Z', 0xeceeef, .09, sh, .03)
+    hojaZ, espejado = inox('Z', 0xcfcdc9, .26, sh, .24), inox('Z', 0xeeeceb, .09, sh, .03)
     oscuro = K.liso(0x55595c, .6, metal=.6); negro = K.plastico(0x1b1c1f, brillo=.5); alu = K.metal('aluminio', eje='X')
 
     def piel(A, B, mat, hacia, uv=1, vertical=True, **kw):
@@ -51,7 +51,7 @@ def modelo(K):
     marco([(0, Y2), (0, Y3 - .008), (.0025, Y3 - .0025), (.008, Y3), (JAMBA - .007, Y3), (JAMBA - .002, Y3 - .002), (JAMBA, Y3 - .007), (JAMBA, Y2)], (0, 1, 0), .6)
     # ---------- corredera (hueco por donde pasan las hojas) ----------
     zt = ALTO + .06
-    for y, h in ((Y1, 1), (Y2, -1)): p = piel([(-LUZ, y, 0), (-LUZ - JAMBA, y, 0)], [(-LUZ, y, zt), (-LUZ - JAMBA, y, zt)], oscuro, (0, h, 0), .25, nombre='guia'); K.espejo(p)
+    for y, h in ((Y1, 1), (Y2, -1)): p = piel([(-LUZ, y, 0), (-LUZ - JAMBA, y, 0)], [(-LUZ, y, zt), (-LUZ - JAMBA, y, zt)], oscuro, (0, h, 0), .25, nombre='guia', detalle=1); K.espejo(p)
     K.caja((1.494, Y2 - Y1 + .004, 2.398 - zt), (0, (Y1 + Y2) / 2, zt), oscuro, r=0, base=True, nombre='operador', uv=.25)
     # ---------- umbral de aluminio con ranura guía y estrías ----------
     pu = [(-.108, 0), (-.100, .010), (-.095, .012), (.040, .012), (.042, .003), (.088, .003), (.090, .012), (.131, .012), (.133, 0)]
@@ -96,9 +96,9 @@ def modelo(K):
             p = [(-lado * x, ym + y) for x, y in p]; o = piel([(x, y, z0) for x, y in p], [(x, y, z1) for x, y in p], mat, (0, -1, 0), uv, suave=30, **kw)
             K.P[o.name]['cop'].append(Matrix.Translation((0, 2 * ym, 0)) @ Matrix.Diagonal((1, -1, 1, 1))) # la cara de la cabina es la misma chapa reflejada
         tramo([(-.5, 0), (-.5, -e + .005), (-.4985, -e + .0015), (-.495, -e), (FA, -e)], hojaZ, nombre='hoja')
-        tramo([(FA, -e), (FA + .003, -e + .0025), (FB - .003, -e + .0025), (FB, -e)], espejado, .7, nombre='franja')
+        tramo([(FA, -e), (FA + .003, -e + .0025), (FB - .003, -e + .0025), (FB, -e)], espejado, .7, nombre='franja', detalle=1)
         tramo([(FB, -e), (-.0125, -e), (-.0075, -e + .0015), (-.006, -e + .005)], hojaZ, nombre='canto')
-        tramo([(-.006, -e + .005), (-.0005, -e + .007), (-.0005, 0)], negro, .5, nombre='burlete')
+        tramo([(-.006, -e + .005), (-.0005, -e + .007), (-.0005, 0)], negro, .5, nombre='burlete', detalle=1)
         K.caja((.49, 2 * e - .004, .004), (lado * .252, ym, z1 - .006), oscuro, r=0, base=True, nombre='tapa', uv=.2, detalle=0)
     K.parte('base')
     K.vista('jugador de frente', (.15, -2.9, 1.6), (0, 0, 1.2), 50)

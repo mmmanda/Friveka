@@ -9,16 +9,16 @@ def modelo(K):
     K.jaula = .009                          # las puertas lisas del nivel lejano hornean también su marco (6,5 mm)
     def laca(N):                            # laca satinada: pareja, con el canto apenas más claro
         a = lin(0xf5f3ef); m = N.ruido(3, 3, .55); col = N.mezcla(N.rango(m, .35, .7, 0, .05), a, mezcla(a, (0, 0, 0), .5))
-        return dict(color=N.mezcla(N.mat('MULTIPLY', N.borde(.003), .3), col, (1, 1, 1)), rug=N.rango(m, .3, .7, .33, .42), tinte=1)
+        return dict(color=N.mezcla(N.mat('MULTIPLY', N.borde(.003), .3), col, (1, 1, 1)), rug=N.rango(m, .3, .7, .46, .56), tinte=1)
     def gris_mara(N):                       # granito gris: cuarzo claro, feldespato y mica negra
         a = lin(0x9a9692); q = N.celdas(165, sal='Color'); g = N.ruido(30, 3, .6); v = N.mat('ADD', N.mat('MULTIPLY', N.xyz(q)[0], .62), N.mat('MULTIPLY', g, .38))
-        col = N.rampa(v, [(.24, lin(0x3b3a3c)), (.31, lin(0x6f6b69)), (.42, lin(0x8f8a86)), (.56, lin(0xa8a39e)), (.70, lin(0xc4beb6))], 'CONSTANT')
+        col = N.rampa(v, [(.24, lin(0x4a494b)), (.31, lin(0x726e6c)), (.42, lin(0x8f8a86)), (.56, lin(0xa6a19c)), (.70, lin(0xbdb7af))], 'CONSTANT')
         return dict(color=N.mezcla(.18, col, a), rug=N.rango(N.ruido(5, 3), .3, .7, .15, .24))
     mueble = K.material('laca', laca)
     oscuro = K.liso(0x17181a, .9)
     def inoxidable(N):                      # acero cepillado de bacha: claro, con raya fina a lo largo
         a = lin(0xe3e5e6); c = N.ruido(1, 3, .6, 0, N.coord((3, 90, 90))); m = N.ruido(6, 3, .6)
-        return dict(color=N.mezcla(N.rango(c, .3, .7, 0, .16), N.mezcla(N.rango(m, .35, .7, 0, .06), a, (0, 0, 0)), (0, 0, 0)), rug=N.rango(c, .3, .7, .30, .40), metal=.72)
+        return dict(color=N.mezcla(N.rango(c, .3, .7, 0, .16), N.mezcla(N.rango(m, .35, .7, 0, .06), a, (0, 0, 0)), (0, 0, 0)), rug=N.rango(c, .3, .7, .36, .50), metal=.66)
     zocalo = K.liso(0xb4b7ba, .42, metal=.35)
     granito = K.material('gris_mara', gris_mara)
     acero = K.material('inoxidable', inoxidable)

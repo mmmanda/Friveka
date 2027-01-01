@@ -75,7 +75,7 @@ def modelo(K):
 
     # --- barral cromado de los dos lados, pasante en el vidrio con rosetas
     bx, by, r = .462, -.0385, .0115; b0, b1 = .780, 1.980
-    b = K.torno([(r, 0), (r, b1 - b0 - .003), (r - .003, b1 - b0)], (bx, by, b0), espejado, 12, nombre='barral', uv=.9)
+    b = K.torno([(r - .003, 0), (r, .003), (r, b1 - b0 - .003), (r - .003, b1 - b0)], (bx, by, b0), espejado, 12, nombre='barral', uv=.9)
     for q in b.data.uv_layers['UVMap'].data: q.uv.y = q.uv.y / 14 if q.uv.y < 5 else q.uv.y
     atras(b)
     for pf, sg, uv, det, base in (([(.0185, 0), (.0175, .0042)], 10, 1.6, 1, ()), ([(.0070, .0040), (.0070, .0290)], 6, 1, 1, (0, 1))):
