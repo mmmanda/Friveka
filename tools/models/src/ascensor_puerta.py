@@ -15,7 +15,7 @@ def modelo(K):
             a = lin(c); E = {'X': (.6, 60, 60), 'Z': (60, 60, .6)}[eje]; cep = N.ruido(1, 3, .6, 0, N.coord(E)); man = N.ruido(1.6, 2, .5); P = N.xyz(N.pos())
             col = N.mezcla(N.rango(cep, .3, .7, 0, cep_), a, mezcla(a, (0, 0, 0), .5))
             for q, d, h, m in sombra: v = N.mat('ABSOLUTE', P[q]) if q == 0 else P[q]; col = N.mezcla(N.mat('MULTIPLY', N.mat('POWER', N.mat('MAXIMUM', N.rango(v, d, h), 0), 2), m), col, (.012, .014, .017))
-            return dict(color=col, rug=N.mat('ADD', N.rango(cep, .3, .7, rug - .04, rug + .05), N.rango(man, .35, .7, -.02, .04)), metal=1)
+            return dict(color=col, rug=N.mat('ADD', N.rango(cep, .3, .7, rug - .04, rug + .05), N.rango(man, .35, .7, -.02, .04)), metal=1, relieve=cep, prof=.0004)
         return K.material(f'inox{eje}{c}{rug}{cep_}', f)
     pie = (2, .22, 0, .35); fondo = (1, -.075, .035, .62)
     aceroZ, aceroX = inox('Z', 0xdcdad6, .33, [pie, fondo], .26), inox('X', 0xd6d4d0, .35, [fondo], .26)
@@ -71,7 +71,7 @@ def modelo(K):
     
     for z, q in ((.070, -1), (-.005, 1)): cx, cz = W / 2, (ph / 2 - z) * 1000 * e; d.ellipse((cx - 23 * e, cz - 23 * e, cx + 23 * e, cz + 23 * e), fill=(255, 246, 226)); d.ellipse((cx - 16 * e, cz - 16 * e, cx + 16 * e, cz + 16 * e), fill=(24, 25, 29))
     placa(.12, ph, .014, .004, im, (xb, Y0, zb), b=.0015, n=2, nombre='botonera', uv=1.6, rug=.3, metal=1)
-    im = Image.new('RGB', (800, 180), (22, 23, 26)); ImageDraw.Draw(im).text((400, 92), 'LLAMADA', font=ImageFont.truetype(INTER % 'Bold', 150), fill=(240, 240, 236), anchor='mm'); K.cartel(im, .096, .0216, (xb, Y0 - .0046, zb + .124), nombre='rotulo', uv=6, rug=.4, detalle=1)
+    im = Image.new('RGB', (800, 180), (22, 23, 26)); ImageDraw.Draw(im).text((400, 92), 'LLAMADA', font=ImageFont.truetype(INTER % 'Bold', 150), fill=(240, 240, 236), anchor='mm'); K.cartel(im, .096, .0216, (xb, Y0 - .0046, zb + .124), nombre='rotulo', uv=8, rug=.4, detalle=1)
     im = Image.new('RGB', (256, 256), (20, 21, 24)); d = ImageDraw.Draw(im); d.ellipse((4, 4, 252, 252), fill=(255, 246, 226)); d.ellipse((30, 30, 226, 226), fill=(24, 25, 29)); d.polygon([(70, 164), (186, 164), (128, 72)], fill=(255, 246, 226))
     R = .0225; A = 16; yb = Y0 - .004; V, F, U = [], [], []
     for r, y in ((R, -.0015), (R * .82, -.0042)): V += [(r * cos(2 * pi * i / A), y, r * sin(2 * pi * i / A)) for i in range(A)]
@@ -86,7 +86,7 @@ def modelo(K):
     d.polygon([(90, 252), (90, 210), (165, 210), (165, 165), (240, 165), (240, 120), (315, 120), (315, 75), (390, 75), (390, 252)], fill=bl); d.line([(100, 150), (225, 62)], fill=bl, width=20)
     d.polygon([(78, 118), (134, 182), (66, 190)], fill=bl)
     for z, t, s in ((362, 'INCENDIO:', 76), (460, 'USE LA', 92), (560, 'ESCALERA', 84)): d.text((240, z), t, font=ImageFont.truetype(INTER % 'Bold', s), fill=(28, 28, 30) if z > 400 else rojo, anchor='mm')
-    placa(.12, .16, .008, .003, im, (xb, Y0, 1.42), b=.001, n=2, nombre='evacuacion', uv=4, rug=.45)
+    placa(.12, .16, .008, .003, im, (xb, Y0, 1.42), b=.001, n=2, nombre='evacuacion', uv=6, rug=.45)
 
     # ---------- hojas corredizas ----------
     ym = .065; e = .019; FA, FB = -.155, -.095 # franja espejada
@@ -96,7 +96,7 @@ def modelo(K):
             p = [(-lado * x, ym + y) for x, y in p]; o = piel([(x, y, z0) for x, y in p], [(x, y, z1) for x, y in p], mat, (0, -1, 0), uv, suave=30, **kw)
             K.P[o.name]['cop'].append(Matrix.Translation((0, 2 * ym, 0)) @ Matrix.Diagonal((1, -1, 1, 1))) # la cara de la cabina es la misma chapa reflejada
         tramo([(-.5, 0), (-.5, -e + .005), (-.4985, -e + .0015), (-.495, -e), (FA, -e)], hojaZ, nombre='hoja')
-        tramo([(FA, -e), (FA + .003, -e + .0025), (FB - .003, -e + .0025), (FB, -e)], espejado, .7, nombre='franja', detalle=1)
+        tramo([(FA, -e), (FA + .003, -e + .0025), (FB - .003, -e + .0025), (FB, -e)], espejado, .7, nombre='franja')
         tramo([(FB, -e), (-.0125, -e), (-.0075, -e + .0015), (-.006, -e + .005)], hojaZ, nombre='canto')
         tramo([(-.006, -e + .005), (-.0005, -e + .007), (-.0005, 0)], negro, .5, nombre='burlete', detalle=1)
         K.caja((.49, 2 * e - .004, .004), (lado * .252, ym, z1 - .006), oscuro, r=0, base=True, nombre='tapa', uv=.2, detalle=0)

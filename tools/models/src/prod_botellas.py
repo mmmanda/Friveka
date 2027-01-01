@@ -61,7 +61,7 @@ def brillos(s, z0, z1, f=.3, a0=-38, an=7):
     z = s.Z * 1000; s.sombrear(np.exp(-((s.A - a0) / an) ** 2) * f * np.clip((z - z0) / 8, 0, 1) * np.clip((z1 - z) / 8, 0, 1), (255, 255, 255))
 
 def piel_cola(R, H):
-    s = Piel(R, H, (52, 22, 14)); cuerpo(s, (92, 38, 20), (24, 10, 8), 300, (92, 66, 54), H); brillos(s, 14, 296, .34); brillos(s, 14, 296, .16, 52, 5)
+    s = Piel(R, H, (52, 22, 14)); cuerpo(s, (104, 44, 24), (40, 16, 11), 300, (92, 66, 54), H); brillos(s, 14, 296, .34); brillos(s, 14, 296, .16, 52, 5)
     a = np.radians(s.A); z = s.Z * 1000; s.relieve(-np.clip(1 - z / 34, 0, 1) * np.clip(np.cos(a * 5 + pi) - .35, 0, 1) * 90); s.sombrear(np.clip(1 - z / 34, 0, 1) * np.clip(np.cos(a * 5 + pi) - .35, 0, 1) * .8, (8, 3, 3))
     w, h = 2 * pi * R * 500, 92; e, d, u = lienzo(w, h, (200, 28, 36)); W, Hh = e.size
     d.polygon([(0, Hh * .70), (W, Hh * .52), (W, Hh), (0, Hh)], fill=(150, 14, 26)); d.polygon([(0, Hh * .70), (W, Hh * .52), (W, Hh * .555), (0, Hh * .735)], fill=(255, 196, 46))
@@ -82,7 +82,7 @@ def piel_agua(R, H):
     centrado(d, W / 2, Hh * .33, 'VERTIENTE', fuente('Black', 14), (16, 66, 136)); centrado(d, W / 2 - 14 * u, Hh * .915, 'SIN GAS', fuente('Black', 8.6), (255, 255, 255)); centrado(d, W / 2 + 27 * u, Hh * .915, '2 L', fuente('Black', 10), (190, 226, 246))
     s.etiqueta(e, 112, 196); s.tapa(H * 1000 - 19, (28, 96, 176), .0158); return s
 def piel_jugo(R, H):
-    s = Piel(R, H, (246, 146, 22)); cuerpo(s, (255, 176, 48), (206, 92, 6), 212, (248, 196, 116), H); brillos(s, 8, 208, .34); brillos(s, 8, 208, .16, 52, 5); z = s.Z * 1000; s.sombrear(np.clip((40 - z) / 40, 0, 1) * .25, (190, 76, 0))
+    s = Piel(R, H, (246, 146, 22)); cuerpo(s, (255, 176, 48), (206, 92, 6), 212, (248, 196, 116), H); brillos(s, 8, 208, .42); brillos(s, 8, 208, .16, 52, 5); z = s.Z * 1000; s.sombrear(np.clip((40 - z) / 40, 0, 1) * .25, (190, 76, 0))
     w, h = 2 * pi * R * 500, 104; e, d, u = lienzo(w, h, (38, 122, 62)); W, Hh = e.size
     x, y, r = W / 2, Hh * .80, 35 * u; d.ellipse([x - r, y - r, x + r, y + r], fill=(240, 120, 10)); r = 32 * u; d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 236, 196)); r = 29.5 * u
     for i in range(10): d.pieslice([x - r + 1.4 * u * cos((i + .5) * pi / 5), y - r + 1.4 * u * sin((i + .5) * pi / 5), x + r + 1.4 * u * cos((i + .5) * pi / 5), y + r + 1.4 * u * sin((i + .5) * pi / 5)], i * 36 + 3, i * 36 + 33, fill=(250, 156, 28))
@@ -138,7 +138,7 @@ def botella(K, aros, R, H, mat, nombre, arriba=(), **kw):
     return K.pieza(V, F, mat, uvs=U, cartel=C, nombre=nombre, suave=62, **kw)
 
 def modelo(K):
-    K.ao = .16
+    K.ao = .16; K.fuerza_ao = .3
     # producto: piel, radio, alto, aros de la piel de cerca, (base y radio de la tapa), altura y ángulos del hombro del cuerpo simple, (hombro del de fondo)
     P = dict(
         cola=(piel_cola, .0525, .34, [(0, .0455, A7, 2), (.011, .0522, A7, 2), (.222, .0525, A7, 2), (.258, .0465, A7, 2), (.288, .0295, A6, 2), (.306, .0140, A4, 2), (.321, .0138, A4, 2)], (.3185, .0158), (.238, [-95, -48, 0, 48, 95]), (.236, .0495, 2)),

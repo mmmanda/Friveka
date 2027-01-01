@@ -13,7 +13,7 @@ def modelo(K):
     def gris_mara(N):                       # granito gris: cuarzo claro, feldespato y mica negra
         a = lin(0x9a9692); q = N.celdas(165, sal='Color'); g = N.ruido(30, 3, .6); v = N.mat('ADD', N.mat('MULTIPLY', N.xyz(q)[0], .62), N.mat('MULTIPLY', g, .38))
         col = N.rampa(v, [(.24, lin(0x4a494b)), (.31, lin(0x726e6c)), (.42, lin(0x8f8a86)), (.56, lin(0xa6a19c)), (.70, lin(0xbdb7af))], 'CONSTANT')
-        return dict(color=N.mezcla(.18, col, a), rug=N.rango(N.ruido(5, 3), .3, .7, .15, .24))
+        return dict(color=N.mezcla(.42, col, a), rug=N.rango(N.ruido(5, 3), .3, .7, .15, .24))
     mueble = K.material('laca', laca)
     oscuro = K.liso(0x17181a, .9)
     def inoxidable(N):                      # acero cepillado de bacha: claro, con raya fina a lo largo

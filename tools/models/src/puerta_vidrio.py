@@ -14,7 +14,7 @@ def seccion(ancho):
 
 def modelo(K):
     K.jaula = .0014 # corta: así las piezas apoyadas (zócalo, bocallave) no se imprimen borrosas sobre el marco de atrás
-    alu = K.metal('aluminio', c=0x484b50, eje='Z', brillo=.38); alux = K.metal('aluminio', c=0x484b50, eje='X', brillo=.38)
+    alu = K.metal('aluminio', c=0x53575d, eje='Z', brillo=.38); alux = K.metal('aluminio', c=0x53575d, eje='X', brillo=.38)
     acero = K.metal('acero', c=0xd3d5d7, eje='X', brillo=.34); cromo = K.metal('cromo'); satin = K.metal('acero', c=0xb4b8bc, eje='Z')
     goma = K.goma(0x17181a); negro = K.liso(0x08090a, .8)
 
@@ -22,7 +22,7 @@ def modelo(K):
 
     def reflejos(N): # cromo del barral: franjas verticales claras y oscuras, como refleja un caño pulido
         g = N.xyz(N.n('NewGeometry').outputs['Normal'])[0]
-        return dict(color=N.rampa(N.rango(g, -1, 1), [(0, lin(0x8b9096)), (.13, lin(0xe6e9ec)), (.24, lin(0x6b7076)), (.33, lin(0xd3d7db)), (.52, lin(0xf4f6f8)), (.70, lin(0xdde0e4)), (.80, lin(0x5d6268)), (.88, lin(0xe2e5e8)), (1, lin(0x8b9096))]), rug=.13, metal=.9)
+        return dict(color=N.rampa(N.rango(g, -1, 1), [(0, lin(0x8b9096)), (.13, lin(0xe6e9ec)), (.24, lin(0x6b7076)), (.33, lin(0xd3d7db)), (.52, lin(0xf4f6f8)), (.70, lin(0xdde0e4)), (.80, lin(0x5d6268)), (.88, lin(0xe2e5e8)), (1, lin(0x8b9096))]), rug=.17, metal=.9)
     espejado = K.material('cromo_barral', reflejos)
 
     def perfil(sec, P, largo, mat, compr=8, tapa=False, uv=1, **kw):
@@ -57,8 +57,8 @@ def modelo(K):
     V = [(x, y, z) for y in (-.0040, .0040) for x, z in marco2(0, 0, .0050)] # canto interno: cierra la ranura que se vería a través del vidrio
     K.pieza(V, F, goma, uvs=U, uv=.4, nombre='canto_burlete', detalle=1)
     def lamina_v(x0, x1, z0, z1, y, mat, nombre): atras(K.pieza([(x0, -y, z0), (x1, -y, z0), (x1, -y, z1), (x0, -y, z1)], [(0, 1, 2, 3)], mat, nombre=nombre))
-    lamina_v(xi, xd, zi, zs, .0040, K.vidrio(0xb9d6d8, .17), 'vidrio')
-    esm = K.vidrio(0xf4f8f8, .8)
+    lamina_v(xi, xd, zi, zs, .0040, K.vidrio(0xb9d6d8, .2), 'vidrio')
+    esm = K.vidrio(0xf4f8f8, .88)
     for a, b in ((1.120, 1.320), (1.084, 1.100), (1.340, 1.356)): lamina_v(xi + .005, xd - .005, a, b, .0043, esm, 'esmerilado')
 
     # --- zócalo de acero cepillado atornillado sobre el travesaño inferior
