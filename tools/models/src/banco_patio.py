@@ -19,7 +19,7 @@ def perfil_apoyo():
     return pts
 
 def modelo(K):
-    mad = K.madera(0xc9a06a, eje='X', brillo=.4)
+    mad = K.madera(0xc9a06a, eje='X', brillo=.36, veta=1.3)
     hor = K.piedra('hormigon')
     acero = K.metal('galvanizado')
 
@@ -29,7 +29,7 @@ def modelo(K):
     arco = [(-.105 + .21 * i / 16, .05 + .205 * sin(pi * i / 16) ** .7) for i in range(1, 16)]
     pts = [(-.232, .006), (-.225, 0)] + sup + arco + [(.105, .05), (.105, 0), (.225, 0), (.232, .006),
            (.236, .28), (.232, zt - .012), (.222, zt - .003), (.21, zt), (-.21, zt), (-.222, zt - .003), (-.232, zt - .012), (-.236, .28)]
-    ap = K.extruir(pts, AP, en=(XS - AP / 2, 0, 0), mat=hor, eje='X', r=.006, n=2, nombre='apoyo', uv=1.0)
+    ap = K.extruir(pts, AP, en=(XS - AP / 2, 0, 0), mat=hor, eje='X', r=.010, n=2, nombre='apoyo', uv=1.0)
     K.espejo(ap)
 
     # ---- tablones ----

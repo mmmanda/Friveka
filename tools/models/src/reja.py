@@ -5,8 +5,8 @@ from kit import *
 W, H = 1.0, 2.55
 
 def modelo(K):
-    pin = K.pintura(0x2b2d31, brillo=.38, desgaste=.8)
-    pin2 = K.pintura(0x2b2d31, brillo=.38, desgaste=.8, grano=.7)
+    pin = K.pintura(0x2b2d31, brillo=.42, desgaste=1, grano=.9)
+    pin2 = K.pintura(0x2b2d31, brillo=.42, desgaste=1, grano=1)
     acero = K.metal('galvanizado', c=0x6b6e72, brillo=.5)
 
     TQ = .030                      # montante cuadrado 30x30
@@ -18,19 +18,19 @@ def modelo(K):
 
     # montantes laterales: caño cuadrado con cantos redondeados, 5 mm de juego para encajar con el vecino
     xm = W / 2 - TQ / 2 - .002
-    m = K.caja((TQ, TQ, H - .006), (-xm, 0, .006), pin, r=.004, n=2, base=True, nombre='montante', uv=.8)
+    m = K.caja((TQ, TQ, H - .006), (-xm, 0, .006), pin, r=.004, n=2, base=True, nombre='montante', uv=1.6)
     K.espejo(m)
     # placas de anclaje y tapa del caño
-    pl = K.caja((.070, .070, .006), (-xm, 0, 0), pin2, r=.002, base=True, nombre='placa', detalle=1, uv=.5); K.espejo(pl)
+    pl = K.caja((.032, .100, .006), (-xm, 0, 0), pin2, r=.002, base=True, nombre='placa', detalle=1, uv=1); K.espejo(pl)
     tp = K.caja((TQ - .002, TQ - .002, .004), (-xm, 0, H - .004), pin2, r=.0015, base=True, nombre='tapa', detalle=1, uv=.4); K.espejo(tp)
 
     # travesaños planos entre montantes
     largo = 2 * xm - TQ + .004
     for z, h in rieles:
-        K.caja((largo, ER, h), (0, 0, z), pin, r=.0025, n=2, nombre='riel', uv=.8)
+        K.caja((largo, ER, h), (0, 0, z), pin, r=.0025, n=2, nombre='riel', uv=1.6)
 
     # barrotes: cilindro con canto suave, de piso a cabeza, atraviesan los rieles
-    b = K.cil(RB, H - .030, (xs[0], 0, .010), pin, seg=12, b=.003, nombre='barrote', uv=.9)
+    b = K.cil(RB, H - .030, (xs[0], 0, .010), pin, seg=12, b=.003, nombre='barrote', uv=1.8)
     K.copias(b, [((x - xs[0], 0, 0), 0) for x in xs[1:]])
 
     # remates de barrote sobre el riel superior y regatón al piso: ya incluidos en el cilindro;
