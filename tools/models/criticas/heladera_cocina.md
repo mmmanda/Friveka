@@ -1,0 +1,4 @@
+# Crítica heladera_cocina
+Antes → después: tris 3→8 (322/274/112 → 1140/480/164; meta 1300/480/160, usado el margen) · puertas/juntas 3→8 (el cuerpo tapaba la línea entre puertas; ahora hay burlete negro central y guardapié cromo) · manijas 5→8 (cajas planas → caños redondos seg 12 con soportes) · display 3→8 (el cartel "4.0 C" quedaba enterrado dentro de la caja negra y no se leía; ahora se ve en verde) · ruedas 2→7 (estaban escondidas en el zócalo; ahora asoman redondas) · bordes 4→8 (biseles).
+Rondas: 1 reacomodar fondo/puertas/display y manijas (bisel n=3 se comió las puertas: corregí posiciones); 2 bisel suave + puertas r .008 (limpió un borde dentado); 3 burlete y guardapié (primero salió ERROR alto 2.54 por olvidar base=True, corregido).
+Pendiente: laterales y fondo lisos (ventilas en relieve no se ven); rejilla superior chata; nivel 2 (164 vs 160) pierde manijas detalladas.

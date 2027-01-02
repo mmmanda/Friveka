@@ -1,0 +1,4 @@
+# Crítica cafetera
+Antes → después: tris 4→8 (1020/752/178 → 2300/780/284) · encimera 3→9 (tapa de acero y tapa de madera coplanares hacían z-fighting: quedaba un tablero negro/marrón oscuro; ahora madera clara nítida) · cuerpo rojo/cubierta/portafiltros 5→8 (biseles, cilindros seg 12-16) · molinillo 5→7 (tolva seg 14, ranuras en relieve) · medidas 10→10 (fondo 0.785 rozaba el límite; tapa a .78).
+Rondas: 1 redondeo general (pasó a 3170 = ERROR, bajé n/seg hasta 2300); 2 arreglo z-fighting + juntas de frente y ranuras del molino en relieve; 3 probé rejillas de goteo en relieve sobre la madera: quedaban como barras negras flotantes, las quité; tapa de tolva detalle 0 sin efecto (nivel 2 sigue 284 vs 230).
+Pendiente: nivel 2 284 (meta 230); las juntas del frente casi no se leen; vaporizadores finos con sombra negra larga; tazas idénticas.

@@ -1,0 +1,4 @@
+# Crítica estacion_aderezos
+Antes → después: tris 4→8 (890/742/172 → 2046/780/230) · alimentos 3→7 (esferas de 6 segmentos = "gemas" hexagonales → seg 16, se leen como montículos lisos) · mamaderas 4→8 (octogonales → 16 lados con bisel) · mueble 5→7 (biseles, patas redondeadas) · medidas 9→9 (alto 1.17 vs 1.15: 1.7 %, dentro de tolerancia, por las mamaderas).
+Rondas: 1 todo redondo (2632 = ERROR); 2 ajusté segmentos hasta 2046 sin ERROR y con LOD1 780; 3 probé relieve de ventilas en puertas y divisores entre cubetas: se horneó sobre los alimentos y dejó halos ruidosos, ventilas invisibles → revertido (sin efecto neto).
+Pendiente: alimentos siguen siendo óvalos lisos (no lechuga/cebolla reconocibles, solo por color); rodajas de tomate pegadas en fila; nivel 2 pierde todo el contenido (tapa negra lisa); frente de puertas plano.

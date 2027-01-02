@@ -1,0 +1,4 @@
+# Crítica monio
+Antes → después: tris 360/300/182 → 300/256/110, sin ERROR (aviso solo de textura usada 52 %). Defecto corregido: el ala izquierda estaba invertida (se veía hueca desde afuera, se le veía el interior); ahora se construye con K.espejo del ala derecha y es simétrica y sólida. Nivel 2 182→110 (cumple meta 110), nudo de 12×6 a 8×4 segmentos, alas con 6 anillos, hebra central agregada (detalle=0).
+Rondas: 1 alas 6 anillos × 6 lados y nudo más chico → 324/208/144 con ERROR de alto (6 lados no llegan al pico de 90°); 2 volví a 8 lados, probé pliegues finos como cajas: flotaban fuera de la tela → los quité; invertir el orden de anillos arregló el hueco pero corrió alto y base (ERROR); 3 usé espejo del ala derecha y ajusté la altura del ala (.12→.1135) para volver a 0.28 m → 300/256/110.
+Pendiente: facetado visible en las alas (pocos lados); sin pliegues reales en la tela; cuadrícula de textura algo visible de cerca.
