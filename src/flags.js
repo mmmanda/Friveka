@@ -46,13 +46,16 @@ export const FLAGS = [
   ['Venezuela', (g, w, h) => { H(g, w, h, ['#ffcc00', '#00247d', '#cf142b']); for (let i = 0; i < 8; i++) { const a = Math.PI * (1.1 + i * 0.1); star(g, w / 2 + Math.cos(a) * h * 0.38, h / 2 + 0.04 * h + Math.sin(a) * h * 0.38, h * 0.03, '#fff'); } }],
   ['Ecuador', (g, w, h) => { g.fillStyle = '#ffdd00'; g.fillRect(0, 0, w, h / 2); g.fillStyle = '#034ea2'; g.fillRect(0, h / 2, w, h / 4); g.fillStyle = '#ed1c24'; g.fillRect(0, h * 0.75, w, h / 4); circ(g, w / 2, h / 2, h * 0.1, '#7a5a2a'); }]
 ];
+/* banderas de todos los países, no reconocidos y provincias: texturas en assets/flags (se cargan al usarlas) */
+if (typeof fetch === 'function') fetch('./assets/flags/index.json').then(r => r.json()).then(a => { for (const [id, n] of a) FLAGS.push([n, null, id]); }).catch(() => {});
 const texCache = new Map();
 export function flagTexture(i) { // textura envolvente 1024x512: bandera completa de fondo y repetida al frente de la esfera
   if (texCache.has(i)) return texCache.get(i);
+  if (i >= 0 && !FLAGS[i][1]) { const t = new THREE.TextureLoader().load(`./assets/flags/${FLAGS[i][2]}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(i, t); return t; }
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
   const d = i < 0 ? FRIVEKA : FLAGS[i][1];
   g.save(); g.translate(0, 0); d(g, 1024, 512); g.restore();
   g.save(); g.translate(192, 0); g.beginPath(); g.rect(0, 0, 640, 512); g.clip(); d(g, 640, 512); g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(i, t); return t;
 }
-export function flatFlagTexture(i = -1) { if (i < 0) { const t = new THREE.TextureLoader().load('./assets/bandera-friveka.png'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; } const c = document.createElement('canvas'); c.width = 768; c.height = 512; const g = c.getContext('2d'); FLAGS[i][1](g, 768, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+export function flatFlagTexture(i = -1) { if (i < 0) { const t = new THREE.TextureLoader().load('./assets/bandera-friveka.png'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; } if (!FLAGS[i][1]) { const t = new THREE.TextureLoader().load(`./assets/flags/${FLAGS[i][2]}.jpg`); t.colorSpace = THREE.SRGBColorSpace; return t; } const c = document.createElement('canvas'); c.width = 768; c.height = 512; const g = c.getContext('2d'); FLAGS[i][1](g, 768, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
